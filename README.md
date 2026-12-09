@@ -7,29 +7,39 @@
 
 # KADI Sentinel EC
 
-Sistema de alerta temprana de brotes de dengue y leptospirosis post-inundación en Ecuador. Integra datos epidemiológicos del MSP, lluvia (CHIRPS), clima (Open-Meteo/ERA5) y agua estancada detectada con Sentinel-1 para estimar el riesgo de brote por provincia con 2 a 4 semanas de anticipación.
+Sistema de alerta temprana de brotes de dengue y leptospirosis post-inundación en Ecuador. Integra datos epidemiológicos del MSP, lluvia (CHIRPS), clima (Open-Meteo/ERA5) y agua estancada detectada con Sentinel-1 para estimar el riesgo de brote por provincia con 2 a 4 semanas de anticipación y priorizar la intervención.
 
 **Stack:** HDFS · Kafka · Spark (batch, Structured Streaming, MLlib) · Spring Boot · React
 
 > Proyecto final de Procesamiento Masivo de Datos — UEES.
 > Karel Lázaro González Ruiz · Juan Diego Sotomayor Jiménez
 
-## Estado
+## Documentación
 
-En desarrollo. El plan completo está en [docs/PLAN.md](docs/PLAN.md) y el enunciado en [docs/ENUNCIADO.md](docs/ENUNCIADO.md).
+| Documento | Contenido |
+|---|---|
+| [docs/BITACORA.md](docs/BITACORA.md) | **Empezar aquí.** Qué se hizo, por qué y cómo continuar |
+| [docs/PLAN.md](docs/PLAN.md) | Arquitectura, modelo, dashboard, fases y cronograma |
+| [docs/ENUNCIADO.md](docs/ENUNCIADO.md) | Enunciado del proyecto |
+| [docs/brand/MARCA.md](docs/brand/MARCA.md) | Logo y reglas de uso |
 
-## Despliegue
+## Requisitos
 
-Requisitos: Docker Desktop (con WSL 2 en Windows) y al menos 8 GB de RAM asignados a Docker para el perfil completo.
+- **Git**
+- **Docker Desktop** (en Windows, con WSL 2). Se recomiendan 8 GB de RAM para Docker; en una PC con menos memoria se usa el perfil ligero de `.env.example`.
+- **Python 3.10 o superior**, para la ingesta.
+- Unos **3 GB libres** en disco para los datos descargados.
+
+## 1. Clonar y levantar el clúster
 
 ```bash
 git clone https://github.com/karelgonzalezruiz/kadi-sentinel-ec.git
 cd kadi-sentinel-ec
-cp .env.example .env      # ajustar memoria según la máquina
+cp .env.example .env      # en PowerShell: Copy-Item .env.example .env
 docker compose up -d
 ```
 
-Al arrancar, los contenedores `hdfs-init` y `kafka-init` crean automáticamente las zonas `/raw`, `/processed` y `/models` en HDFS y los tópicos de Kafka.
+Al arrancar, `hdfs-init` y `kafka-init` crean automáticamente las zonas `/raw`, `/processed` y `/models` en HDFS y los tópicos de Kafka. La primera vez Docker descarga las imágenes (unos 3 GB).
 
 | Servicio | URL |
 |---|---|
@@ -38,38 +48,69 @@ Al arrancar, los contenedores `hdfs-init` y `kafka-init` crean automáticamente 
 | Spark History Server | http://localhost:18080 |
 | Kafka UI | http://localhost:8085 |
 | Kafka (desde el host) | `localhost:9094` |
-| PostgreSQL | `localhost:5432` |
+| PostgreSQL | `localhost:5432` (usuario y clave `kadi`) |
 
-Para apagar: `docker compose down` (agregar `-v` borra también los datos de HDFS, Kafka y PostgreSQL).
+Para apagar: `docker compose down`. Si se agrega `-v`, también se borran los datos de HDFS, Kafka y PostgreSQL.
 
-## Ingesta de datos
+## 2. Ingesta de datos
 
-Los scripts de ingesta están en `ingestion/` (Python 3.12+). Dejan los archivos en `data/raw/` y después se copian a HDFS.
+Los datos no se versionan en git: se regeneran con los scripts de `ingestion/` y quedan en `data/raw/`. Un solo comando corre todo, incluida la copia a HDFS:
 
-```bash
-python -m venv .venv
-.venv/Scripts/pip install -r ingestion/requirements.txt     # en Linux/macOS: .venv/bin/pip
-
-# 1. Gacetas del MSP (dengue y leptospirosis) y extracción de las tablas por provincia
-.venv/Scripts/python -m ingestion.msp.descargar --desde 2020 --hasta 2026
-.venv/Scripts/python -m ingestion.msp.extraer
-
-# 2. Límites provinciales, población y densidad
-.venv/Scripts/python -m ingestion.cartografia.descargar
-
-# 3. Calendario de semanas epidemiológicas
-.venv/Scripts/python -m ingestion.comun.semanas
-
-# 4. Clima diario (Open-Meteo / ERA5)
-.venv/Scripts/python -m ingestion.clima.openmeteo
-
-# 5. Lluvia (CHIRPS) y agua estancada (Sentinel-1) en Google Earth Engine
-.venv/Scripts/earthengine authenticate          # solo la primera vez
-.venv/Scripts/python -m ingestion.satelite.gee_semanal --fuente chirps
-.venv/Scripts/python -m ingestion.satelite.gee_semanal --fuente sentinel1
-
-# 6. Copiar todo a HDFS (/raw)
-docker compose exec namenode bash /opt/kadi/hdfs/cargar-raw.sh
+```powershell
+# Windows (PowerShell)
+powershell -ExecutionPolicy Bypass -File scripts\ingesta.ps1
 ```
 
-El detalle de cada fuente, la fecha de corte y las decisiones tomadas están en [docs/BITACORA.md](docs/BITACORA.md).
+```bash
+# macOS, Linux o Git Bash
+bash scripts/ingesta.sh
+```
+
+El script crea el entorno virtual `.venv`, instala las dependencias y ejecuta en orden:
+
+| Paso | Módulo | Resultado en `data/raw/` |
+|---|---|---|
+| Gacetas del MSP | `ingestion.msp.descargar` | `msp/<enfermedad>/<año>/*.pdf`, `msp/manifiesto.csv` |
+| Tablas por provincia | `ingestion.msp.extraer` | `msp/casos_por_gaceta.csv`, `msp/reporte_extraccion.csv` |
+| Límites y población | `ingestion.cartografia.descargar` | `cartografia/ecu_adm1.geojson`, `poblacion/provincias.csv` |
+| Semanas epidemiológicas | `ingestion.comun.semanas` | `calendario_semanas.csv` |
+| Clima diario | `ingestion.clima.openmeteo` | `openmeteo/clima_diario.csv` |
+| Validación externa | `ingestion.validacion.opendengue` | `opendengue/opendengue_ecuador.csv` |
+| Control de calidad | `ingestion.validacion.reporte_msp` | `msp/calidad_extraccion.md` |
+| Copia a HDFS | `infra/hdfs/cargar-raw.sh` | `/raw/...` en HDFS |
+
+Opciones:
+- `-ConEarthEngine` / `--con-earthengine`: agrega lluvia CHIRPS y agua estancada de Sentinel-1.
+- `-SinDescargaMsp` / `--sin-descarga-msp`: no vuelve a bajar los PDF.
+- `-SinHdfs` / `--sin-hdfs`: no copia a HDFS (útil si el clúster está apagado).
+
+La descarga de las gacetas es incremental y los scripts de Earth Engine retoman donde quedaron, así que se pueden volver a correr sin perder trabajo.
+
+## 3. Earth Engine (lluvia y agua estancada)
+
+Se usa el proyecto de Google Cloud `kadi-sentinel`, registrado para uso no comercial (académico).
+
+1. Pedir acceso al proyecto: el dueño agrega la cuenta en *IAM y administración → IAM* con los roles **Earth Engine Resource Writer** y **Service Usage Consumer**. También se puede usar un proyecto propio definiendo la variable de entorno `GEE_PROJECT`.
+2. Autenticarse una vez en la computadora:
+   ```bash
+   .venv/Scripts/earthengine authenticate     # en macOS/Linux: .venv/bin/earthengine authenticate
+   ```
+3. Probar la conexión:
+   ```bash
+   .venv/Scripts/python -m ingestion.satelite.verificar_gee
+   ```
+4. Correr la ingesta con la opción de Earth Engine (ver la sección 2).
+
+Para la captura del mapa de agua estancada del informe, pegar `ingestion/satelite/mapa_agua_code_editor.js` en https://code.earthengine.google.com.
+
+## Estructura
+
+```
+kadi-sentinel-ec/
+├── docker-compose.yml     # clúster completo
+├── .env.example           # memoria por máquina
+├── infra/                 # configuración de Hadoop, Kafka y Spark; scripts de inicialización y carga
+├── ingestion/             # scripts de ingesta (Python)
+├── scripts/               # ingesta completa con un solo comando
+└── docs/                  # bitácora, plan, enunciado y marca
+```
