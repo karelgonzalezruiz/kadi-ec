@@ -1,8 +1,5 @@
 pdfplumber==0.11.11
-camelot-py==1.0.9
 earthengine-api
 requests
 pandas
 pyarrow
-hdfs
-kafka-python

@@ -35,6 +35,8 @@ services:
       - "8020:8020"
     volumes:
       - namenode:/hadoop/dfs/name
+      - ./data:/kadi-data:ro
+      - ./infra/hdfs:/opt/kadi/hdfs:ro
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/localhost/9870'"]
       interval: 10s
