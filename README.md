@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="docs/brand/kadi-logo.svg" alt="KADI Sentinel EC" width="420">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/kadi-logo-dark.svg">
+    <img src="docs/brand/kadi-logo.svg" alt="KADI" width="360">
+  </picture>
 </p>
 
 # KADI Sentinel EC
@@ -17,8 +20,24 @@ En desarrollo. El plan completo está en [docs/PLAN.md](docs/PLAN.md) y el enunc
 
 ## Despliegue
 
-Pendiente. Todo el clúster se levantará con:
+Requisitos: Docker Desktop (con WSL 2 en Windows) y al menos 8 GB de RAM asignados a Docker para el perfil completo.
 
 ```bash
+git clone https://github.com/karelgonzalezruiz/kadi-sentinel-ec.git
+cd kadi-sentinel-ec
+cp .env.example .env      # ajustar memoria según la máquina
 docker compose up -d
 ```
+
+Al arrancar, los contenedores `hdfs-init` y `kafka-init` crean automáticamente las zonas `/raw`, `/processed` y `/models` en HDFS y los tópicos de Kafka.
+
+| Servicio | URL |
+|---|---|
+| HDFS NameNode | http://localhost:9870 |
+| Spark Master | http://localhost:8080 |
+| Spark History Server | http://localhost:18080 |
+| Kafka UI | http://localhost:8085 |
+| Kafka (desde el host) | `localhost:9094` |
+| PostgreSQL | `localhost:5432` |
+
+Para apagar: `docker compose down` (agregar `-v` borra también los datos de HDFS, Kafka y PostgreSQL).

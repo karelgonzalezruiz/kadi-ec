@@ -1,0 +1,190 @@
+name: kadi
+
+x-hadoop: &hadoop
+  image: apache/hadoop:${HADOOP_VERSION:-3.4.2}
+  user: root
+  env_file: ./infra/hadoop/config
+  networks: [kadi]
+
+x-spark: &spark
+  image: apache/spark:${SPARK_VERSION:-3.5.10-java17-python3}
+  networks: [kadi]
+  volumes:
+    - ./infra/spark/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+    - ./dist:/opt/kadi/jobs
+    - ./data:/data
+
+services:
+  # ---------- HDFS ----------
+  namenode:
+    <<: *hadoop
+    hostname: namenode
+    # Formatea solo la primera vez (cuando el volumen no tiene metadatos)
+    command:
+      - bash
+      - -c
+      - |
+        if [ ! -f /hadoop/dfs/name/current/VERSION ]; then
+          hdfs namenode -format -force -nonInteractive
+        fi
+        exec hdfs namenode
+    environment:
+      HDFS_NAMENODE_OPTS: -Xmx${NAMENODE_HEAP:-1g}
+    ports:
+      - "9870:9870"
+      - "8020:8020"
+    volumes:
+      - namenode:/hadoop/dfs/name
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/localhost/9870'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  datanode:
+    <<: *hadoop
+    hostname: datanode
+    command: ["hdfs", "datanode"]
+    environment:
+      HDFS_DATANODE_OPTS: -Xmx${DATANODE_HEAP:-1g}
+    ports:
+      - "9864:9864"
+    volumes:
+      - datanode:/hadoop/dfs/data
+    depends_on:
+      namenode:
+        condition: service_healthy
+
+  hdfs-init:
+    <<: *hadoop
+    command: ["bash", "/opt/kadi/init-hdfs.sh"]
+    volumes:
+      - ./infra/hdfs/init-hdfs.sh:/opt/kadi/init-hdfs.sh:ro
+    depends_on:
+      namenode:
+        condition: service_healthy
+      datanode:
+        condition: service_started
+    restart: "no"
+
+  # ---------- Kafka (KRaft, sin ZooKeeper) ----------
+  kafka:
+    image: apache/kafka:${KAFKA_VERSION:-4.2.2}
+    hostname: kafka
+    networks: [kadi]
+    ports:
+      - "9094:9094"
+    environment:
+      CLUSTER_ID: ${KAFKA_CLUSTER_ID:-a2FkaS1zZW50aW5lbC1lYw}
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:9092,EXTERNAL://:9094,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xmx${KAFKA_HEAP:-768m} -Xms${KAFKA_HEAP:-768m}
+    volumes:
+      - kafka:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 15s
+      retries: 30
+
+  kafka-init:
+    image: apache/kafka:${KAFKA_VERSION:-4.2.2}
+    networks: [kadi]
+    entrypoint: ["sh", "/opt/kadi/create-topics.sh"]
+    volumes:
+      - ./infra/kafka/create-topics.sh:/opt/kadi/create-topics.sh:ro
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: "no"
+
+  kafka-ui:
+    image: kafbat/kafka-ui:${KAFKA_UI_VERSION:-v1.5.1}
+    networks: [kadi]
+    ports:
+      - "8085:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: kadi
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+      JAVA_OPTS: -Xmx256m
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  # ---------- Spark standalone ----------
+  spark-master:
+    <<: *spark
+    hostname: spark-master
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master"]
+    environment:
+      SPARK_NO_DAEMONIZE: "true"
+      SPARK_DAEMON_MEMORY: 512m
+    ports:
+      - "8080:8080"
+      - "7077:7077"
+      - "4040:4040"
+
+  spark-worker:
+    <<: *spark
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077"]
+    environment:
+      SPARK_NO_DAEMONIZE: "true"
+      SPARK_WORKER_CORES: ${SPARK_WORKER_CORES:-4}
+      SPARK_WORKER_MEMORY: ${SPARK_WORKER_MEMORY:-3g}
+    deploy:
+      replicas: ${SPARK_WORKERS:-2}
+    depends_on:
+      - spark-master
+
+  spark-history:
+    <<: *spark
+    hostname: spark-history
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.history.HistoryServer"]
+    environment:
+      SPARK_NO_DAEMONIZE: "true"
+      SPARK_DAEMON_MEMORY: 512m
+    ports:
+      - "18080:18080"
+    depends_on:
+      hdfs-init:
+        condition: service_completed_successfully
+
+  # ---------- Capa de servicio ----------
+  postgres:
+    image: postgis/postgis:${POSTGIS_VERSION:-17-3.7-alpine}
+    networks: [kadi]
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: kadi
+      POSTGRES_USER: ${POSTGRES_USER:-kadi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kadi}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kadi} -d kadi"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+networks:
+  kadi:
+    name: kadi
+
+volumes:
+  namenode:
+  datanode:
+  kafka:
+  postgres:
