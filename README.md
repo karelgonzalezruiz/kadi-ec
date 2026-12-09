@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/kadi-logo-dark.svg">
-    <img src="docs/brand/kadi-logo.svg" alt="KADI" width="360">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/kadi-logo-white.svg">
+    <img src="docs/brand/kadi-logo.svg" alt="KADI" width="320">
   </picture>
 </p>
 
