@@ -116,7 +116,7 @@ services:
     image: kafbat/kafka-ui:${KAFKA_UI_VERSION:-v1.5.1}
     networks: [kadi]
     ports:
-      - "8085:8080"
+      - "8090:8080"
     environment:
       KAFKA_CLUSTERS_0_NAME: kadi
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092

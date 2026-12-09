@@ -46,7 +46,7 @@ Al arrancar, `hdfs-init` y `kafka-init` crean automáticamente las zonas `/raw`,
 | HDFS NameNode | http://localhost:9870 |
 | Spark Master | http://localhost:8080 |
 | Spark History Server | http://localhost:18080 |
-| Kafka UI | http://localhost:8085 |
+| Kafka UI | http://localhost:8090 |
 | Kafka (desde el host) | `localhost:9094` |
 | PostgreSQL | `localhost:5432` (usuario y clave `kadi`) |
 
@@ -95,6 +95,7 @@ Se usa el proyecto de Google Cloud `kadi-sentinel`, registrado para uso no comer
    ```bash
    .venv/Scripts/earthengine authenticate     # en macOS/Linux: .venv/bin/earthengine authenticate
    ```
+   El login recibe la respuesta de Google en `localhost:8085`; por eso Kafka UI usa el puerto 8090. Si algún otro programa ocupa el 8085, hay que cerrarlo antes de autenticarse.
 3. Probar la conexión:
    ```bash
    .venv/Scripts/python -m ingestion.satelite.verificar_gee
