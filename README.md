@@ -20,9 +20,6 @@ KADI estima, con 2 a 4 semanas de anticipación, el riesgo de brote en cada prov
 
 | Documento | Contenido |
 |---|---|
-| [docs/BITACORA.md](docs/BITACORA.md) | **Empezar aquí.** Qué se hizo, por qué y cómo continuar |
-| [docs/PLAN.md](docs/PLAN.md) | Arquitectura, modelo, dashboard, fases y cronograma |
-| [docs/ENUNCIADO.md](docs/ENUNCIADO.md) | Enunciado del proyecto |
 | [docs/brand/MARCA.md](docs/brand/MARCA.md) | Logo y reglas de uso |
 
 ## Requisitos
@@ -250,5 +247,5 @@ kadi-ec/
 ├── kadi-core/             # Java 17: common, batch, ml, producers, streaming y serving
 ├── kadi-api/              # Java 17: API Spring Boot WebFlux (hexagonal), Ollama, Telegram y boletín PDF
 ├── .github/workflows/     # integración continua
-└── docs/                  # bitácora, plan, enunciado y marca
+└── docs/                  # marca (logo e isotipo) y figuras del informe
 ```
