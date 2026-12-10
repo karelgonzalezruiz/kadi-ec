@@ -5,10 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import ec.kadi.api.dominio.Curvas;
 import ec.kadi.api.dominio.Estado;
 import ec.kadi.api.dominio.Metrica;
 import ec.kadi.api.dominio.ModeloElegido;
 import ec.kadi.api.dominio.PuntoSerie;
+import ec.kadi.api.dominio.ResumenAnual;
 import ec.kadi.api.dominio.RiesgoProvincia;
 import ec.kadi.api.dominio.Semana;
 import ec.kadi.api.dominio.chat.Herramienta;
@@ -87,6 +89,16 @@ class ServicioAnalistaTest {
         @Override
         public Mono<Estado> estado() {
             return Mono.empty();
+        }
+
+        @Override
+        public Mono<Curvas> curvas(String enfermedad, int horizonte) {
+            return Mono.empty();
+        }
+
+        @Override
+        public Flux<ResumenAnual> resumen(String enfermedad) {
+            return Flux.empty();
         }
     };
 

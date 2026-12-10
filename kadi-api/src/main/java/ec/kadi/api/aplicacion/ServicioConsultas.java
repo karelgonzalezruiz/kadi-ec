@@ -1,10 +1,12 @@
 package ec.kadi.api.aplicacion;
 
+import ec.kadi.api.dominio.Curvas;
 import ec.kadi.api.dominio.Enfermedades;
 import ec.kadi.api.dominio.Estado;
 import ec.kadi.api.dominio.Metrica;
 import ec.kadi.api.dominio.ModeloElegido;
 import ec.kadi.api.dominio.PuntoSerie;
+import ec.kadi.api.dominio.ResumenAnual;
 import ec.kadi.api.dominio.RiesgoProvincia;
 import ec.kadi.api.dominio.Semana;
 import ec.kadi.api.dominio.puertos.entrada.ConsultarVigilancia;
@@ -91,6 +93,30 @@ public final class ServicioConsultas implements ConsultarVigilancia {
                         historial.ultima().map(Optional::of).defaultIfEmpty(Optional.<Instant>empty()))
                 .map(t -> new Estado(t.getT1().orElse(null), t.getT2().orElse(null), t.getT3(), t.getT4(),
                         t.getT5().orElse(null)));
+    }
+
+    @Override
+    public Mono<Curvas> curvas(String enfermedad, int horizonte) {
+        exigirEnfermedad(enfermedad);
+        exigirHorizonte(horizonte);
+        Mono<Optional<ModeloElegido>> elegido = vistas.modelos()
+                .filter(m -> m.enfermedad().equals(enfermedad) && m.horizonte() == horizonte)
+                .next().map(Optional::of).defaultIfEmpty(Optional.empty());
+        return Mono.zip(elegido, vistas.observaciones(enfermedad, horizonte).collectList())
+                .map(t -> Curvas.de(enfermedad, horizonte,
+                        t.getT1().map(ModeloElegido::modelo).orElse(null),
+                        t.getT1().map(ModeloElegido::umbral).orElse(null),
+                        t.getT2()));
+    }
+
+    @Override
+    public Flux<ResumenAnual> resumen(String enfermedad) {
+        if (enfermedad != null) {
+            exigirEnfermedad(enfermedad);
+        }
+        return Flux.fromIterable(enfermedad == null ? Enfermedades.TODAS : java.util.List.of(enfermedad))
+                .concatMap(e -> vistas.serieNacional(e, SIN_LIMITE_INFERIOR, SIN_LIMITE_SUPERIOR).collectList()
+                        .flatMapIterable(serie -> ResumenAnual.desde(e, serie)));
     }
 
     private static void exigirEnfermedad(String enfermedad) {

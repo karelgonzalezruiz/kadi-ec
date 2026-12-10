@@ -1,5 +1,6 @@
 package ec.kadi.api.dominio.puertos.salida;
 
+import ec.kadi.api.dominio.Curvas;
 import ec.kadi.api.dominio.Metrica;
 import ec.kadi.api.dominio.ModeloElegido;
 import ec.kadi.api.dominio.ModeloLineal;
@@ -39,4 +40,7 @@ public interface VistasBatch {
 
     /** Variables de la última semana con datos de la provincia. */
     Mono<VectorSemana> ultimasVariables(String enfermedad, String codProvincia);
+
+    /** Probabilidad del ganador y etiqueta real de cada provincia y semana con etiqueta. */
+    Flux<Curvas.Observacion> observaciones(String enfermedad, int horizonte);
 }

@@ -1,5 +1,6 @@
 package ec.kadi.api.adaptadores.salida.postgres;
 
+import ec.kadi.api.dominio.Curvas;
 import ec.kadi.api.dominio.Metrica;
 import ec.kadi.api.dominio.ModeloElegido;
 import ec.kadi.api.dominio.ModeloLineal;
@@ -311,6 +312,22 @@ public class VistasBatchPostgres implements VistasBatch {
                         row.get("modelo", String.class),
                         row.get("umbral", Double.class),
                         ModeloElegido.leerImportancias(row.get("importancias", String.class))))
+                .all();
+    }
+
+    @Override
+    public Flux<Curvas.Observacion> observaciones(String enfermedad, int horizonte) {
+        return db.sql("""
+                        SELECT anio, probabilidad, brote_real
+                        FROM prediccion
+                        WHERE enfermedad = :e AND horizonte = :h AND brote_real IS NOT NULL
+                        """)
+                .bind("e", enfermedad)
+                .bind("h", horizonte)
+                .map((row, meta) -> new Curvas.Observacion(
+                        entero(row, "anio"),
+                        row.get("probabilidad", Double.class),
+                        row.get("brote_real", Double.class) >= 0.5))
                 .all();
     }
 

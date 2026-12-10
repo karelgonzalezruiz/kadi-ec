@@ -1,6 +1,7 @@
 package ec.kadi.api.adaptadores.entrada.rest;
 
 import ec.kadi.api.dominio.Alerta;
+import ec.kadi.api.dominio.Curvas;
 import ec.kadi.api.dominio.ErrorIngesta;
 import ec.kadi.api.dominio.Estado;
 import ec.kadi.api.dominio.Explicacion;
@@ -10,6 +11,7 @@ import ec.kadi.api.dominio.ModeloLineal;
 import ec.kadi.api.dominio.PuntoSerie;
 import ec.kadi.api.dominio.RiesgoProvincia;
 import ec.kadi.api.dominio.Redaccion;
+import ec.kadi.api.dominio.ResumenAnual;
 import ec.kadi.api.dominio.Semana;
 import ec.kadi.api.dominio.Simulacion;
 import ec.kadi.api.dominio.puertos.entrada.ConsultarVigilancia;
@@ -199,6 +201,19 @@ public class VigilanciaController {
     @GetMapping("/metricas")
     public Flux<Metrica> metricas(@RequestParam(required = false) String enfermedad) {
         return consultas.metricas(enfermedad);
+    }
+
+    /** Curvas ROC y precisión-recall del modelo ganador (validación 2022-2024 y prueba 2025-2026). */
+    @GetMapping("/metricas/curvas")
+    public Mono<Curvas> curvas(@RequestParam(defaultValue = "dengue") String enfermedad,
+                               @RequestParam(defaultValue = "3") int horizonte) {
+        return consultas.curvas(enfermedad, horizonte);
+    }
+
+    /** Casos nacionales por año, semanas con brote y pico de provincias en brote. */
+    @GetMapping("/resumen")
+    public Flux<ResumenAnual> resumen(@RequestParam(required = false) String enfermedad) {
+        return consultas.resumen(enfermedad);
     }
 
     @GetMapping("/modelos")

@@ -1,9 +1,11 @@
 package ec.kadi.api.dominio.puertos.entrada;
 
+import ec.kadi.api.dominio.Curvas;
 import ec.kadi.api.dominio.Estado;
 import ec.kadi.api.dominio.Metrica;
 import ec.kadi.api.dominio.ModeloElegido;
 import ec.kadi.api.dominio.PuntoSerie;
+import ec.kadi.api.dominio.ResumenAnual;
 import ec.kadi.api.dominio.RiesgoProvincia;
 import ec.kadi.api.dominio.Semana;
 import reactor.core.publisher.Flux;
@@ -37,4 +39,10 @@ public interface ConsultarVigilancia {
     Flux<ModeloElegido> modelos();
 
     Mono<Estado> estado();
+
+    /** Curvas ROC y precisión-recall del ganador en validación y prueba. */
+    Mono<Curvas> curvas(String enfermedad, int horizonte);
+
+    /** Casos nacionales por año (con enfermedad nula, de las dos). */
+    Flux<ResumenAnual> resumen(String enfermedad);
 }
