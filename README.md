@@ -16,12 +16,6 @@ KADI estima, con 2 a 4 semanas de anticipación, el riesgo de brote en cada prov
 > Proyecto final de Procesamiento Masivo de Datos — UEES.
 > Karel Lázaro González Ruiz · Juan Diego Sotomayor Jiménez
 
-## Documentación
-
-| Documento | Contenido |
-|---|---|
-| [docs/brand/MARCA.md](docs/brand/MARCA.md) | Logo y reglas de uso |
-
 ## Requisitos
 
 - **Git**
@@ -247,5 +241,5 @@ kadi-ec/
 ├── kadi-core/             # Java 17: common, batch, ml, producers, streaming y serving
 ├── kadi-api/              # Java 17: API Spring Boot WebFlux (hexagonal), Ollama, Telegram y boletín PDF
 ├── .github/workflows/     # integración continua
-└── docs/                  # marca (logo e isotipo) y figuras del informe
+└── docs/                  # logo e isotipo, y figuras del informe
 ```
