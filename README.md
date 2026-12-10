@@ -147,13 +147,22 @@ powershell -ExecutionPolicy Bypass -File scripts\modelo.ps1
 bash scripts/modelo.sh
 ```
 
-Entrena y compara, para dengue y leptospirosis y para horizontes de 2, 3 y 4 semanas, una línea base de persistencia, regresión logística, Random Forest y GBT, con validación walk-forward (2022, 2023 y 2024) y prueba en 2025–2026 (unos 10 minutos). Deja en HDFS:
+Para dengue y leptospirosis y horizontes de 2, 3 y 4 semanas (unos 20 minutos):
+
+1. **Ajuste de hiperparámetros** de regresión logística, Random Forest y GBT con validación walk-forward (2022, 2023 y 2024).
+2. **Comparación** de la línea base de persistencia, los tres modelos ajustados y un **ensamble** que promedia sus probabilidades; gana el de mayor AUC PR en validación, y se informa la prueba fuera de muestra con 2025–2026.
+3. **Modelo de producción:** la configuración ganadora se reentrena con todas las semanas con etiqueta y es la que usan el dashboard y el streaming.
+4. Si MLflow está levantado (perfil `completo`), cada corrida queda registrada en http://localhost:5000.
+
+Deja en HDFS:
 
 | Carpeta | Contenido |
 |---|---|
-| `/models/<enfermedad>/h<horizonte>` | `PipelineModel` ganador de cada enfermedad y horizonte |
-| `/models/elegidos` | Modelo, umbral y variables más importantes de cada combinación (JSON) |
-| `/models/metricas`, `/models/metricas_csv` | Recall, precisión, F1, F2, AUC ROC, AUC PR y anticipación de todos los modelos |
+| `/models/<enfermedad>/h<horizonte>/<modelo>` | `PipelineModel` de producción (uno, o tres si gana el ensamble) |
+| `/models/elegidos` | Modelo, umbral, componentes y variables más importantes de cada combinación (JSON) |
+| `/models/lineal` | Regresión logística de producción como datos, para explicar predicciones y simular escenarios |
+| `/models/metricas`, `/models/metricas_csv` | Recall, precisión, F1, F2, AUC ROC, AUC PR, tasa de alertas y anticipación de todos los modelos |
+| `/models/ajustes_csv` | AUC PR de validación de cada configuración probada |
 | `/processed/predicciones` | Probabilidad, nivel de riesgo y ranking de provincias por semana |
 
 ## 6. Streaming (Kafka y Spark Structured Streaming)
@@ -175,7 +184,59 @@ bash scripts/streaming.sh
 bash scripts/streaming.sh --reproducir --desde 2023-40 --hasta 2024-20 --segundos 5
 ```
 
-El reproductor publica cada semana en los tópicos `clima`, `satelite-agua` y `casos-reportados`. El streaming aplica los modelos y publica en `alertas-riesgo` la probabilidad de brote, el nivel de riesgo, el ranking y los factores principales por provincia. Los mensajes se ven en Kafka UI (http://localhost:8090).
+El reproductor publica cada semana en los tópicos `clima`, `satelite-agua` y `casos-reportados`. El streaming valida cada mensaje, aplica los modelos y publica en `alertas-riesgo` la probabilidad de brote, el nivel de riesgo, el ranking y los factores principales por provincia. Los mensajes ilegibles o con valores imposibles (provincia desconocida, casos negativos, humedad sobre 100 %…) no entran al modelo: van al tópico `ingesta-errores` (*dead letter queue*) con el motivo. Los mensajes se ven en Kafka UI (http://localhost:8090).
+
+## 7. Capa de servicio y API
+
+```powershell
+# Windows (PowerShell)
+powershell -ExecutionPolicy Bypass -File scripts\servicio.ps1
+```
+
+```bash
+# macOS, Linux o Git Bash
+bash scripts/servicio.sh
+```
+
+Publica en PostgreSQL/PostGIS las vistas batch (provincias con su geometría, semanas, predicciones, métricas, modelos, la regresión logística y las variables de cada semana) y levanta la API (Spring Boot WebFlux, arquitectura hexagonal) en http://localhost:8081. La API consume `alertas-riesgo` e `ingesta-errores` de Kafka y guarda el historial.
+
+| Endpoint | Qué devuelve |
+|---|---|
+| `GET /api/estado` | Última semana con datos y con predicción, provincias y alertas registradas |
+| `GET /api/provincias` | Límites provinciales (GeoJSON) |
+| `GET /api/semanas?enfermedad=` | Semanas con datos |
+| `GET /api/riesgo?enfermedad=&horizonte=&anio=&semana=` | Riesgo de las 24 provincias (sin semana: la última) |
+| `GET /api/series?enfermedad=&provincia=&desde=&hasta=` | Serie semanal de casos, umbral, lluvia y agua (sin provincia: el país) |
+| `GET /api/metricas`, `GET /api/modelos` | Métricas de todos los modelos y ganadores con sus variables más importantes |
+| `GET /api/explicacion?provincia=` | Aporte de cada variable al riesgo de la provincia (regresión logística) |
+| `GET /api/explicacion/texto?provincia=` | La misma explicación redactada por Ollama |
+| `GET /api/simulador?provincia=&factor_lluvia=&agua_pct=&delta_temperatura=&delta_humedad=` | Riesgo con otro escenario de clima («¿y si llueve el doble?») |
+| `GET /api/boletin?enfermedad=` | Boletín epidemiológico semanal en PDF |
+| `POST /api/chat` | Chat analista: `{"mensajes":[{"rol":"usuario","texto":"¿Qué provincia tiene más riesgo?"}]}` |
+| `GET /api/alertas`, `GET /api/alertas/en-vivo` (SSE), `ws://localhost:8081/ws/alertas` | Historial y alertas en tiempo real |
+| `GET /api/ingesta/errores`, `GET /api/ingesta/resumen` | Mensajes rechazados por la validación |
+
+## 8. Modelo de lenguaje local (Ollama)
+
+Con el perfil `llm` (activado en `.env.example`), Docker Compose levanta Ollama con la GPU NVIDIA y descarga `qwen3.5:4b-q8_0` (5,2 GB, cabe entero en una GPU de 8 GB). Se usa para:
+
+- **explicar cada alerta** en un párrafo,
+- **redactar el resumen** del boletín semanal,
+- el **chat analista**, que responde consultando la API con *function calling*.
+
+Ningún texto puede traer cifras inventadas: la API compara cada número que escribe el modelo con los datos que le entregó. Si alguno no aparece, usa una plantilla fija (explicación y boletín) o marca la respuesta como no verificada (chat). Sin GPU, deje `COMPOSE_PROFILES=` vacío en `.env`: todo funciona igual con las plantillas.
+
+## 9. Bot de Telegram
+
+1. Cree un bot con [@BotFather](https://t.me/BotFather) y copie el token en `TELEGRAM_TOKEN` de `.env`.
+2. Escríbale `/start` al bot (o agréguelo a un grupo) y copie el id del chat en `TELEGRAM_CHAT_ID`; se obtiene en `https://api.telegram.org/bot<token>/getUpdates`.
+3. Reinicie la API: `docker compose up -d api`.
+
+El bot avisa cuando una provincia **pasa** a riesgo alto (no repite mientras siga en alto), con la explicación redactada, y responde `/riesgo`, `/alertas`, `/explica <provincia>` y `/ayuda`. Usa *long polling*, así que no necesita una URL pública. El token vive solo en `.env`, que no se sube a git.
+
+## 10. Integración continua
+
+GitHub Actions (`.github/workflows/ci.yml`) compila y prueba `kadi-core` y la API, construye la imagen Docker de la API, valida el `docker-compose.yml` y revisa la sintaxis de la ingesta en cada push y pull request.
 
 ## Estructura
 
@@ -185,7 +246,9 @@ kadi-ec/
 ├── .env.example           # memoria por máquina
 ├── infra/                 # configuración de Hadoop, Kafka y Spark; scripts de inicialización y carga
 ├── ingestion/             # scripts de ingesta (Python)
-├── scripts/               # ingesta, batch, modelo y streaming con un solo comando
-├── kadi-core/             # Java 17: common, batch, ml, producers y streaming
+├── scripts/               # ingesta, batch, modelo, servicio y streaming con un solo comando
+├── kadi-core/             # Java 17: common, batch, ml, producers, streaming y serving
+├── kadi-api/              # Java 17: API Spring Boot WebFlux (hexagonal), Ollama, Telegram y boletín PDF
+├── .github/workflows/     # integración continua
 └── docs/                  # bitácora, plan, enunciado y marca
 ```
