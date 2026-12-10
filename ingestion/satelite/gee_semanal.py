@@ -65,7 +65,8 @@ def lluvia_semana(provs, ini: date, fin: date, anio: int, semana: int) -> ee.Fea
     img = (ee.ImageCollection("UCSB-CHG/CHIRPS/DAILY")
            .filterDate(ini.isoformat(), (fin + timedelta(days=1)).isoformat())
            .sum().rename("lluvia_mm"))
-    return img.reduceRegions(provs, ee.Reducer.mean(), scale=5566).map(
+    # con una sola banda, reduceRegions llama "mean" al resultado; setOutputs le da el nombre esperado
+    return img.reduceRegions(provs, ee.Reducer.mean().setOutputs(["lluvia_mm"]), scale=5566).map(
         lambda f: f.set({"anio": anio, "semana": semana}).setGeometry(None))
 
 
