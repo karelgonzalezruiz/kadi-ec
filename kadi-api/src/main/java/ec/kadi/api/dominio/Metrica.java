@@ -21,5 +21,6 @@ public record Metrica(
         Double tasaAlertas,
         Integer episodios,
         Integer detectados,
-        Double anticipacionSemanas) {
+        Double anticipacionSemanas,
+        String configuracion) {
 }

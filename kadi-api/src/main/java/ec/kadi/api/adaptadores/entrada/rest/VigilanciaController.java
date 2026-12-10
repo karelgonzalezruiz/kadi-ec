@@ -2,12 +2,16 @@ package ec.kadi.api.adaptadores.entrada.rest;
 
 import ec.kadi.api.dominio.Alerta;
 import ec.kadi.api.dominio.Estado;
+import ec.kadi.api.dominio.Explicacion;
 import ec.kadi.api.dominio.Metrica;
 import ec.kadi.api.dominio.ModeloElegido;
+import ec.kadi.api.dominio.ModeloLineal;
 import ec.kadi.api.dominio.PuntoSerie;
 import ec.kadi.api.dominio.RiesgoProvincia;
 import ec.kadi.api.dominio.Semana;
+import ec.kadi.api.dominio.Simulacion;
 import ec.kadi.api.dominio.puertos.entrada.ConsultarVigilancia;
+import ec.kadi.api.dominio.puertos.entrada.ExplicarRiesgo;
 import ec.kadi.api.dominio.puertos.entrada.SeguirAlertas;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -30,10 +34,40 @@ public class VigilanciaController {
 
     private final ConsultarVigilancia consultas;
     private final SeguirAlertas alertas;
+    private final ExplicarRiesgo explicaciones;
 
-    public VigilanciaController(ConsultarVigilancia consultas, SeguirAlertas alertas) {
+    public VigilanciaController(ConsultarVigilancia consultas, SeguirAlertas alertas, ExplicarRiesgo explicaciones) {
         this.consultas = consultas;
         this.alertas = alertas;
+        this.explicaciones = explicaciones;
+    }
+
+    /** Por qué una provincia tiene ese riesgo: aporte de cada variable (gráfico de cascada). */
+    @GetMapping("/explicacion")
+    public Mono<Explicacion> explicacion(@RequestParam(defaultValue = "dengue") String enfermedad,
+                                         @RequestParam(defaultValue = "3") int horizonte,
+                                         @RequestParam String provincia,
+                                         @RequestParam(required = false) Integer anio,
+                                         @RequestParam(required = false) Integer semana) {
+        return explicaciones.explicar(enfermedad, horizonte, provincia, anio, semana);
+    }
+
+    /**
+     * Simulador "¿y si llueve?": riesgo de la provincia con lluvia multiplicada por
+     * {@code factor_lluvia}, otra agua estancada o cambios de temperatura y humedad.
+     */
+    @GetMapping("/simulador")
+    public Mono<Simulacion> simulador(@RequestParam(defaultValue = "dengue") String enfermedad,
+                                      @RequestParam(defaultValue = "3") int horizonte,
+                                      @RequestParam String provincia,
+                                      @RequestParam(required = false) Integer anio,
+                                      @RequestParam(required = false) Integer semana,
+                                      @RequestParam(name = "factor_lluvia", defaultValue = "1") double factorLluvia,
+                                      @RequestParam(name = "agua_pct", required = false) Double aguaPct,
+                                      @RequestParam(name = "delta_temperatura", defaultValue = "0") double deltaTemperatura,
+                                      @RequestParam(name = "delta_humedad", defaultValue = "0") double deltaHumedad) {
+        return explicaciones.simular(enfermedad, horizonte, provincia, anio, semana,
+                new ModeloLineal.Escenario(factorLluvia, aguaPct, deltaTemperatura, deltaHumedad));
     }
 
     /** Límites de las 24 provincias (FeatureCollection de GeoJSON, geometría simplificada). */

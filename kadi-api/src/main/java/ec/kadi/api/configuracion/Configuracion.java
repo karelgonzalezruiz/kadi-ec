@@ -2,6 +2,7 @@ package ec.kadi.api.configuracion;
 
 import ec.kadi.api.aplicacion.ServicioAlertas;
 import ec.kadi.api.aplicacion.ServicioConsultas;
+import ec.kadi.api.aplicacion.ServicioExplicacion;
 import ec.kadi.api.dominio.puertos.salida.DifusorAlertas;
 import ec.kadi.api.dominio.puertos.salida.HistorialAlertas;
 import ec.kadi.api.dominio.puertos.salida.VistasBatch;
@@ -33,6 +34,11 @@ public class Configuracion implements WebFluxConfigurer {
     @Bean
     ServicioConsultas servicioConsultas(VistasBatch vistas, HistorialAlertas historial) {
         return new ServicioConsultas(vistas, historial);
+    }
+
+    @Bean
+    ServicioExplicacion servicioExplicacion(VistasBatch vistas) {
+        return new ServicioExplicacion(vistas);
     }
 
     @Bean

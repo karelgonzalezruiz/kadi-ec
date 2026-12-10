@@ -2,9 +2,11 @@ package ec.kadi.api.dominio.puertos.salida;
 
 import ec.kadi.api.dominio.Metrica;
 import ec.kadi.api.dominio.ModeloElegido;
+import ec.kadi.api.dominio.ModeloLineal;
 import ec.kadi.api.dominio.PuntoSerie;
 import ec.kadi.api.dominio.RiesgoProvincia;
 import ec.kadi.api.dominio.Semana;
+import ec.kadi.api.dominio.VectorSemana;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -30,4 +32,11 @@ public interface VistasBatch {
     Flux<Metrica> metricas(String enfermedad);
 
     Flux<ModeloElegido> modelos();
+
+    Mono<ModeloLineal> modeloLineal(String enfermedad, int horizonte);
+
+    Mono<VectorSemana> variables(String enfermedad, String codProvincia, int anio, int semana);
+
+    /** Variables de la última semana con datos de la provincia. */
+    Mono<VectorSemana> ultimasVariables(String enfermedad, String codProvincia);
 }

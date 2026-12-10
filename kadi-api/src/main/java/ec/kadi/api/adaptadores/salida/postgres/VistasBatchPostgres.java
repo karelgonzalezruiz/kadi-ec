@@ -2,16 +2,24 @@ package ec.kadi.api.adaptadores.salida.postgres;
 
 import ec.kadi.api.dominio.Metrica;
 import ec.kadi.api.dominio.ModeloElegido;
+import ec.kadi.api.dominio.ModeloLineal;
 import ec.kadi.api.dominio.PuntoSerie;
 import ec.kadi.api.dominio.RiesgoProvincia;
 import ec.kadi.api.dominio.Semana;
+import ec.kadi.api.dominio.VectorSemana;
 import ec.kadi.api.dominio.puertos.salida.VistasBatch;
 import io.r2dbc.spi.Row;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Lee de PostgreSQL/PostGIS las vistas que carga kadi-serving. */
 @Component
@@ -20,9 +28,74 @@ public class VistasBatchPostgres implements VistasBatch {
     private static final String SEMANA = "anio, semana, idx, inicio, fin";
 
     private final DatabaseClient db;
+    private final JsonMapper json;
 
-    public VistasBatchPostgres(DatabaseClient db) {
+    public VistasBatchPostgres(DatabaseClient db, JsonMapper json) {
         this.db = db;
+        this.json = json;
+    }
+
+    @Override
+    public Mono<ModeloLineal> modeloLineal(String enfermedad, int horizonte) {
+        return db.sql("SELECT definicion FROM modelo_lineal WHERE enfermedad = :e AND horizonte = :h")
+                .bind("e", enfermedad)
+                .bind("h", horizonte)
+                .map((row, meta) -> row.get("definicion", String.class))
+                .one()
+                .map(texto -> modeloLineal(enfermedad, horizonte, texto));
+    }
+
+    @Override
+    public Mono<VectorSemana> variables(String enfermedad, String codProvincia, int anio, int semana) {
+        return db.sql(CONSULTA_VARIABLES + " AND v.anio = :a AND v.semana = :s")
+                .bind("e", enfermedad)
+                .bind("c", codProvincia)
+                .bind("a", anio)
+                .bind("s", semana)
+                .map((row, meta) -> vector(row))
+                .one();
+    }
+
+    @Override
+    public Mono<VectorSemana> ultimasVariables(String enfermedad, String codProvincia) {
+        return db.sql(CONSULTA_VARIABLES + " ORDER BY v.anio DESC, v.semana DESC LIMIT 1")
+                .bind("e", enfermedad)
+                .bind("c", codProvincia)
+                .map((row, meta) -> vector(row))
+                .one();
+    }
+
+    private static final String CONSULTA_VARIABLES = """
+            SELECT v.cod_provincia, p.nombre, v.region, v.anio, v.semana, v.valores
+            FROM variables_semana v
+            JOIN provincia p ON p.cod_provincia = v.cod_provincia
+            WHERE v.enfermedad = :e AND v.cod_provincia = :c""";
+
+    private VectorSemana vector(Row row) {
+        Map<String, Double> valores = new HashMap<>();
+        JsonNode nodo = json.readTree(row.get("valores", String.class));
+        for (Map.Entry<String, JsonNode> e : nodo.properties()) {
+            if (e.getValue().isNumber()) {
+                valores.put(e.getKey(), e.getValue().asDouble());
+            }
+        }
+        return new VectorSemana(row.get("cod_provincia", String.class), row.get("nombre", String.class),
+                row.get("region", String.class), entero(row, "anio"), entero(row, "semana"), valores);
+    }
+
+    private ModeloLineal modeloLineal(String enfermedad, int horizonte, String texto) {
+        JsonNode d = json.readTree(texto);
+        List<ModeloLineal.Variable> variables = new ArrayList<>();
+        for (JsonNode v : d.path("variables")) {
+            variables.add(new ModeloLineal.Variable(v.path("nombre").asText(), v.path("coeficiente").asDouble(),
+                    v.path("mediana").asDouble(), v.path("media").asDouble()));
+        }
+        Map<String, Double> regiones = new HashMap<>();
+        for (JsonNode r : d.path("regiones")) {
+            regiones.put(r.path("region").asText(), r.path("coeficiente").asDouble());
+        }
+        return new ModeloLineal(enfermedad, horizonte, d.path("umbral").asDouble(), d.path("intercepto").asDouble(),
+                variables, regiones);
     }
 
     @Override
@@ -224,7 +297,8 @@ public class VistasBatchPostgres implements VistasBatch {
                         row.get("tasa_alertas", Double.class),
                         row.get("episodios", Integer.class),
                         row.get("detectados", Integer.class),
-                        row.get("anticipacion_semanas", Double.class)))
+                        row.get("anticipacion_semanas", Double.class),
+                        row.get("configuracion", String.class)))
                 .all();
     }
 
