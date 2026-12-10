@@ -22,3 +22,15 @@ CREATE TABLE IF NOT EXISTS alerta (
 );
 
 CREATE INDEX IF NOT EXISTS alerta_enfermedad_provincia ON alerta (enfermedad, cod_provincia, id DESC);
+
+-- Mensajes rechazados por la validación (dead letter queue ingesta-errores), de
+-- kadi-streaming, de los productores y de la propia API.
+CREATE TABLE IF NOT EXISTS ingesta_error (
+    id         BIGSERIAL PRIMARY KEY,
+    recibido   TIMESTAMPTZ NOT NULL,
+    detectado  TEXT,
+    origen     TEXT,
+    topico     TEXT,
+    motivo     TEXT NOT NULL,
+    mensaje    TEXT
+);

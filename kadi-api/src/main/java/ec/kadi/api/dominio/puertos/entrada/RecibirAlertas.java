@@ -8,7 +8,10 @@ public interface RecibirAlertas {
 
     /**
      * Valida, guarda en el historial y difunde a los clientes conectados. Una alerta inválida
-     * se descarta y el resultado queda vacío.
+     * va a la dead letter queue y el resultado queda vacío.
      */
     Mono<Alerta> recibir(Alerta alerta);
+
+    /** Envía a la dead letter queue un mensaje que ni siquiera se pudo leer como alerta. */
+    Mono<Void> rechazar(String mensaje, String motivo);
 }

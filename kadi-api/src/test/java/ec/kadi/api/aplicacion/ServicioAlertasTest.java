@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import ec.kadi.api.dominio.Alerta;
+import ec.kadi.api.dominio.puertos.salida.ColaErrores;
 import ec.kadi.api.dominio.puertos.salida.DifusorAlertas;
 import ec.kadi.api.dominio.puertos.salida.HistorialAlertas;
 import java.time.Clock;
@@ -61,7 +62,11 @@ class ServicioAlertasTest {
         }
     };
 
-    private final ServicioAlertas servicio = new ServicioAlertas(historial, difusor, Clock.fixed(AHORA, ZoneOffset.UTC));
+    private final List<String> rechazadas = new ArrayList<>();
+
+    private final ColaErrores cola = (topico, mensaje, motivo) -> Mono.fromRunnable(() -> rechazadas.add(topico + ": " + motivo));
+
+    private final ServicioAlertas servicio = new ServicioAlertas(historial, difusor, Clock.fixed(AHORA, ZoneOffset.UTC), cola);
 
     private static Alerta alerta(String enfermedad, double probabilidad, String nivel) {
         return new Alerta("Los Ríos", "12", 2024, 14, enfermedad, 3, probabilidad, nivel, 1,
@@ -85,6 +90,14 @@ class ServicioAlertasTest {
 
         assertTrue(guardadas.isEmpty());
         assertTrue(difundidas.isEmpty());
+        assertEquals(3, rechazadas.size(), "las tres van a la dead letter queue");
+        assertTrue(rechazadas.get(0).startsWith("alertas-riesgo: "));
+    }
+
+    @Test
+    void mandaALaColaDeErroresLoQueNoSePuedeLeer() {
+        servicio.rechazar("{no es json", "JSON ilegible").block();
+        assertEquals(List.of("alertas-riesgo: JSON ilegible"), rechazadas);
     }
 
     @Test

@@ -6,13 +6,17 @@ import ec.kadi.api.adaptadores.entrada.telegram.BotTelegram;
 import ec.kadi.api.adaptadores.salida.ollama.ModeloLenguajeOllama;
 import ec.kadi.api.adaptadores.salida.telegram.MensajeriaTelegram;
 import ec.kadi.api.aplicacion.ServicioAvisos;
+import ec.kadi.api.aplicacion.ServicioIngesta;
+import ec.kadi.api.adaptadores.salida.kafka.ColaErroresKafka;
 import ec.kadi.api.aplicacion.ServicioExplicacion;
 import ec.kadi.api.aplicacion.ServicioRedaccion;
 import ec.kadi.api.dominio.puertos.entrada.ConsultarVigilancia;
 import ec.kadi.api.dominio.puertos.entrada.ExplicarRiesgo;
 import ec.kadi.api.dominio.puertos.entrada.RedactarExplicacion;
 import ec.kadi.api.dominio.puertos.entrada.SeguirAlertas;
+import ec.kadi.api.dominio.puertos.salida.ColaErrores;
 import ec.kadi.api.dominio.puertos.salida.DifusorAlertas;
+import ec.kadi.api.dominio.puertos.salida.RegistroErrores;
 import ec.kadi.api.dominio.puertos.salida.HistorialAlertas;
 import ec.kadi.api.dominio.puertos.salida.Mensajeria;
 import ec.kadi.api.dominio.puertos.salida.ModeloLenguaje;
@@ -23,7 +27,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.reactive.config.CorsRegistry;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.web.reactive.function.client.WebClient;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.web.reactive.config.WebFluxConfigurer;
 
 /**
@@ -85,8 +91,18 @@ public class Configuracion implements WebFluxConfigurer {
     }
 
     @Bean
-    ServicioAlertas servicioAlertas(HistorialAlertas historial, DifusorAlertas difusor, Clock reloj) {
-        return new ServicioAlertas(historial, difusor, reloj);
+    ServicioAlertas servicioAlertas(HistorialAlertas historial, DifusorAlertas difusor, Clock reloj, ColaErrores errores) {
+        return new ServicioAlertas(historial, difusor, reloj, errores);
+    }
+
+    @Bean
+    ColaErrores colaErrores(KafkaTemplate<String, String> kafka, JsonMapper json, Clock reloj) {
+        return new ColaErroresKafka(kafka, json, reloj);
+    }
+
+    @Bean
+    ServicioIngesta servicioIngesta(RegistroErrores registro, Clock reloj) {
+        return new ServicioIngesta(registro, reloj);
     }
 
     /** El dashboard corre en otro puerto (Vite en desarrollo), así que la API acepta CORS. */

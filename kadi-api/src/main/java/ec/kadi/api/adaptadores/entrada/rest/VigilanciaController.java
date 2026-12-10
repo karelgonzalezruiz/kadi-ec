@@ -1,6 +1,7 @@
 package ec.kadi.api.adaptadores.entrada.rest;
 
 import ec.kadi.api.dominio.Alerta;
+import ec.kadi.api.dominio.ErrorIngesta;
 import ec.kadi.api.dominio.Estado;
 import ec.kadi.api.dominio.Explicacion;
 import ec.kadi.api.dominio.Metrica;
@@ -15,6 +16,7 @@ import ec.kadi.api.dominio.puertos.entrada.ConsultarVigilancia;
 import ec.kadi.api.dominio.puertos.entrada.ExplicarRiesgo;
 import ec.kadi.api.dominio.puertos.entrada.RedactarExplicacion;
 import ec.kadi.api.dominio.puertos.entrada.SeguirAlertas;
+import ec.kadi.api.dominio.puertos.entrada.VigilarIngesta;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -38,13 +40,27 @@ public class VigilanciaController {
     private final SeguirAlertas alertas;
     private final ExplicarRiesgo explicaciones;
     private final RedactarExplicacion redaccion;
+    private final VigilarIngesta ingesta;
 
     public VigilanciaController(ConsultarVigilancia consultas, SeguirAlertas alertas, ExplicarRiesgo explicaciones,
-                                RedactarExplicacion redaccion) {
+                                RedactarExplicacion redaccion, VigilarIngesta ingesta) {
+        this.ingesta = ingesta;
         this.consultas = consultas;
         this.alertas = alertas;
         this.explicaciones = explicaciones;
         this.redaccion = redaccion;
+    }
+
+    /** Últimos mensajes rechazados por la validación (dead letter queue ingesta-errores). */
+    @GetMapping("/ingesta/errores")
+    public Flux<ErrorIngesta> erroresIngesta(@RequestParam(defaultValue = "50") int limite) {
+        return ingesta.recientes(limite);
+    }
+
+    /** Cantidad de mensajes rechazados por tópico. */
+    @GetMapping("/ingesta/resumen")
+    public Mono<java.util.Map<String, Long>> resumenIngesta() {
+        return ingesta.porTopico();
     }
 
     /** La misma explicación redactada en un párrafo por el modelo de lenguaje local (Ollama). */
