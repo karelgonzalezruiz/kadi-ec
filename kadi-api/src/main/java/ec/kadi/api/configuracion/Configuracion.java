@@ -5,7 +5,10 @@ import ec.kadi.api.aplicacion.ServicioConsultas;
 import ec.kadi.api.adaptadores.entrada.telegram.BotTelegram;
 import ec.kadi.api.adaptadores.salida.ollama.ModeloLenguajeOllama;
 import ec.kadi.api.adaptadores.salida.telegram.MensajeriaTelegram;
+import ec.kadi.api.adaptadores.salida.pdf.BoletinPdf;
+import ec.kadi.api.aplicacion.Redactor;
 import ec.kadi.api.aplicacion.ServicioAvisos;
+import ec.kadi.api.aplicacion.ServicioBoletin;
 import ec.kadi.api.aplicacion.ServicioIngesta;
 import ec.kadi.api.adaptadores.salida.kafka.ColaErroresKafka;
 import ec.kadi.api.aplicacion.ServicioExplicacion;
@@ -88,6 +91,12 @@ public class Configuracion implements WebFluxConfigurer {
     @Bean
     BotTelegram botTelegram(ServicioAvisos avisos, Mensajeria mensajeria) {
         return new BotTelegram(avisos, mensajeria);
+    }
+
+    @Bean
+    ServicioBoletin servicioBoletin(ConsultarVigilancia consultas, ModeloLenguaje modelo, Clock reloj,
+                                    @Value("${kadi.telegram.horizonte}") int horizonte) {
+        return new ServicioBoletin(consultas, new Redactor(modelo), new BoletinPdf(), reloj, horizonte);
     }
 
     @Bean

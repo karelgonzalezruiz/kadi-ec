@@ -44,6 +44,11 @@ public final class TextoExplicacion {
     private TextoExplicacion() {
     }
 
+    /** Acción preventiva general de la enfermedad. */
+    public static String prevencion(String enfermedad) {
+        return PREVENCION.getOrDefault(enfermedad, "reforzar la vigilancia");
+    }
+
     /** Hechos numerados que recibe el modelo de lenguaje. */
     public static String hechos(Explicacion e) {
         StringBuilder sb = new StringBuilder();

@@ -14,11 +14,15 @@ import ec.kadi.api.dominio.Semana;
 import ec.kadi.api.dominio.Simulacion;
 import ec.kadi.api.dominio.puertos.entrada.ConsultarVigilancia;
 import ec.kadi.api.dominio.puertos.entrada.ExplicarRiesgo;
+import ec.kadi.api.dominio.puertos.entrada.GenerarBoletin;
 import ec.kadi.api.dominio.puertos.entrada.RedactarExplicacion;
 import ec.kadi.api.dominio.puertos.entrada.SeguirAlertas;
 import ec.kadi.api.dominio.puertos.entrada.VigilarIngesta;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -41,14 +45,29 @@ public class VigilanciaController {
     private final ExplicarRiesgo explicaciones;
     private final RedactarExplicacion redaccion;
     private final VigilarIngesta ingesta;
+    private final GenerarBoletin boletines;
 
     public VigilanciaController(ConsultarVigilancia consultas, SeguirAlertas alertas, ExplicarRiesgo explicaciones,
-                                RedactarExplicacion redaccion, VigilarIngesta ingesta) {
+                                RedactarExplicacion redaccion, VigilarIngesta ingesta, GenerarBoletin boletines) {
         this.ingesta = ingesta;
+        this.boletines = boletines;
         this.consultas = consultas;
         this.alertas = alertas;
         this.explicaciones = explicaciones;
         this.redaccion = redaccion;
+    }
+
+    /** Boletín epidemiológico semanal en PDF (mapa, tendencia, tabla y resumen redactado). */
+    @GetMapping("/boletin")
+    public Mono<ResponseEntity<byte[]>> boletin(@RequestParam(defaultValue = "dengue") String enfermedad,
+                                                @RequestParam(required = false) Integer anio,
+                                                @RequestParam(required = false) Integer semana) {
+        return boletines.generar(enfermedad, anio, semana)
+                .map(d -> ResponseEntity.ok()
+                        .contentType(MediaType.APPLICATION_PDF)
+                        .header(HttpHeaders.CONTENT_DISPOSITION,
+                                ContentDisposition.inline().filename(d.nombre()).build().toString())
+                        .body(d.contenido()));
     }
 
     /** Últimos mensajes rechazados por la validación (dead letter queue ingesta-errores). */

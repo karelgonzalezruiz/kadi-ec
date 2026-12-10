@@ -20,12 +20,12 @@ public final class ServicioRedaccion implements RedactarExplicacion {
     private static final int MAXIMO_EN_MEMORIA = 1000;
 
     private final ExplicarRiesgo explicaciones;
-    private final ModeloLenguaje modelo;
+    private final Redactor redactor;
     private final Map<String, Redaccion> redactadas = new ConcurrentHashMap<>();
 
     public ServicioRedaccion(ExplicarRiesgo explicaciones, ModeloLenguaje modelo) {
         this.explicaciones = explicaciones;
-        this.modelo = modelo;
+        this.redactor = new Redactor(modelo);
     }
 
     @Override
@@ -39,20 +39,16 @@ public final class ServicioRedaccion implements RedactarExplicacion {
         if (guardada != null) {
             return Mono.just(guardada);
         }
-        String hechos = TextoExplicacion.hechos(e);
-        Redaccion respaldo = new Redaccion(TextoExplicacion.plantilla(e), Redaccion.PLANTILLA, null, e);
-        return modelo.completar(TextoExplicacion.SISTEMA, "Hechos:\n" + hechos)
-                .map(TextoExplicacion::limpiar)
-                .filter(texto -> !texto.isBlank() && TextoExplicacion.soloCifrasDe(texto, hechos))
-                .map(texto -> {
-                    Redaccion r = new Redaccion(texto, Redaccion.OLLAMA, modelo.nombre(), e);
-                    if (redactadas.size() >= MAXIMO_EN_MEMORIA) {
-                        redactadas.clear();
+        return redactor.redactar(TextoExplicacion.SISTEMA, TextoExplicacion.hechos(e), TextoExplicacion.plantilla(e))
+                .map(t -> {
+                    Redaccion r = new Redaccion(t.texto(), t.fuente(), t.modelo(), e);
+                    if (Redaccion.OLLAMA.equals(t.fuente())) {
+                        if (redactadas.size() >= MAXIMO_EN_MEMORIA) {
+                            redactadas.clear();
+                        }
+                        redactadas.put(clave, r);
                     }
-                    redactadas.put(clave, r);
                     return r;
-                })
-                .defaultIfEmpty(respaldo)
-                .onErrorReturn(respaldo);
+                });
     }
 }
