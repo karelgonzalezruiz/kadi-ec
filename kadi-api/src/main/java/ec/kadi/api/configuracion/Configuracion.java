@@ -7,6 +7,7 @@ import ec.kadi.api.adaptadores.salida.ollama.ModeloLenguajeOllama;
 import ec.kadi.api.adaptadores.salida.telegram.MensajeriaTelegram;
 import ec.kadi.api.adaptadores.salida.pdf.BoletinPdf;
 import ec.kadi.api.aplicacion.Redactor;
+import ec.kadi.api.aplicacion.ServicioAnalista;
 import ec.kadi.api.aplicacion.ServicioAvisos;
 import ec.kadi.api.aplicacion.ServicioBoletin;
 import ec.kadi.api.aplicacion.ServicioIngesta;
@@ -67,8 +68,14 @@ public class Configuracion implements WebFluxConfigurer {
     ModeloLenguaje modeloLenguaje(WebClient.Builder builder,
                                   @Value("${kadi.ollama.url}") String url,
                                   @Value("${kadi.ollama.modelo}") String modelo,
-                                  @Value("${kadi.ollama.segundos}") long segundos) {
-        return new ModeloLenguajeOllama(builder, url, modelo, Duration.ofSeconds(segundos));
+                                  @Value("${kadi.ollama.segundos}") long segundos, JsonMapper json) {
+        return new ModeloLenguajeOllama(builder, url, modelo, Duration.ofSeconds(segundos), json);
+    }
+
+    @Bean
+    ServicioAnalista servicioAnalista(ModeloLenguaje modelo, ConsultarVigilancia consultas, ExplicarRiesgo explicaciones,
+                                      SeguirAlertas alertas, @Value("${kadi.telegram.horizonte}") int horizonte) {
+        return new ServicioAnalista(modelo, consultas, explicaciones, alertas, horizonte);
     }
 
     @Bean
@@ -117,6 +124,6 @@ public class Configuracion implements WebFluxConfigurer {
     /** El dashboard corre en otro puerto (Vite en desarrollo), así que la API acepta CORS. */
     @Override
     public void addCorsMappings(CorsRegistry registro) {
-        registro.addMapping("/api/**").allowedOriginPatterns(origenes).allowedMethods("GET");
+        registro.addMapping("/api/**").allowedOriginPatterns(origenes).allowedMethods("GET", "POST");
     }
 }

@@ -13,11 +13,15 @@ import ec.kadi.api.dominio.Redaccion;
 import ec.kadi.api.dominio.Semana;
 import ec.kadi.api.dominio.Simulacion;
 import ec.kadi.api.dominio.puertos.entrada.ConsultarVigilancia;
+import ec.kadi.api.dominio.chat.MensajeChat;
+import ec.kadi.api.dominio.chat.RespuestaAnalista;
+import ec.kadi.api.dominio.puertos.entrada.ConversarAnalista;
 import ec.kadi.api.dominio.puertos.entrada.ExplicarRiesgo;
 import ec.kadi.api.dominio.puertos.entrada.GenerarBoletin;
 import ec.kadi.api.dominio.puertos.entrada.RedactarExplicacion;
 import ec.kadi.api.dominio.puertos.entrada.SeguirAlertas;
 import ec.kadi.api.dominio.puertos.entrada.VigilarIngesta;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -26,6 +30,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -46,15 +52,43 @@ public class VigilanciaController {
     private final RedactarExplicacion redaccion;
     private final VigilarIngesta ingesta;
     private final GenerarBoletin boletines;
+    private final ConversarAnalista analista;
 
     public VigilanciaController(ConsultarVigilancia consultas, SeguirAlertas alertas, ExplicarRiesgo explicaciones,
-                                RedactarExplicacion redaccion, VigilarIngesta ingesta, GenerarBoletin boletines) {
+                                RedactarExplicacion redaccion, VigilarIngesta ingesta, GenerarBoletin boletines,
+                                ConversarAnalista analista) {
         this.ingesta = ingesta;
         this.boletines = boletines;
+        this.analista = analista;
         this.consultas = consultas;
         this.alertas = alertas;
         this.explicaciones = explicaciones;
         this.redaccion = redaccion;
+    }
+
+    /** Mensaje del chat: {@code rol} es usuario o asistente. */
+    public record MensajePeticion(String rol, String texto) {
+    }
+
+    /** Conversación con el chat analista, del mensaje más viejo al más nuevo. */
+    public record PeticionChat(List<MensajePeticion> mensajes) {
+    }
+
+    /** Chat analista: preguntas en lenguaje natural respondidas con los datos de KADI (Ollama local). */
+    @PostMapping("/chat")
+    public Mono<RespuestaAnalista> chat(@RequestBody PeticionChat peticion) {
+        if (peticion == null || peticion.mensajes() == null) {
+            return Mono.error(new IllegalArgumentException("Falta la lista de mensajes"));
+        }
+        List<MensajeChat> historial = peticion.mensajes().stream().map(m -> {
+            String rol = m.rol() == null ? "" : switch (m.rol().toLowerCase()) {
+                case "usuario", "user" -> "user";
+                case "asistente", "assistant" -> "assistant";
+                default -> m.rol();
+            };
+            return new MensajeChat(rol, m.texto(), List.of(), null);
+        }).toList();
+        return analista.responder(historial);
     }
 
     /** Boletín epidemiológico semanal en PDF (mapa, tendencia, tabla y resumen redactado). */

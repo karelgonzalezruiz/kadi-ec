@@ -1,0 +1,401 @@
+package ec.kadi.api.aplicacion;
+
+import ec.kadi.api.dominio.Alerta;
+import ec.kadi.api.dominio.Enfermedades;
+import ec.kadi.api.dominio.Metrica;
+import ec.kadi.api.dominio.ModeloLineal;
+import ec.kadi.api.dominio.PuntoSerie;
+import ec.kadi.api.dominio.RiesgoProvincia;
+import ec.kadi.api.dominio.Semana;
+import ec.kadi.api.dominio.Simulacion;
+import ec.kadi.api.dominio.TextoExplicacion;
+import ec.kadi.api.dominio.chat.Herramienta;
+import ec.kadi.api.dominio.chat.LlamadaHerramienta;
+import ec.kadi.api.dominio.chat.MensajeChat;
+import ec.kadi.api.dominio.chat.RespuestaAnalista;
+import ec.kadi.api.dominio.puertos.entrada.ConsultarVigilancia;
+import ec.kadi.api.dominio.puertos.entrada.ConversarAnalista;
+import ec.kadi.api.dominio.puertos.entrada.ExplicarRiesgo;
+import ec.kadi.api.dominio.puertos.entrada.SeguirAlertas;
+import ec.kadi.api.dominio.puertos.salida.ModeloLenguaje;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+/**
+ * Chat analista: el modelo de lenguaje local responde preguntas sobre KADI consultando las
+ * mismas vistas que el dashboard mediante herramientas de solo lectura (function calling).
+ * Cada cifra de la respuesta se compara con los resultados de las herramientas y con la
+ * pregunta; si alguna no aparece, se le pide reescribir una vez y, si insiste, la respuesta
+ * sale marcada como no verificada.
+ */
+public final class ServicioAnalista implements ConversarAnalista {
+
+    static final int RONDAS_MAXIMAS = 4;
+    static final int MENSAJES_MAXIMOS = 12;
+    static final int LARGO_MAXIMO = 1000;
+
+    static final String SISTEMA = """
+            Eres el analista de datos de KADI, el sistema de alerta temprana de dengue y leptospirosis \
+            del Ecuador. Respondes en español, breve y claro (hasta 5 frases o una lista corta), a técnicos \
+            de salud pública.
+            Reglas:
+            - Para cualquier dato (riesgo, casos, explicaciones, métricas, alertas o escenarios) usa las \
+            herramientas; no respondas de memoria.
+            - Toda cifra que escribas debe venir de los resultados de las herramientas. No inventes cifras, \
+            fechas ni causas.
+            - Si las herramientas no traen el dato, dilo.
+            - Si te preguntan algo ajeno a KADI, al dengue o a la leptospirosis en el Ecuador, explica que \
+            solo puedes ayudar con eso.
+            - Texto plano, sin tablas ni markdown; puedes usar guiones para listas.
+            - Si no te dicen la enfermedad, usa dengue; si no te dicen el horizonte, 3 semanas.""";
+
+    static final String REESCRIBIR = "Tu respuesta tiene cifras que no aparecen en los resultados de las herramientas. "
+            + "Reescríbela usando solo cifras que estén en esos resultados.";
+
+    static final String SIN_RESPUESTA = "No pude responder esa pregunta con los datos de KADI.";
+
+    private static final Set<String> ROLES = Set.of("user", "assistant");
+
+    static final List<Herramienta> HERRAMIENTAS = List.of(
+            new Herramienta("riesgo_provincias",
+                    "Riesgo de brote de las 24 provincias en una semana, ordenadas de mayor a menor probabilidad, "
+                            + "con casos y tasa de esa semana. Sin año y semana, la última semana con datos.",
+                    objeto(Map.of("enfermedad", enfermedad(), "horizonte", horizonte(),
+                            "anio", entero("Año (opcional)"), "semana", entero("Semana epidemiológica (opcional)")),
+                            "enfermedad")),
+            new Herramienta("explicar_riesgo",
+                    "Por qué una provincia tiene su nivel de riesgo: probabilidad, umbral y los factores que más "
+                            + "lo suben o bajan (lluvia, casos, agua estancada, etc.).",
+                    objeto(Map.of("enfermedad", enfermedad(), "provincia", texto("Nombre o código INEC de la provincia"),
+                            "horizonte", horizonte(), "anio", entero("Año (opcional)"),
+                            "semana", entero("Semana epidemiológica (opcional)")), "enfermedad", "provincia")),
+            new Herramienta("serie_casos",
+                    "Casos semanales de las últimas semanas, del país o de una provincia, con el canal endémico "
+                            + "(umbral de brote), la lluvia y si la semana estuvo en brote.",
+                    objeto(Map.of("enfermedad", enfermedad(), "provincia", texto("Provincia (opcional; sin ella, el país)"),
+                            "semanas", entero("Cuántas semanas hacia atrás (por defecto 12, máximo 52)")), "enfermedad")),
+            new Herramienta("metricas_modelo",
+                    "Qué tan bueno es el modelo: AUC PR, recall, precisión, brotes detectados y anticipación en la "
+                            + "prueba fuera de muestra de 2025 y 2026, por horizonte.",
+                    objeto(Map.of("enfermedad", enfermedad()), "enfermedad")),
+            new Herramienta("simular_escenario",
+                    "Simulador: cómo cambiaría el riesgo de una provincia si la lluvia se multiplica, cambia el agua "
+                            + "estancada o la temperatura o la humedad.",
+                    objeto(Map.of("enfermedad", enfermedad(), "provincia", texto("Nombre o código INEC de la provincia"),
+                            "horizonte", horizonte(),
+                            "factor_lluvia", numero("Multiplica la lluvia (1 = igual, 2 = el doble, 0,5 = la mitad)"),
+                            "agua_pct", numero("Agua estancada en % del área (opcional)"),
+                            "delta_temperatura", numero("Grados que se suman a la temperatura (opcional)"),
+                            "delta_humedad", numero("Puntos que se suman a la humedad (opcional)")),
+                            "enfermedad", "provincia")),
+            new Herramienta("alertas_recientes",
+                    "Últimas alertas que llegaron en tiempo real desde el streaming (Kafka y Spark).",
+                    objeto(Map.of("enfermedad", enfermedad(), "limite", entero("Cuántas (por defecto 10, máximo 30)")))));
+
+    private final ModeloLenguaje modelo;
+    private final ConsultarVigilancia consultas;
+    private final ExplicarRiesgo explicaciones;
+    private final SeguirAlertas alertas;
+    private final int horizonte;
+
+    public ServicioAnalista(ModeloLenguaje modelo, ConsultarVigilancia consultas, ExplicarRiesgo explicaciones,
+                            SeguirAlertas alertas, int horizonte) {
+        this.modelo = modelo;
+        this.consultas = consultas;
+        this.explicaciones = explicaciones;
+        this.alertas = alertas;
+        this.horizonte = horizonte;
+    }
+
+    @Override
+    public Mono<RespuestaAnalista> responder(List<MensajeChat> historial) {
+        if (historial == null || historial.isEmpty() || !"user".equals(historial.get(historial.size() - 1).rol())) {
+            return Mono.error(new IllegalArgumentException("La conversación debe terminar con un mensaje del usuario"));
+        }
+        for (MensajeChat m : historial) {
+            if (!ROLES.contains(m.rol()) || m.contenido() == null || m.contenido().isBlank()
+                    || m.contenido().length() > LARGO_MAXIMO) {
+                return Mono.error(new IllegalArgumentException(
+                        "Cada mensaje debe ser del usuario o del asistente y tener entre 1 y " + LARGO_MAXIMO + " caracteres"));
+            }
+        }
+        List<MensajeChat> mensajes = new ArrayList<>();
+        mensajes.add(MensajeChat.sistema(SISTEMA));
+        StringBuilder datos = new StringBuilder();
+        for (MensajeChat m : historial.subList(Math.max(0, historial.size() - MENSAJES_MAXIMOS), historial.size())) {
+            mensajes.add(new MensajeChat(m.rol(), m.contenido(), List.of(), null));
+            if ("user".equals(m.rol())) {
+                datos.append(m.contenido()).append('\n');
+            }
+        }
+        return turno(mensajes, datos, new ArrayList<>(), 0, false);
+    }
+
+    private Mono<RespuestaAnalista> turno(List<MensajeChat> mensajes, StringBuilder datos, List<String> usadas,
+                                         int ronda, boolean reintento) {
+        return modelo.conversar(mensajes, HERRAMIENTAS).flatMap(m -> {
+            if (!m.llamadas().isEmpty() && ronda < RONDAS_MAXIMAS) {
+                mensajes.add(m);
+                return Flux.fromIterable(m.llamadas())
+                        .concatMap(llamada -> ejecutar(llamada)
+                                .onErrorResume(e -> Mono.just("Error: " + e.getMessage()))
+                                .doOnNext(resultado -> {
+                                    usadas.add(llamada.nombre());
+                                    datos.append(resultado).append('\n');
+                                    mensajes.add(MensajeChat.resultado(llamada.nombre(), resultado));
+                                }))
+                        .then(Mono.defer(() -> turno(mensajes, datos, usadas, ronda + 1, reintento)));
+            }
+            String texto = TextoExplicacion.limpiar(m.contenido());
+            if (texto.isBlank()) {
+                return Mono.just(new RespuestaAnalista(SIN_RESPUESTA, usadas, true, modelo.nombre()));
+            }
+            boolean verificada = TextoExplicacion.soloCifrasDe(texto, datos.toString());
+            if (!verificada && !reintento) {
+                mensajes.add(MensajeChat.asistente(texto));
+                mensajes.add(MensajeChat.usuario(REESCRIBIR));
+                return turno(mensajes, datos, usadas, ronda, true);
+            }
+            return Mono.just(new RespuestaAnalista(texto, usadas, verificada, modelo.nombre()));
+        });
+    }
+
+    // ---------------------------------------------------------------- herramientas
+
+    Mono<String> ejecutar(LlamadaHerramienta llamada) {
+        Map<String, Object> a = llamada.argumentos();
+        String enf = enfermedad(a);
+        int h = entero(a, "horizonte", horizonte);
+        return switch (llamada.nombre()) {
+            case "riesgo_provincias" -> riesgo(enf, h, entero(a, "anio", null), entero(a, "semana", null));
+            case "explicar_riesgo" -> provincia(enf, texto(a, "provincia"))
+                    .flatMap(cod -> explicaciones.explicar(enf, h, cod, entero(a, "anio", null), entero(a, "semana", null)))
+                    .map(TextoExplicacion::hechos);
+            case "serie_casos" -> serie(enf, texto(a, "provincia"), Math.min(52, Math.max(1, entero(a, "semanas", 12))));
+            case "metricas_modelo" -> metricas(enf);
+            case "simular_escenario" -> provincia(enf, texto(a, "provincia"))
+                    .flatMap(cod -> explicaciones.simular(enf, h, cod, null, null, new ModeloLineal.Escenario(
+                            decimal(a, "factor_lluvia", 1.0), decimalONulo(a, "agua_pct"),
+                            decimal(a, "delta_temperatura", 0.0), decimal(a, "delta_humedad", 0.0))))
+                    .map(ServicioAnalista::simulacion);
+            case "alertas_recientes" -> ultimasAlertas(a.containsKey("enfermedad") ? enf : null,
+                    Math.min(30, Math.max(1, entero(a, "limite", 10))));
+            default -> Mono.error(new IllegalArgumentException("Herramienta desconocida: " + llamada.nombre()));
+        };
+    }
+
+    private Mono<String> riesgo(String enf, int h, Integer anio, Integer semana) {
+        return consultas.riesgo(enf, h, anio, semana).collectList().map(lista -> {
+            if (lista.isEmpty()) {
+                return "No hay predicciones de " + enf + " para esa semana.";
+            }
+            RiesgoProvincia p0 = lista.get(0);
+            StringBuilder sb = new StringBuilder("Riesgo de brote de " + enf + " a " + h + " semanas, con datos de la semana "
+                    + p0.semana() + " de " + p0.anio() + ":\n");
+            for (RiesgoProvincia p : lista) {
+                sb.append(p.ranking()).append(". ").append(p.provincia()).append(": riesgo ").append(p.nivel()).append(", ")
+                        .append(TextoExplicacion.porcentaje(p.probabilidad()));
+                if (p.casos() != null) {
+                    sb.append(", ").append(TextoExplicacion.cifra(p.casos())).append(" casos esa semana");
+                }
+                sb.append('\n');
+            }
+            return sb.toString().strip();
+        });
+    }
+
+    private Mono<String> serie(String enf, String provincia, int semanas) {
+        Mono<String> codigo = provincia == null || provincia.isBlank() ? Mono.just("") : provincia(enf, provincia);
+        return Mono.zip(codigo, consultas.semanas(enf).collectList()).flatMap(t -> {
+            List<Semana> lista = t.getT2();
+            if (lista.isEmpty()) {
+                return Mono.just("No hay semanas con datos de " + enf + ".");
+            }
+            Semana desde = lista.get(Math.max(0, lista.size() - semanas));
+            String cod = t.getT1().isEmpty() ? null : t.getT1();
+            return consultas.serie(enf, horizonte, cod, Semana.clave(desde.anio(), desde.semana()), null).collectList()
+                    .map(puntos -> {
+                        StringBuilder sb = new StringBuilder("Casos semanales de " + enf + " en "
+                                + (cod == null ? "el país" : provincia) + ":\n");
+                        for (PuntoSerie p : puntos) {
+                            sb.append(p.anio()).append(" semana ").append(p.semana()).append(": ")
+                                    .append(p.casos() == null ? "sin dato" : TextoExplicacion.cifra(p.casos()) + " casos");
+                            if (p.umbral() != null) {
+                                sb.append(", canal endémico ").append(TextoExplicacion.cifra(p.umbral()));
+                            }
+                            if (p.lluviaMm() != null) {
+                                sb.append(", lluvia ").append(TextoExplicacion.cifra(p.lluviaMm())).append(" mm");
+                            }
+                            if (p.brote() != null && p.brote() == 1) {
+                                sb.append(", en brote");
+                            }
+                            if (cod == null && p.provinciasEnBrote() != null) {
+                                sb.append(", ").append(p.provinciasEnBrote()).append(" provincias en brote");
+                            }
+                            sb.append('\n');
+                        }
+                        return sb.toString().strip();
+                    });
+        });
+    }
+
+    private Mono<String> metricas(String enf) {
+        return consultas.metricas(enf)
+                .filter(m -> m.ganador() && "prueba".equals(m.conjunto()))
+                .collectList()
+                .map(lista -> {
+                    if (lista.isEmpty()) {
+                        return "No hay métricas del modelo de " + enf + ".";
+                    }
+                    StringBuilder sb = new StringBuilder("Modelo de " + enf + " en la prueba fuera de muestra (2025 y 2026):\n");
+                    for (Metrica m : lista) {
+                        sb.append("Horizonte ").append(m.horizonte()).append(" semanas, ").append(m.modelo().replace('_', ' '))
+                                .append(": AUC PR ").append(decimal(m.aucPr())).append(", recall ").append(porcentaje(m.recall()))
+                                .append(", precisión ").append(porcentaje(m.precision())).append(", alerta en ")
+                                .append(porcentaje(m.tasaAlertas())).append(" de las semanas, detectó ").append(m.detectados())
+                                .append(" de ").append(m.episodios()).append(" brotes");
+                        if (m.anticipacionSemanas() != null) {
+                            sb.append(" con ").append(TextoExplicacion.cifra(m.anticipacionSemanas()))
+                                    .append(" semanas de anticipación en promedio");
+                        }
+                        sb.append('\n');
+                    }
+                    return sb.toString().strip();
+                });
+    }
+
+    private Mono<String> ultimasAlertas(String enf, int limite) {
+        return alertas.recientes(enf, null, limite).collectList().map(lista -> {
+            if (lista.isEmpty()) {
+                return "No hay alertas registradas todavía.";
+            }
+            StringBuilder sb = new StringBuilder("Últimas alertas del streaming:\n");
+            for (Alerta a : lista) {
+                sb.append("- ").append(a.provincia()).append(", ").append(a.enfermedad()).append(" a ")
+                        .append(a.horizonteSemanas()).append(" semanas: riesgo ").append(a.nivel()).append(", ")
+                        .append(TextoExplicacion.porcentaje(a.probabilidad())).append(", semana ").append(a.semanaEpi())
+                        .append(" de ").append(a.anio()).append('\n');
+            }
+            return sb.toString().strip();
+        });
+    }
+
+    private static String simulacion(Simulacion s) {
+        return "Provincia " + s.observado().provincia() + ", datos de la semana " + s.observado().semana() + " de "
+                + s.observado().anio() + ", pronóstico a " + s.observado().horizonte() + " semanas.\n"
+                + "Probabilidad observada: " + TextoExplicacion.porcentaje(s.observado().probabilidad())
+                + " (riesgo " + s.observado().nivel() + ").\n"
+                + "Con el escenario (lluvia por " + TextoExplicacion.cifra(s.escenario().factorLluvia())
+                + (s.escenario().aguaPct() == null ? "" : ", agua estancada " + TextoExplicacion.cifra(s.escenario().aguaPct()) + " %")
+                + (s.escenario().deltaTemperatura() == 0 ? "" : ", temperatura "
+                + TextoExplicacion.cifra(s.escenario().deltaTemperatura()) + " °C")
+                + (s.escenario().deltaHumedad() == 0 ? "" : ", humedad " + TextoExplicacion.cifra(s.escenario().deltaHumedad()) + " puntos")
+                + "): " + TextoExplicacion.porcentaje(s.simulado().probabilidad()) + " (riesgo " + s.simulado().nivel() + ").\n"
+                + "Cambio: " + TextoExplicacion.cifra(s.cambioPuntos()) + " puntos porcentuales.";
+    }
+
+    /** Código INEC de la provincia a partir del código o de su nombre (sin tildes ni mayúsculas). */
+    private Mono<String> provincia(String enf, String texto) {
+        if (texto == null || texto.isBlank()) {
+            return Mono.error(new IllegalArgumentException("Falta la provincia"));
+        }
+        String buscada = ServicioAvisos.normalizar(texto);
+        return consultas.riesgo(enf, horizonte, null, null)
+                .filter(r -> r.codProvincia().equals(texto.strip()) || ServicioAvisos.normalizar(r.provincia()).contains(buscada)
+                        || buscada.contains(ServicioAvisos.normalizar(r.provincia())))
+                .next()
+                .map(RiesgoProvincia::codProvincia)
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("No conozco la provincia " + texto)));
+    }
+
+    // ---------------------------------------------------------------- argumentos
+
+    private static String enfermedad(Map<String, Object> a) {
+        String e = texto(a, "enfermedad");
+        return e != null && Enfermedades.esValida(e.toLowerCase()) ? e.toLowerCase() : "dengue";
+    }
+
+    private static String texto(Map<String, Object> a, String clave) {
+        Object v = a.get(clave);
+        return v == null ? null : v.toString();
+    }
+
+    private static Integer entero(Map<String, Object> a, String clave, Integer porDefecto) {
+        Object v = a.get(clave);
+        if (v instanceof Number n) {
+            return n.intValue();
+        }
+        if (v instanceof String s && !s.isBlank()) {
+            try {
+                return (int) Double.parseDouble(s.replace(',', '.'));
+            } catch (NumberFormatException e) {
+                return porDefecto;
+            }
+        }
+        return porDefecto;
+    }
+
+    private static double decimal(Map<String, Object> a, String clave, double porDefecto) {
+        Double d = decimalONulo(a, clave);
+        return d == null ? porDefecto : d;
+    }
+
+    private static Double decimalONulo(Map<String, Object> a, String clave) {
+        Object v = a.get(clave);
+        if (v instanceof Number n) {
+            return n.doubleValue();
+        }
+        if (v instanceof String s && !s.isBlank()) {
+            try {
+                return Double.parseDouble(s.replace(',', '.').replace("%", "").strip());
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private static String decimal(Double d) {
+        return d == null ? "sin dato" : String.format(java.util.Locale.forLanguageTag("es-EC"), "%.3f", d);
+    }
+
+    private static String porcentaje(Double d) {
+        return d == null ? "sin dato" : TextoExplicacion.porcentaje(d);
+    }
+
+    // ---------------------------------------------------------------- JSON Schema de los parámetros
+
+    private static Map<String, Object> objeto(Map<String, Object> propiedades, String... requeridos) {
+        Map<String, Object> o = new LinkedHashMap<>();
+        o.put("type", "object");
+        o.put("properties", propiedades);
+        o.put("required", List.of(requeridos));
+        return o;
+    }
+
+    private static Map<String, Object> enfermedad() {
+        return Map.of("type", "string", "enum", Enfermedades.TODAS, "description", "Enfermedad");
+    }
+
+    private static Map<String, Object> horizonte() {
+        return Map.of("type", "integer", "enum", Enfermedades.HORIZONTES,
+                "description", "Semanas de anticipación del pronóstico (por defecto 3)");
+    }
+
+    private static Map<String, Object> entero(String descripcion) {
+        return Map.of("type", "integer", "description", descripcion);
+    }
+
+    private static Map<String, Object> numero(String descripcion) {
+        return Map.of("type", "number", "description", descripcion);
+    }
+
+    private static Map<String, Object> texto(String descripcion) {
+        return Map.of("type", "string", "description", descripcion);
+    }
+}
