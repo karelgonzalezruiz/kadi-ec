@@ -1,0 +1,3 @@
+# Figuras del informe (curvas ROC y PR)
+numpy>=1.26
+matplotlib>=3.8

@@ -40,7 +40,8 @@ public final class BoletinPdf implements GeneradorPdf {
     private static final float MARGEN = 40;
     private static final float UTIL = ANCHO - 2 * MARGEN;
 
-    private static final Color PRINCIPAL = new Color(0x0F, 0x4C, 0x5C);
+    // la marca es blanco y negro; el color queda solo para los niveles de riesgo
+    private static final Color PRINCIPAL = new Color(0x0B, 0x0B, 0x0B);
     private static final Color TEXTO = new Color(0x1F, 0x29, 0x33);
     private static final Color GRIS = new Color(0x6B, 0x72, 0x80);
     private static final Color GRIS_CLARO = new Color(0xE5, 0xE7, 0xEB);
@@ -227,7 +228,7 @@ public final class BoletinPdf implements GeneradorPdf {
             float bx = x + i * paso + (paso - barra) / 2;
             float h = (float) (valor(p.casos()) / maximo * alto);
             boolean ultima = i == serie.size() - 1;
-            Color color = p.brote() != null && p.brote() == 1 ? NIVELES.get("alto") : ultima ? PRINCIPAL : new Color(0x7A, 0xA6, 0xB0);
+            Color color = p.brote() != null && p.brote() == 1 ? NIVELES.get("alto") : ultima ? PRINCIPAL : new Color(0x9C, 0xA3, 0xAF);
             if (p.casos() != null) {
                 l.rect(bx, y, barra, Math.max(h, 0.8f), color);
                 l.textoCentrado(bx + barra / 2, y + h + 3, ultima ? l.f.negrita : l.f.normal, 7, TEXTO,
