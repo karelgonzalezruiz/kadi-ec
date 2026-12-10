@@ -74,6 +74,7 @@ public final class MlApp {
             .add("fp", DataTypes.LongType)
             .add("fn", DataTypes.LongType)
             .add("vn", DataTypes.LongType)
+            .add("tasa_alertas", DataTypes.DoubleType)
             .add("episodios", DataTypes.IntegerType)
             .add("detectados", DataTypes.IntegerType)
             .add("anticipacion_semanas", DataTypes.DoubleType);
@@ -191,7 +192,7 @@ public final class MlApp {
                     throw new java.io.UncheckedIOException("No se pudo guardar el modelo en " + ruta, e);
                 }
                 double umbral = umbrales.get(ganador);
-                elegidos.add(RowFactory.create(enfermedad, h, ganador, umbral, ruta, Entrenamiento.importancias(elegido)));
+                elegidos.add(RowFactory.create(enfermedad, h, ganador, umbral, ruta, Entrenamiento.importancias(elegido, entrenamiento)));
 
                 Dataset<Row> delGanador = enValidacion.get(ganador).datos().union(enPrueba.get(ganador).datos())
                         .withColumn("horizonte", lit(h))
@@ -228,7 +229,7 @@ public final class MlApp {
                 .select(col("enfermedad"), col("horizonte").as("h"), col("modelo"), col("conjunto"), col("ganador"),
                         col("umbral"), round(col("recall"), 3).as("recall"), round(col("precision"), 3).as("precision"),
                         round(col("f1"), 3).as("f1"), round(col("auc_roc"), 3).as("auc_roc"),
-                        round(col("auc_pr"), 3).as("auc_pr"), col("episodios"), col("detectados"),
+                        round(col("auc_pr"), 3).as("auc_pr"), round(col("tasa_alertas"), 3).as("alertas"), col("episodios"), col("detectados"),
                         round(col("anticipacion_semanas"), 2).as("anticip"))
                 .orderBy("enfermedad", "h", "conjunto", "modelo")
                 .show(200, false);
@@ -266,7 +267,7 @@ public final class MlApp {
         return RowFactory.create(enfermedad, h, modelo, conjunto, ganador, umbral,
                 r.recall(), r.precision(), r.f1(), r.f2(),
                 auc(evaluador, p.datos(), "areaUnderROC"), auc(evaluador, p.datos(), "areaUnderPR"),
-                r.vp(), r.fp(), r.fn(), r.vn(), a.episodios(), a.detectados(), a.semanasPromedio());
+                r.vp(), r.fp(), r.fn(), r.vn(), Metricas.tasaAlertas(r), a.episodios(), a.detectados(), a.semanasPromedio());
     }
 
     private static double auc(BinaryClassificationEvaluator evaluador, Dataset<Row> datos, String metrica) {

@@ -2,6 +2,7 @@ package ec.kadi.ml;
 
 import static org.apache.spark.ml.functions.vector_to_array;
 import static org.apache.spark.sql.functions.col;
+import static org.apache.spark.sql.functions.stddev;
 
 import ec.kadi.ml.modelos.Candidato;
 import java.util.Arrays;
@@ -13,12 +14,14 @@ import org.apache.spark.ml.PipelineModel;
 import org.apache.spark.ml.PipelineStage;
 import org.apache.spark.ml.Transformer;
 import org.apache.spark.ml.classification.GBTClassificationModel;
+import org.apache.spark.ml.classification.LogisticRegressionModel;
 import org.apache.spark.ml.classification.RandomForestClassificationModel;
 import org.apache.spark.ml.feature.Imputer;
 import org.apache.spark.ml.feature.OneHotEncoder;
 import org.apache.spark.ml.feature.StringIndexer;
 import org.apache.spark.ml.feature.VectorAssembler;
 import org.apache.spark.ml.linalg.Vector;
+import org.apache.spark.sql.Column;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Row;
 
@@ -67,18 +70,23 @@ public final class Entrenamiento {
                 .select("enfermedad", "cod_provincia", "anio", "semana", "idx", Candidato.LABEL, "score");
     }
 
-    /** Las 10 variables con más peso en un modelo de árboles; vacío para la regresión logística. */
-    public static String importancias(PipelineModel modelo) {
+    /**
+     * Las 10 variables con más peso. En los árboles, su importancia propia; en la regresión
+     * logística, |coeficiente| × desviación estándar de la variable en entrenamiento (el
+     * efecto de moverla una desviación), normalizado para que sume 1.
+     */
+    public static String importancias(PipelineModel modelo, Dataset<Row> entrenamiento) {
         Transformer ultimo = modelo.stages()[modelo.stages().length - 1];
-        Vector importancias;
+        double[] valores;
         if (ultimo instanceof RandomForestClassificationModel rf) {
-            importancias = rf.featureImportances();
+            valores = rf.featureImportances().toArray();
         } else if (ultimo instanceof GBTClassificationModel gbt) {
-            importancias = gbt.featureImportances();
+            valores = gbt.featureImportances().toArray();
+        } else if (ultimo instanceof LogisticRegressionModel lr) {
+            valores = efectosLogistica(lr.coefficients(), entrenamiento);
         } else {
             return "";
         }
-        double[] valores = importancias.toArray();
         return IntStream.range(0, valores.length)
                 .boxed()
                 .sorted(Comparator.comparingDouble((Integer i) -> -valores[i]))
@@ -86,5 +94,24 @@ public final class Entrenamiento {
                 .map(i -> (i < Datos.NUMERICAS.length ? Datos.NUMERICAS[i] : "region")
                         + "=" + String.format(java.util.Locale.ROOT, "%.3f", valores[i]))
                 .collect(Collectors.joining(";"));
+    }
+
+    private static double[] efectosLogistica(Vector coeficientes, Dataset<Row> entrenamiento) {
+        Column[] desviaciones = Arrays.stream(Datos.NUMERICAS).map(n -> stddev(col(n))).toArray(Column[]::new);
+        Row sd = entrenamiento.agg(desviaciones[0], Arrays.copyOfRange(desviaciones, 1, desviaciones.length)).first();
+        double[] coef = coeficientes.toArray();
+        double[] efectos = new double[coef.length];
+        double suma = 0;
+        for (int i = 0; i < Datos.NUMERICAS.length; i++) {
+            double desviacion = sd.isNullAt(i) ? 0 : sd.getDouble(i);
+            efectos[i] = Math.abs(coef[i]) * desviacion;
+            suma += efectos[i];
+        }
+        if (suma > 0) {
+            for (int i = 0; i < Datos.NUMERICAS.length; i++) {
+                efectos[i] /= suma;
+            }
+        }
+        return efectos;
     }
 }

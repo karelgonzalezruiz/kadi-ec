@@ -47,19 +47,38 @@ public final class Metricas {
                 fBeta(precision, recall, 1), fBeta(precision, recall, 2));
     }
 
-    /** Umbral entre 0,01 y 0,99 (pasos de 0,01) con el mayor F2. */
+    /**
+     * Umbral entre 0,01 y 0,99 (pasos de 0,01) con el mayor F2, exigiendo una precisión de
+     * al menos el doble de la proporción de brotes p (con tope (1 + p) / 2 cuando p es alta).
+     * Sin ese piso, F2 premia alertar casi todas las semanas cuando los brotes son raros. Si
+     * ningún umbral alcanza el piso, se usa el de mayor F2.
+     */
     public static double mejorUmbralF2(List<Punto> puntos) {
-        double mejor = 0.5;
+        long positivos = puntos.stream().filter(p -> p.etiqueta() == 1).count();
+        double p = puntos.isEmpty() ? 0 : (double) positivos / puntos.size();
+        double precisionMinima = Math.min(2 * p, (1 + p) / 2);
+        double conPiso = buscar(puntos, precisionMinima);
+        return Double.isNaN(conPiso) ? buscar(puntos, 0) : conPiso;
+    }
+
+    private static double buscar(List<Punto> puntos, double precisionMinima) {
+        double mejor = Double.NaN;
         double mejorF2 = -1;
         for (int i = 1; i <= 99; i++) {
             double umbral = i / 100.0;
-            double f2 = evaluar(puntos, umbral).f2();
-            if (f2 > mejorF2) {
-                mejorF2 = f2;
+            Resumen r = evaluar(puntos, umbral);
+            if (r.vp() + r.fp() > 0 && r.precision() >= precisionMinima && r.f2() > mejorF2) {
+                mejorF2 = r.f2();
                 mejor = umbral;
             }
         }
         return mejor;
+    }
+
+    /** Proporción de semanas en las que se emite una alerta. */
+    public static double tasaAlertas(Resumen r) {
+        long total = r.vp() + r.fp() + r.fn() + r.vn();
+        return dividir(r.vp() + r.fp(), total);
     }
 
     static double fBeta(double precision, double recall, double beta) {
