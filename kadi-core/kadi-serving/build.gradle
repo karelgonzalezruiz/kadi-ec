@@ -1,0 +1,28 @@
+// Capa de servicio: publica en PostgreSQL/PostGIS las vistas que consulta la API
+// (semanas, predicciones, métricas, modelos y provincias con su geometría).
+// Spark lo pone el clúster (compileOnly); el jar lleva el código de KADI y el driver JDBC.
+
+dependencies {
+    implementation project(':kadi-common')
+    implementation 'org.postgresql:postgresql:42.7.15'
+    compileOnly "org.apache.spark:spark-sql_${rootProject.scalaBinary}:${rootProject.sparkVersion}"
+}
+
+tasks.named('jar') {
+    archiveFileName = 'kadi-serving.jar'
+    manifest {
+        attributes 'Main-Class': 'ec.kadi.serving.ServicioApp'
+    }
+    dependsOn configurations.runtimeClasspath
+    from {
+        configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
+    }
+    exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA'
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+// Copia el jar a dist/, que el clúster monta como /opt/kadi/jobs
+tasks.register('dist', Copy) {
+    from tasks.named('jar')
+    into rootProject.file('../dist')
+}

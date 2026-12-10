@@ -1,3 +1,3 @@
 rootProject.name = 'kadi-core'
 
-include 'kadi-common', 'kadi-batch', 'kadi-ml'
+include 'kadi-common', 'kadi-batch', 'kadi-ml', 'kadi-producers', 'kadi-streaming', 'kadi-serving'

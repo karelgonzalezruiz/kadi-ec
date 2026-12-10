@@ -1,0 +1,32 @@
+# Valores para correr la API desde el host contra el clúster de Docker.
+# Dentro de Docker Compose se sobrescriben con variables de entorno (docker-compose.yml).
+
+server:
+  port: ${PUERTO:8081}
+
+spring:
+  application:
+    name: kadi-api
+  r2dbc:
+    url: r2dbc:postgresql://${POSTGRES_HOST:localhost}:5432/kadi
+    username: ${POSTGRES_USER:kadi}
+    password: ${POSTGRES_PASSWORD:kadi}
+  sql:
+    init:
+      mode: always
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9094}
+    consumer:
+      auto-offset-reset: latest
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+
+kadi:
+  topico-alertas: alertas-riesgo
+  cors-origenes: ${CORS_ORIGENES:*}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

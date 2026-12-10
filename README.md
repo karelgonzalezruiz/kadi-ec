@@ -113,7 +113,7 @@ Con el clúster levantado y los datos en HDFS `/raw`:
 
 ```powershell
 # Windows (PowerShell)
-powershell -ExecutionPolicy Bypass -File scriptsatch.ps1
+powershell -ExecutionPolicy Bypass -File scripts\batch.ps1
 ```
 
 ```bash
@@ -133,6 +133,50 @@ El script compila `kadi-core`, copia el jar a `dist/` y lo ejecuta en Spark con 
 
 Con `-DesdeDisco` / `--desde-disco` lee `data/raw` directamente, sin pasar por HDFS. El job queda registrado en el Spark History Server (http://localhost:18080).
 
+## 5. Modelo (Spark MLlib)
+
+Con la capa batch ya ejecutada:
+
+```powershell
+# Windows (PowerShell)
+powershell -ExecutionPolicy Bypass -File scripts\modelo.ps1
+```
+
+```bash
+# macOS, Linux o Git Bash
+bash scripts/modelo.sh
+```
+
+Entrena y compara, para dengue y leptospirosis y para horizontes de 2, 3 y 4 semanas, una línea base de persistencia, regresión logística, Random Forest y GBT, con validación walk-forward (2022, 2023 y 2024) y prueba en 2025–2026 (unos 10 minutos). Deja en HDFS:
+
+| Carpeta | Contenido |
+|---|---|
+| `/models/<enfermedad>/h<horizonte>` | `PipelineModel` ganador de cada enfermedad y horizonte |
+| `/models/elegidos` | Modelo, umbral y variables más importantes de cada combinación (JSON) |
+| `/models/metricas`, `/models/metricas_csv` | Recall, precisión, F1, F2, AUC ROC, AUC PR y anticipación de todos los modelos |
+| `/processed/predicciones` | Probabilidad, nivel de riesgo y ranking de provincias por semana |
+
+## 6. Streaming (Kafka y Spark Structured Streaming)
+
+Con los modelos entrenados, en dos terminales:
+
+```powershell
+# Windows (PowerShell)
+# terminal 1: el streaming queda escuchando Kafka (Ctrl+C para detenerlo)
+powershell -ExecutionPolicy Bypass -File scripts\streaming.ps1
+# terminal 2: reproduce las semanas de 2025-2026 hacia Kafka, una cada 10 segundos
+powershell -ExecutionPolicy Bypass -File scripts\streaming.ps1 -Reproducir
+powershell -ExecutionPolicy Bypass -File scripts\streaming.ps1 -Reproducir -Desde 2023-40 -Hasta 2024-20 -Segundos 5
+```
+
+```bash
+# macOS, Linux o Git Bash
+bash scripts/streaming.sh
+bash scripts/streaming.sh --reproducir --desde 2023-40 --hasta 2024-20 --segundos 5
+```
+
+El reproductor publica cada semana en los tópicos `clima`, `satelite-agua` y `casos-reportados`. El streaming aplica los modelos y publica en `alertas-riesgo` la probabilidad de brote, el nivel de riesgo, el ranking y los factores principales por provincia. Los mensajes se ven en Kafka UI (http://localhost:8090).
+
 ## Estructura
 
 ```
@@ -141,7 +185,7 @@ kadi-ec/
 ├── .env.example           # memoria por máquina
 ├── infra/                 # configuración de Hadoop, Kafka y Spark; scripts de inicialización y carga
 ├── ingestion/             # scripts de ingesta (Python)
-├── scripts/               # ingesta y capa batch con un solo comando
-├── kadi-core/             # Java 17: kadi-common (provincias) y kadi-batch (Spark)
+├── scripts/               # ingesta, batch, modelo y streaming con un solo comando
+├── kadi-core/             # Java 17: common, batch, ml, producers y streaming
 └── docs/                  # bitácora, plan, enunciado y marca
 ```

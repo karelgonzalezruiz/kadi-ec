@@ -181,6 +181,74 @@ services:
       timeout: 5s
       retries: 10
 
+  # API (Spring WebFlux): vistas batch, historial de alertas y WebSocket en vivo
+  api:
+    build: ./kadi-api
+    image: kadi-api:local
+    networks: [kadi]
+    ports:
+      - "8081:8081"
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_USER: ${POSTGRES_USER:-kadi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kadi}
+      KAFKA_BOOTSTRAP: kafka:9092
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODELO: ${OLLAMA_MODELO:-qwen3.5:4b}
+      JAVA_TOOL_OPTIONS: -Xmx384m
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  # ---------- Extras (perfiles; ver COMPOSE_PROFILES en .env) ----------
+  # Registro de experimentos del modelo (perfil "completo")
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:${MLFLOW_VERSION:-v3.18.1}
+    profiles: [completo]
+    networks: [kadi]
+    ports:
+      - "5000:5000"
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --artifacts-destination /mlflow/artifacts --serve-artifacts
+      --allowed-hosts "*"
+    volumes:
+      - mlflow:/mlflow
+
+  # Modelo de lenguaje local para explicar alertas y redactar el boletín (perfil "llm", usa la GPU NVIDIA)
+  ollama:
+    image: ollama/ollama:${OLLAMA_VERSION:-0.40.21}
+    profiles: [llm]
+    networks: [kadi]
+    ports:
+      - "11434:11434"
+    environment:
+      OLLAMA_KEEP_ALIVE: 30m
+    volumes:
+      - ollama:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  # Descarga el modelo una sola vez (queda en el volumen ollama)
+  ollama-modelo:
+    image: ollama/ollama:${OLLAMA_VERSION:-0.40.21}
+    profiles: [llm]
+    networks: [kadi]
+    environment:
+      OLLAMA_HOST: ollama:11434
+    entrypoint: ["ollama", "pull", "${OLLAMA_MODELO:-qwen3.5:4b}"]
+    depends_on:
+      - ollama
+    restart: on-failure
+
 networks:
   kadi:
     name: kadi
@@ -190,3 +258,5 @@ volumes:
   datanode:
   kafka:
   postgres:
+  mlflow:
+  ollama:

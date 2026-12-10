@@ -56,6 +56,7 @@ public final class MlApp {
     static final int ENTRENAMIENTO_HASTA = 2024;
     static final int VENTANA_ANTICIPACION = 6;
     static final String PERSISTENCIA = "persistencia";
+    static final String LINEAL = "regresion_logistica";
 
     private static final StructType ESQUEMA_METRICAS = new StructType()
             .add("enfermedad", DataTypes.StringType)
@@ -109,17 +110,18 @@ public final class MlApp {
         Map<String, String> opciones = leerOpciones(args);
         String processed = opciones.getOrDefault("processed", "hdfs://namenode:8020/processed");
         String models = opciones.getOrDefault("models", "hdfs://namenode:8020/models");
+        String mlflow = opciones.getOrDefault("mlflow", "http://mlflow:5000");
 
         SparkSession spark = SparkSession.builder().appName("kadi-ml").getOrCreate();
         spark.sparkContext().setLogLevel("WARN");
         try {
-            ejecutar(spark, processed, models);
+            ejecutar(spark, processed, models, mlflow);
         } finally {
             spark.stop();
         }
     }
 
-    private static void ejecutar(SparkSession spark, String processed, String models) {
+    private static void ejecutar(SparkSession spark, String processed, String models, String mlflow) {
         Dataset<Row> features = spark.read().parquet(processed + "/features").cache();
         BinaryClassificationEvaluator evaluador = new BinaryClassificationEvaluator()
                 .setLabelCol(Candidato.LABEL)
@@ -127,6 +129,7 @@ public final class MlApp {
 
         List<Row> metricas = new ArrayList<>();
         List<Row> elegidos = new ArrayList<>();
+        List<Row> lineales = new ArrayList<>();
         Dataset<Row> predicciones = null;
 
         for (String enfermedad : ENFERMEDADES) {
@@ -184,6 +187,9 @@ public final class MlApp {
                             evaluador, brotes, prueba));
                 }
 
+                // la regresión logística se exporta siempre: explica cada predicción y alimenta el simulador
+                lineales.add(Lineal.exportar(enfermedad, h, umbrales.get(LINEAL), finales.get(LINEAL), entrenamiento));
+
                 String ruta = models + "/" + enfermedad + "/h" + h;
                 PipelineModel elegido = finales.get(ganador);
                 try {
@@ -194,7 +200,14 @@ public final class MlApp {
                 double umbral = umbrales.get(ganador);
                 elegidos.add(RowFactory.create(enfermedad, h, ganador, umbral, ruta, Entrenamiento.importancias(elegido, entrenamiento)));
 
+                // semanas recientes cuya etiqueta todavía no se conoce: son el "riesgo de hoy" del dashboard
+                Dataset<Row> recientes = Datos.paraPrediccion(features, enfermedad)
+                        .filter(col("anio").gt(ENTRENAMIENTO_HASTA))
+                        .join(datosPrueba.select("cod_provincia", "idx"), new String[] {"cod_provincia", "idx"}, "left_anti");
+                Dataset<Row> sinEtiqueta = Entrenamiento.puntuar(elegido, recientes);
+
                 Dataset<Row> delGanador = enValidacion.get(ganador).datos().union(enPrueba.get(ganador).datos())
+                        .union(sinEtiqueta)
                         .withColumn("horizonte", lit(h))
                         .withColumn("modelo", lit(ganador))
                         .withColumn("probabilidad", round(col("score"), 4))
@@ -215,6 +228,14 @@ public final class MlApp {
         tablaMetricas.coalesce(1).write().mode(SaveMode.Overwrite).parquet(models + "/metricas");
         tablaMetricas.coalesce(1).write().mode(SaveMode.Overwrite).option("header", true).csv(models + "/metricas_csv");
         s.createDataFrame(elegidos, ESQUEMA_ELEGIDOS).coalesce(1).write().mode(SaveMode.Overwrite).json(models + "/elegidos");
+        s.createDataFrame(lineales, Lineal.ESQUEMA).coalesce(1).write().mode(SaveMode.Overwrite).json(models + "/lineal");
+
+        new Mlflow(mlflow).registrar(metricas, elegidos, Map.of(
+                "entrenamiento", "2020-" + ENTRENAMIENTO_HASTA,
+                "validacion", "walk-forward " + ANIOS_VALIDACION[0] + "-" + ANIOS_VALIDACION[ANIOS_VALIDACION.length - 1],
+                "prueba", (ENTRENAMIENTO_HASTA + 1) + " en adelante",
+                "variables", String.valueOf(Datos.NUMERICAS.length),
+                "filas_features", String.valueOf(features.count())));
 
         predicciones
                 .withColumn("ranking", row_number().over(Window

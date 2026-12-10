@@ -1,0 +1,27 @@
+// Fase 4: Spark Structured Streaming. Consume casos, clima y agua desde Kafka, aplica los
+// modelos de /models y publica las alertas en alertas-riesgo.
+// El conector de Kafka para Spark se agrega al ejecutar (--packages), igual que Spark.
+
+dependencies {
+    implementation project(':kadi-common')
+    implementation project(':kadi-ml')
+    compileOnly "org.apache.spark:spark-sql_${rootProject.scalaBinary}:${rootProject.sparkVersion}"
+    compileOnly "org.apache.spark:spark-mllib_${rootProject.scalaBinary}:${rootProject.sparkVersion}"
+}
+
+tasks.named('jar') {
+    archiveFileName = 'kadi-streaming.jar'
+    manifest {
+        attributes 'Main-Class': 'ec.kadi.streaming.StreamingApp'
+    }
+    dependsOn configurations.runtimeClasspath
+    from {
+        configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+tasks.register('dist', Copy) {
+    from tasks.named('jar')
+    into rootProject.file('../dist')
+}

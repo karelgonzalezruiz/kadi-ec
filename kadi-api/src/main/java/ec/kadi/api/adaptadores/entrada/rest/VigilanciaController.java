@@ -1,0 +1,109 @@
+package ec.kadi.api.adaptadores.entrada.rest;
+
+import ec.kadi.api.dominio.Alerta;
+import ec.kadi.api.dominio.Estado;
+import ec.kadi.api.dominio.Metrica;
+import ec.kadi.api.dominio.ModeloElegido;
+import ec.kadi.api.dominio.PuntoSerie;
+import ec.kadi.api.dominio.RiesgoProvincia;
+import ec.kadi.api.dominio.Semana;
+import ec.kadi.api.dominio.puertos.entrada.ConsultarVigilancia;
+import ec.kadi.api.dominio.puertos.entrada.SeguirAlertas;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+/**
+ * API REST del dashboard. Todas las respuestas usan nombres de campo en snake_case, igual
+ * que los mensajes de Kafka.
+ */
+@RestController
+@RequestMapping("/api")
+public class VigilanciaController {
+
+    private final ConsultarVigilancia consultas;
+    private final SeguirAlertas alertas;
+
+    public VigilanciaController(ConsultarVigilancia consultas, SeguirAlertas alertas) {
+        this.consultas = consultas;
+        this.alertas = alertas;
+    }
+
+    /** Límites de las 24 provincias (FeatureCollection de GeoJSON, geometría simplificada). */
+    @GetMapping(value = "/provincias", produces = "application/geo+json")
+    public Mono<String> provincias() {
+        return consultas.provinciasGeoJson();
+    }
+
+    @GetMapping("/estado")
+    public Mono<Estado> estado() {
+        return consultas.estado();
+    }
+
+    @GetMapping("/semanas")
+    public Flux<Semana> semanas(@RequestParam(defaultValue = "dengue") String enfermedad) {
+        return consultas.semanas(enfermedad);
+    }
+
+    /** Mapa y ranking: riesgo de cada provincia en una semana (por defecto, la última). */
+    @GetMapping("/riesgo")
+    public Flux<RiesgoProvincia> riesgo(@RequestParam(defaultValue = "dengue") String enfermedad,
+                                        @RequestParam(defaultValue = "3") int horizonte,
+                                        @RequestParam(required = false) Integer anio,
+                                        @RequestParam(required = false) Integer semana) {
+        return consultas.riesgo(enfermedad, horizonte, anio, semana);
+    }
+
+    /**
+     * Casos frente a lluvia por semana. Sin {@code provincia}, la serie nacional.
+     * {@code desde} y {@code hasta} con formato año-semana, por ejemplo 2023-40.
+     */
+    @GetMapping("/series")
+    public Flux<PuntoSerie> series(@RequestParam(defaultValue = "dengue") String enfermedad,
+                                   @RequestParam(defaultValue = "3") int horizonte,
+                                   @RequestParam(required = false) String provincia,
+                                   @RequestParam(required = false) String desde,
+                                   @RequestParam(required = false) String hasta) {
+        if (provincia != null && !provincia.matches("\\d{2}")) {
+            throw new IllegalArgumentException("Código de provincia inválido (dos dígitos INEC): " + provincia);
+        }
+        return consultas.serie(enfermedad, horizonte, provincia,
+                desde == null ? null : Semana.clave(desde), hasta == null ? null : Semana.clave(hasta));
+    }
+
+    @GetMapping("/metricas")
+    public Flux<Metrica> metricas(@RequestParam(required = false) String enfermedad) {
+        return consultas.metricas(enfermedad);
+    }
+
+    @GetMapping("/modelos")
+    public Flux<ModeloElegido> modelos() {
+        return consultas.modelos();
+    }
+
+    /** Historial de alertas recibidas por streaming, de la más reciente a la más antigua. */
+    @GetMapping("/alertas")
+    public Flux<Alerta> alertas(@RequestParam(required = false) String enfermedad,
+                                @RequestParam(required = false) String provincia,
+                                @RequestParam(defaultValue = "50") int limite) {
+        return alertas.recientes(enfermedad, provincia, limite);
+    }
+
+    /** Alternativa al WebSocket con Server-Sent Events (EventSource en el navegador). */
+    @GetMapping(value = "/alertas/en-vivo", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public Flux<Alerta> alertasEnVivo() {
+        return alertas.enVivo();
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ProblemDetail parametroInvalido(IllegalArgumentException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
+    }
+}

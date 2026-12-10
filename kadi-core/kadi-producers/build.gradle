@@ -1,0 +1,32 @@
+// Fase 4: productores que reproducen el histórico hacia Kafka como si llegara en tiempo real.
+// Leen /processed con Spark y publican con el cliente oficial de Kafka.
+
+dependencies {
+    implementation project(':kadi-common')
+    implementation("org.apache.kafka:kafka-clients:3.9.2") {
+        // Spark ya trae estas librerías; se excluyen para no duplicar clases
+        exclude group: 'org.slf4j'
+        exclude group: 'com.github.luben'
+        exclude group: 'org.lz4'
+        exclude group: 'org.xerial.snappy'
+    }
+    compileOnly "org.apache.spark:spark-sql_${rootProject.scalaBinary}:${rootProject.sparkVersion}"
+}
+
+tasks.named('jar') {
+    archiveFileName = 'kadi-producers.jar'
+    manifest {
+        attributes 'Main-Class': 'ec.kadi.producers.ReplayApp'
+    }
+    dependsOn configurations.runtimeClasspath
+    from {
+        configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
+    }
+    exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA'
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+tasks.register('dist', Copy) {
+    from tasks.named('jar')
+    into rootProject.file('../dist')
+}
