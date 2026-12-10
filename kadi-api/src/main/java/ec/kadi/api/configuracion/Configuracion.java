@@ -2,12 +2,19 @@ package ec.kadi.api.configuracion;
 
 import ec.kadi.api.aplicacion.ServicioAlertas;
 import ec.kadi.api.aplicacion.ServicioConsultas;
+import ec.kadi.api.adaptadores.entrada.telegram.BotTelegram;
 import ec.kadi.api.adaptadores.salida.ollama.ModeloLenguajeOllama;
+import ec.kadi.api.adaptadores.salida.telegram.MensajeriaTelegram;
+import ec.kadi.api.aplicacion.ServicioAvisos;
 import ec.kadi.api.aplicacion.ServicioExplicacion;
 import ec.kadi.api.aplicacion.ServicioRedaccion;
+import ec.kadi.api.dominio.puertos.entrada.ConsultarVigilancia;
 import ec.kadi.api.dominio.puertos.entrada.ExplicarRiesgo;
+import ec.kadi.api.dominio.puertos.entrada.RedactarExplicacion;
+import ec.kadi.api.dominio.puertos.entrada.SeguirAlertas;
 import ec.kadi.api.dominio.puertos.salida.DifusorAlertas;
 import ec.kadi.api.dominio.puertos.salida.HistorialAlertas;
+import ec.kadi.api.dominio.puertos.salida.Mensajeria;
 import ec.kadi.api.dominio.puertos.salida.ModeloLenguaje;
 import ec.kadi.api.dominio.puertos.salida.VistasBatch;
 import java.time.Clock;
@@ -58,6 +65,23 @@ public class Configuracion implements WebFluxConfigurer {
     @Bean
     ServicioRedaccion servicioRedaccion(ExplicarRiesgo explicaciones, ModeloLenguaje modelo) {
         return new ServicioRedaccion(explicaciones, modelo);
+    }
+
+    @Bean
+    Mensajeria mensajeria(WebClient.Builder builder, @Value("${kadi.telegram.token}") String token) {
+        return new MensajeriaTelegram(builder, token);
+    }
+
+    @Bean
+    ServicioAvisos servicioAvisos(SeguirAlertas alertas, ConsultarVigilancia consultas, RedactarExplicacion redaccion,
+                                  Mensajeria mensajeria, @Value("${kadi.telegram.chat}") String chat,
+                                  @Value("${kadi.telegram.horizonte}") int horizonte) {
+        return new ServicioAvisos(alertas, consultas, redaccion, mensajeria, chat, horizonte, Duration.ofSeconds(1));
+    }
+
+    @Bean
+    BotTelegram botTelegram(ServicioAvisos avisos, Mensajeria mensajeria) {
+        return new BotTelegram(avisos, mensajeria);
     }
 
     @Bean

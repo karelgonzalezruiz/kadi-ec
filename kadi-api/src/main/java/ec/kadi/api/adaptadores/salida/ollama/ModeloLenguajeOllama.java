@@ -36,7 +36,7 @@ public final class ModeloLenguajeOllama implements ModeloLenguaje {
                 "stream", false,
                 "think", false,
                 "keep_alive", "30m",
-                "options", Map.of("temperature", 0, "num_predict", 400),
+                "options", Map.of("temperature", 0, "num_predict", 400, "num_ctx", 4096),
                 "messages", List.of(
                         Map.of("role", "system", "content", sistema),
                         Map.of("role", "user", "content", usuario)));

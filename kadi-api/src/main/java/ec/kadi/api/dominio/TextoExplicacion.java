@@ -144,11 +144,11 @@ public final class TextoExplicacion {
                 .map(Map.Entry::getValue).findFirst().orElse("");
     }
 
-    static String porcentaje(double p) {
+    public static String porcentaje(double p) {
         return cifra(p * 100) + " %";
     }
 
-    static String cifra(double x) {
+    public static String cifra(double x) {
         return Math.abs(x - Math.rint(x)) < 0.05 || Math.abs(x) >= 100
                 ? String.format(ES, "%.0f", x)
                 : String.format(ES, "%.1f", x);

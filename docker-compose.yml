@@ -194,7 +194,9 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kadi}
       KAFKA_BOOTSTRAP: kafka:9092
       OLLAMA_URL: http://ollama:11434
-      OLLAMA_MODELO: ${OLLAMA_MODELO:-qwen3.5:4b}
+      OLLAMA_MODELO: ${OLLAMA_MODELO:-qwen3.5:4b-q8_0}
+      TELEGRAM_TOKEN: ${TELEGRAM_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
       JAVA_TOOL_OPTIONS: -Xmx384m
     depends_on:
       postgres:
@@ -244,7 +246,7 @@ services:
     networks: [kadi]
     environment:
       OLLAMA_HOST: ollama:11434
-    entrypoint: ["ollama", "pull", "${OLLAMA_MODELO:-qwen3.5:4b}"]
+    entrypoint: ["ollama", "pull", "${OLLAMA_MODELO:-qwen3.5:4b-q8_0}"]
     depends_on:
       - ollama
     restart: on-failure

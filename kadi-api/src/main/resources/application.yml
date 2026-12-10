@@ -26,9 +26,15 @@ kadi:
   cors-origenes: ${CORS_ORIGENES:*}
   ollama:
     url: ${OLLAMA_URL:http://localhost:11434}
-    modelo: ${OLLAMA_MODELO:qwen3.5:4b}
+    modelo: ${OLLAMA_MODELO:qwen3.5:4b-q8_0}
     # la primera llamada carga el modelo en la GPU; después responde en pocos segundos
     segundos: ${OLLAMA_SEGUNDOS:90}
+  telegram:
+    # sin token el bot queda apagado; el chat es donde llegan los avisos de riesgo alto
+    token: ${TELEGRAM_TOKEN:}
+    chat: ${TELEGRAM_CHAT_ID:}
+    # avisa con un solo horizonte para no repetir la misma provincia tres veces
+    horizonte: 3
 
 management:
   endpoints:

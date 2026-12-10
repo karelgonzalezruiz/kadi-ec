@@ -1,0 +1,17 @@
+package ec.kadi.api.dominio.puertos.salida;
+
+import ec.kadi.api.dominio.MensajeEntrante;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+/** Canal de mensajería con los equipos de salud (puerto de salida). */
+public interface Mensajeria {
+
+    /** Falso si el canal no está configurado (sin token): el bot no arranca. */
+    boolean activa();
+
+    Mono<Void> enviar(String chat, String texto);
+
+    /** Mensajes que llegan al bot; no termina. */
+    Flux<MensajeEntrante> recibir();
+}
