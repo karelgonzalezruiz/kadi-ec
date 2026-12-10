@@ -5,9 +5,11 @@
   </picture>
 </p>
 
-# KADI Sentinel EC
+# KADI
 
-Sistema de alerta temprana de brotes de dengue y leptospirosis post-inundación en Ecuador. Integra datos epidemiológicos del MSP, lluvia (CHIRPS), clima (Open-Meteo/ERA5) y agua estancada detectada con Sentinel-1 para estimar el riesgo de brote por provincia con 2 a 4 semanas de anticipación y priorizar la intervención.
+**Alerta temprana de brotes de dengue y leptospirosis después de las inundaciones en Ecuador.**
+
+KADI estima, con 2 a 4 semanas de anticipación, el riesgo de brote en cada provincia y las ordena según la urgencia de intervenir. Para ello cruza los casos reportados por el MSP con la lluvia (CHIRPS), la temperatura y la humedad (Open-Meteo/ERA5), la densidad poblacional y el agua estancada que detecta el radar de Sentinel-1.
 
 **Stack:** HDFS · Kafka · Spark (batch, Structured Streaming, MLlib) · Spring Boot · React
 
@@ -33,8 +35,8 @@ Sistema de alerta temprana de brotes de dengue y leptospirosis post-inundación 
 ## 1. Clonar y levantar el clúster
 
 ```bash
-git clone https://github.com/karelgonzalezruiz/kadi-sentinel-ec.git
-cd kadi-sentinel-ec
+git clone https://github.com/karelgonzalezruiz/kadi-ec.git
+cd kadi-ec
 cp .env.example .env      # en PowerShell: Copy-Item .env.example .env
 docker compose up -d
 ```
@@ -88,7 +90,7 @@ La descarga de las gacetas es incremental y los scripts de Earth Engine retoman 
 
 ## 3. Earth Engine (lluvia y agua estancada)
 
-Se usa el proyecto de Google Cloud `kadi-sentinel`, registrado para uso no comercial (académico).
+Se usa el proyecto de Google Cloud `kadi-sentinel`, registrado para uso no comercial (académico). Conserva el nombre anterior del repositorio porque el ID de un proyecto de Google Cloud no se puede cambiar.
 
 1. Pedir acceso al proyecto: el dueño agrega la cuenta en *IAM y administración → IAM* con los roles **Earth Engine Resource Writer** y **Service Usage Consumer**. También se puede usar un proyecto propio definiendo la variable de entorno `GEE_PROJECT`.
 2. Autenticarse una vez en la computadora:
@@ -107,7 +109,7 @@ Para la captura del mapa de agua estancada del informe, pegar `ingestion/satelit
 ## Estructura
 
 ```
-kadi-sentinel-ec/
+kadi-ec/
 ├── docker-compose.yml     # clúster completo
 ├── .env.example           # memoria por máquina
 ├── infra/                 # configuración de Hadoop, Kafka y Spark; scripts de inicialización y carga

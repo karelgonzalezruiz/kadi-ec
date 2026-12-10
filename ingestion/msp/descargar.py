@@ -19,7 +19,7 @@ from urllib.parse import urljoin, urlparse
 import requests
 
 BASE = "https://www.salud.gob.ec/"
-UA = {"User-Agent": "Mozilla/5.0 (KADI Sentinel EC; proyecto academico UEES)"}
+UA = {"User-Agent": "Mozilla/5.0 (KADI; proyecto academico UEES)"}
 
 
 def paginas(enfermedad: str, anio: int) -> list[str]:
