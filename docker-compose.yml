@@ -198,6 +198,15 @@ services:
       TELEGRAM_TOKEN: ${TELEGRAM_TOKEN:-}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
       JAVA_TOOL_OPTIONS: -Xmx384m
+    healthcheck:
+      # la imagen JRE no trae curl: se consulta /actuator/health con bash
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/8081 && printf 'GET /actuator/health HTTP/1.0
+
+' >&3 && grep -q UP <&3"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
     depends_on:
       postgres:
         condition: service_healthy

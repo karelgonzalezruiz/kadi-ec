@@ -90,7 +90,15 @@ public class VigilanciaController {
             };
             return new MensajeChat(rol, m.texto(), List.of(), null);
         }).toList();
-        return analista.responder(historial);
+        return analista.responder(historial)
+                .onErrorMap(e -> !(e instanceof IllegalArgumentException), ModeloNoDisponible::new);
+    }
+
+    /** Ollama no está levantado (perfil llm) o no respondió a tiempo. */
+    static final class ModeloNoDisponible extends RuntimeException {
+        ModeloNoDisponible(Throwable causa) {
+            super("El chat analista no está disponible: el modelo de lenguaje (Ollama) no respondió.", causa);
+        }
     }
 
     /** Boletín epidemiológico semanal en PDF (mapa, tendencia, tabla y resumen redactado). */
@@ -233,6 +241,11 @@ public class VigilanciaController {
     @GetMapping(value = "/alertas/en-vivo", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<Alerta> alertasEnVivo() {
         return alertas.enVivo();
+    }
+
+    @ExceptionHandler(ModeloNoDisponible.class)
+    public ProblemDetail modeloNoDisponible(ModeloNoDisponible e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

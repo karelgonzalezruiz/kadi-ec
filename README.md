@@ -199,6 +199,8 @@ Publica en PostgreSQL/PostGIS las vistas batch (provincias con su geometría, se
 | `GET /api/riesgo?enfermedad=&horizonte=&anio=&semana=` | Riesgo de las 24 provincias (sin semana: la última) |
 | `GET /api/series?enfermedad=&provincia=&desde=&hasta=` | Serie semanal de casos, umbral, lluvia y agua (sin provincia: el país) |
 | `GET /api/metricas`, `GET /api/modelos` | Métricas de todos los modelos y ganadores con sus variables más importantes |
+| `GET /api/metricas/curvas?enfermedad=&horizonte=` | Curvas ROC y precisión-recall del ganador (validación y prueba) |
+| `GET /api/resumen?enfermedad=` | Casos nacionales por año, semanas con brote y pico de provincias en brote |
 | `GET /api/explicacion?provincia=` | Aporte de cada variable al riesgo de la provincia (regresión logística) |
 | `GET /api/explicacion/texto?provincia=` | La misma explicación redactada por Ollama |
 | `GET /api/simulador?provincia=&factor_lluvia=&agua_pct=&delta_temperatura=&delta_humedad=` | Riesgo con otro escenario de clima («¿y si llueve el doble?») |
@@ -206,6 +208,8 @@ Publica en PostgreSQL/PostGIS las vistas batch (provincias con su geometría, se
 | `POST /api/chat` | Chat analista: `{"mensajes":[{"rol":"usuario","texto":"¿Qué provincia tiene más riesgo?"}]}` |
 | `GET /api/alertas`, `GET /api/alertas/en-vivo` (SSE), `ws://localhost:8081/ws/alertas` | Historial y alertas en tiempo real |
 | `GET /api/ingesta/errores`, `GET /api/ingesta/resumen` | Mensajes rechazados por la validación |
+
+Los campos de cada respuesta y el formato de las alertas en vivo están en [kadi-api/API.md](kadi-api/API.md).
 
 ## 8. Modelo de lenguaje local (Ollama)
 
