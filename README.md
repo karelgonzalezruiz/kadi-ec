@@ -29,7 +29,8 @@ KADI estima, con 2 a 4 semanas de anticipación, el riesgo de brote en cada prov
 
 - **Git**
 - **Docker Desktop** (en Windows, con WSL 2). Se recomiendan 8 GB de RAM para Docker; en una PC con menos memoria se usa el perfil ligero de `.env.example`.
-- **Python 3.10 o superior**, para la ingesta.
+- **Python 3.10 o superior**, para la ingesta. En Windows, el instalador de python.org (o `winget install Python.Python.3.12`); el Python de MSYS2 no sirve.
+- **Java 17 o superior** (JDK), para compilar los jobs de Spark. Gradle no hace falta: viene con el proyecto.
 - Unos **3 GB libres** en disco para los datos descargados.
 
 ## 1. Clonar y levantar el clúster
@@ -106,6 +107,32 @@ Se usa el proyecto de Google Cloud `kadi-sentinel`, registrado para uso no comer
 
 Para la captura del mapa de agua estancada del informe, pegar `ingestion/satelite/mapa_agua_code_editor.js` en https://code.earthengine.google.com.
 
+## 4. Capa batch (Spark)
+
+Con el clúster levantado y los datos en HDFS `/raw`:
+
+```powershell
+# Windows (PowerShell)
+powershell -ExecutionPolicy Bypass -File scriptsatch.ps1
+```
+
+```bash
+# macOS, Linux o Git Bash
+bash scripts/batch.sh
+```
+
+El script compila `kadi-core`, copia el jar a `dist/` y lo ejecuta en Spark con `spark-submit` (unos 3 minutos). Deja en HDFS `/processed`, en Parquet:
+
+| Carpeta | Contenido |
+|---|---|
+| `casos_semanales` | Casos de dengue y leptospirosis por provincia y semana (particionado por `anio` y `semana`) |
+| `ambiente_semanal` | Temperatura, humedad, lluvia y agua estancada por provincia y semana (particionado por `anio` y `semana`) |
+| `canal_endemico` | Umbral de brote (media + 2 desviaciones estándar) por enfermedad, provincia y semana |
+| `features` | Tabla de variables del modelo (particionada por `anio` y `semana`) |
+| `validacion_opendengue` | Total anual de dengue frente a OpenDengue |
+
+Con `-DesdeDisco` / `--desde-disco` lee `data/raw` directamente, sin pasar por HDFS. El job queda registrado en el Spark History Server (http://localhost:18080).
+
 ## Estructura
 
 ```
@@ -114,6 +141,7 @@ kadi-ec/
 ├── .env.example           # memoria por máquina
 ├── infra/                 # configuración de Hadoop, Kafka y Spark; scripts de inicialización y carga
 ├── ingestion/             # scripts de ingesta (Python)
-├── scripts/               # ingesta completa con un solo comando
+├── scripts/               # ingesta y capa batch con un solo comando
+├── kadi-core/             # Java 17: kadi-common (provincias) y kadi-batch (Spark)
 └── docs/                  # bitácora, plan, enunciado y marca
 ```

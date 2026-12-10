@@ -1,0 +1,33 @@
+// Configuración común de los módulos Java de KADI.
+// Se compila para Java 17, que es la versión de la imagen de Spark del clúster.
+
+ext {
+    sparkVersion = '3.5.10'
+    scalaBinary = '2.12'
+}
+
+subprojects {
+    apply plugin: 'java'
+
+    group = 'ec.kadi'
+    version = '1.0.0'
+
+    repositories {
+        mavenCentral()
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.release = 17
+        options.encoding = 'UTF-8'
+    }
+
+    dependencies {
+        testImplementation platform('org.junit:junit-bom:5.11.4')
+        testImplementation 'org.junit.jupiter:junit-jupiter'
+        testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    }
+
+    tasks.named('test') {
+        useJUnitPlatform()
+    }
+}
