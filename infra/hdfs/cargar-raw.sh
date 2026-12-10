@@ -11,8 +11,10 @@ fi
 
 for dir in msp chirps openmeteo sentinel1 poblacion cartografia opendengue; do
   if [ -d "$ORIGEN/$dir" ]; then
-    hdfs dfs -mkdir -p "/raw/$dir"
-    hdfs dfs -put -f "$ORIGEN/$dir/." "/raw/$dir/"
+    # se reemplaza la carpeta completa: "put origen/. destino/" sobre una carpeta existente
+    # crea una subcarpeta anidada (/raw/msp/msp) en lugar de copiar el contenido
+    hdfs dfs -rm -r -f -skipTrash "/raw/$dir" > /dev/null
+    hdfs dfs -put "$ORIGEN/$dir" /raw/
     echo "/raw/$dir: $(hdfs dfs -count /raw/$dir | awk '{print $2 " archivos, " $3 " bytes"}')"
   fi
 done
