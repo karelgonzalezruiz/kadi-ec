@@ -2,15 +2,21 @@ package ec.kadi.api.configuracion;
 
 import ec.kadi.api.aplicacion.ServicioAlertas;
 import ec.kadi.api.aplicacion.ServicioConsultas;
+import ec.kadi.api.adaptadores.salida.ollama.ModeloLenguajeOllama;
 import ec.kadi.api.aplicacion.ServicioExplicacion;
+import ec.kadi.api.aplicacion.ServicioRedaccion;
+import ec.kadi.api.dominio.puertos.entrada.ExplicarRiesgo;
 import ec.kadi.api.dominio.puertos.salida.DifusorAlertas;
 import ec.kadi.api.dominio.puertos.salida.HistorialAlertas;
+import ec.kadi.api.dominio.puertos.salida.ModeloLenguaje;
 import ec.kadi.api.dominio.puertos.salida.VistasBatch;
 import java.time.Clock;
+import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.reactive.config.CorsRegistry;
+import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.config.WebFluxConfigurer;
 
 /**
@@ -39,6 +45,19 @@ public class Configuracion implements WebFluxConfigurer {
     @Bean
     ServicioExplicacion servicioExplicacion(VistasBatch vistas) {
         return new ServicioExplicacion(vistas);
+    }
+
+    @Bean
+    ModeloLenguaje modeloLenguaje(WebClient.Builder builder,
+                                  @Value("${kadi.ollama.url}") String url,
+                                  @Value("${kadi.ollama.modelo}") String modelo,
+                                  @Value("${kadi.ollama.segundos}") long segundos) {
+        return new ModeloLenguajeOllama(builder, url, modelo, Duration.ofSeconds(segundos));
+    }
+
+    @Bean
+    ServicioRedaccion servicioRedaccion(ExplicarRiesgo explicaciones, ModeloLenguaje modelo) {
+        return new ServicioRedaccion(explicaciones, modelo);
     }
 
     @Bean

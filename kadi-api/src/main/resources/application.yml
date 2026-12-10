@@ -24,6 +24,11 @@ spring:
 kadi:
   topico-alertas: alertas-riesgo
   cors-origenes: ${CORS_ORIGENES:*}
+  ollama:
+    url: ${OLLAMA_URL:http://localhost:11434}
+    modelo: ${OLLAMA_MODELO:qwen3.5:4b}
+    # la primera llamada carga el modelo en la GPU; después responde en pocos segundos
+    segundos: ${OLLAMA_SEGUNDOS:90}
 
 management:
   endpoints:

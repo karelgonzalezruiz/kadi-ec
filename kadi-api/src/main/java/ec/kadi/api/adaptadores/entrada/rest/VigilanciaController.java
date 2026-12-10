@@ -8,10 +8,12 @@ import ec.kadi.api.dominio.ModeloElegido;
 import ec.kadi.api.dominio.ModeloLineal;
 import ec.kadi.api.dominio.PuntoSerie;
 import ec.kadi.api.dominio.RiesgoProvincia;
+import ec.kadi.api.dominio.Redaccion;
 import ec.kadi.api.dominio.Semana;
 import ec.kadi.api.dominio.Simulacion;
 import ec.kadi.api.dominio.puertos.entrada.ConsultarVigilancia;
 import ec.kadi.api.dominio.puertos.entrada.ExplicarRiesgo;
+import ec.kadi.api.dominio.puertos.entrada.RedactarExplicacion;
 import ec.kadi.api.dominio.puertos.entrada.SeguirAlertas;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -35,11 +37,24 @@ public class VigilanciaController {
     private final ConsultarVigilancia consultas;
     private final SeguirAlertas alertas;
     private final ExplicarRiesgo explicaciones;
+    private final RedactarExplicacion redaccion;
 
-    public VigilanciaController(ConsultarVigilancia consultas, SeguirAlertas alertas, ExplicarRiesgo explicaciones) {
+    public VigilanciaController(ConsultarVigilancia consultas, SeguirAlertas alertas, ExplicarRiesgo explicaciones,
+                                RedactarExplicacion redaccion) {
         this.consultas = consultas;
         this.alertas = alertas;
         this.explicaciones = explicaciones;
+        this.redaccion = redaccion;
+    }
+
+    /** La misma explicación redactada en un párrafo por el modelo de lenguaje local (Ollama). */
+    @GetMapping("/explicacion/texto")
+    public Mono<Redaccion> explicacionTexto(@RequestParam(defaultValue = "dengue") String enfermedad,
+                                            @RequestParam(defaultValue = "3") int horizonte,
+                                            @RequestParam String provincia,
+                                            @RequestParam(required = false) Integer anio,
+                                            @RequestParam(required = false) Integer semana) {
+        return redaccion.redactar(enfermedad, horizonte, provincia, anio, semana);
     }
 
     /** Por qué una provincia tiene ese riesgo: aporte de cada variable (gráfico de cascada). */
