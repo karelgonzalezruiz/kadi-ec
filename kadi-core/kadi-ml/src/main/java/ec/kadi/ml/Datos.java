@@ -3,6 +3,7 @@ package ec.kadi.ml;
 import static org.apache.spark.sql.functions.coalesce;
 import static org.apache.spark.sql.functions.col;
 import static org.apache.spark.sql.functions.lit;
+import static org.apache.spark.sql.functions.log1p;
 import static org.apache.spark.sql.functions.round;
 import static org.apache.spark.sql.functions.when;
 
@@ -20,6 +21,8 @@ public final class Datos {
     public static final String[] NUMERICAS = {
             "casos", "tasa_100k", "casos_lag1", "casos_lag2", "casos_lag3", "casos_lag4",
             "tasa_lag1", "tasa_lag2", "tasa_lag3", "tasa_lag4", "casos_acum_4s", "razon_umbral", "brote",
+            "log_casos", "log_casos_lag1", "tendencia_1s", "tendencia_4s",
+            "brote_lag1", "razon_umbral_lag1", "semanas_desde_brote",
             "lluvia_mm", "lluvia_lag1", "lluvia_lag2", "lluvia_lag3", "lluvia_lag4",
             "lluvia_acum_2s", "lluvia_acum_4s", "lluvia_anomalia",
             "agua_estancada_pct", "agua_lag1", "agua_lag2", "agua_max_4s",
@@ -50,7 +53,13 @@ public final class Datos {
     private static Dataset<Row> seleccionar(Dataset<Row> features, String enfermedad, Column etiqueta) {
         Dataset<Row> df = features
                 .filter(col("enfermedad").equalTo(enfermedad))
-                .withColumn("razon_umbral", round(col("casos").divide(col("umbral").plus(1)), 4));
+                .withColumn("razon_umbral", round(col("casos").divide(col("umbral").plus(1)), 4))
+                // escala logarítmica: que una provincia con miles de casos no aplaste a una con decenas
+                .withColumn("log_casos", round(log1p(col("casos")), 4))
+                .withColumn("log_casos_lag1", round(log1p(col("casos_lag1")), 4))
+                // tendencia: cuánto sube (o baja) la semana frente a la anterior y frente al promedio de 4 semanas
+                .withColumn("tendencia_1s", round(log1p(col("casos")).minus(log1p(col("casos_lag1"))), 4))
+                .withColumn("tendencia_4s", round(log1p(col("casos")).minus(log1p(col("casos_acum_4s").divide(4))), 4));
         for (String agua : AGUA) {
             df = df.withColumn(agua, coalesce(col(agua), lit(0.0)));
         }

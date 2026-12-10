@@ -5,11 +5,12 @@ import java.util.List;
 import org.apache.spark.ml.PipelineModel;
 
 /**
- * Modelo elegido para una enfermedad y un horizonte, con su umbral de decisión y las
- * variables que más pesan (las tres primeras se publican como factores de la alerta).
+ * Modelo de producción para una enfermedad y un horizonte, con su umbral de decisión y las
+ * variables que más pesan (las tres primeras se publican como factores de la alerta). Si el
+ * ganador es el ensamble, {@code componentes} tiene los tres modelos y se promedian.
  */
 record ModeloCargado(String enfermedad, int horizonte, String nombre, double umbral,
-                     PipelineModel pipeline, List<String> factores) {
+                     List<PipelineModel> componentes, List<String> factores) {
 
     static List<String> factores(String importancias) {
         if (importancias == null || importancias.isBlank()) {

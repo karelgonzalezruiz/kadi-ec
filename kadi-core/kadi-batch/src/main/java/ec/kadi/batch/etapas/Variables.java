@@ -8,6 +8,7 @@ import static org.apache.spark.sql.functions.count;
 import static org.apache.spark.sql.functions.last;
 import static org.apache.spark.sql.functions.lag;
 import static org.apache.spark.sql.functions.lead;
+import static org.apache.spark.sql.functions.least;
 import static org.apache.spark.sql.functions.lit;
 import static org.apache.spark.sql.functions.max;
 import static org.apache.spark.sql.functions.round;
@@ -38,6 +39,8 @@ public final class Variables extends Etapa {
     static final int[] HORIZONTES = {2, 3, 4};
 
     private static final double SEMANAS_POR_ANIO = 52.1775;
+    /** Tope de semanas_desde_brote: un año o más sin brote cuenta igual. */
+    private static final int TOPE_SEMANAS_SIN_BROTE = 52;
 
     public Variables(Contexto ctx) {
         super(ctx);
@@ -74,7 +77,10 @@ public final class Variables extends Etapa {
                 .withColumn("agua_confiable", when(col("cobertura_pct").geq(COBERTURA_MINIMA), col("agua_pct")))
                 .withColumn("agua_estancada_pct", last(col("agua_confiable"), true).over(hastaAqui))
                 .withColumn("agua_imputada", col("agua_confiable").isNull().and(col("agua_estancada_pct").isNotNull()))
-                .drop("agua_confiable", "agua_pct");
+                .drop("agua_confiable", "agua_pct")
+                .withColumn("brote", when(col("casos").isNull().or(col("umbral").isNull()), lit(null))
+                        .when(col("casos").gt(col("umbral")).and(col("casos").geq(1)), lit(1))
+                        .otherwise(lit(0)));
 
         for (int k = 1; k <= 4; k++) {
             df = df
@@ -93,7 +99,16 @@ public final class Variables extends Etapa {
                 .withColumn("agua_lag1", lag("agua_estancada_pct", 1).over(w))
                 .withColumn("agua_lag2", lag("agua_estancada_pct", 2).over(w))
                 .withColumn("agua_max_4s", max("agua_estancada_pct").over(cuatroPrevias))
-                .withColumn("casos_acum_4s", round(sum("casos").over(cuatroPrevias), 2));
+                .withColumn("casos_acum_4s", round(sum("casos").over(cuatroPrevias), 2))
+                // historia de brotes de la provincia: la semana pasada y cuánto hace del último
+                .withColumn("brote_lag1", lag("brote", 1).over(w))
+                .withColumn("razon_umbral_lag1",
+                        round(lag("casos", 1).over(w).divide(lag("umbral", 1).over(w).plus(1)), 4))
+                .withColumn("ultimo_brote_idx",
+                        last(when(col("brote").equalTo(1), col("idx")), true).over(w.rowsBetween(Window.unboundedPreceding(), -1)))
+                .withColumn("semanas_desde_brote", coalesce(
+                        least(col("idx").minus(col("ultimo_brote_idx")), lit(TOPE_SEMANAS_SIN_BROTE)), lit(TOPE_SEMANAS_SIN_BROTE)))
+                .drop("ultimo_brote_idx");
 
         df = conAnomaliaDeLluvia(df);
         df = conRezagoEspacial(df, w);
@@ -102,9 +117,6 @@ public final class Variables extends Etapa {
         df = df
                 .withColumn("sin_semana", round(sin(angulo), 6))
                 .withColumn("cos_semana", round(cos(angulo), 6))
-                .withColumn("brote", when(col("casos").isNull().or(col("umbral").isNull()), lit(null))
-                        .when(col("casos").gt(col("umbral")).and(col("casos").geq(1)), lit(1))
-                        .otherwise(lit(0)))
                 .withColumn("conjunto", when(col("anio").leq(ctx.entrenamientoHasta()), lit("entrenamiento"))
                         .otherwise(lit("prueba")));
 

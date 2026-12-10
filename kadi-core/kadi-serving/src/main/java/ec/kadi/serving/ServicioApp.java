@@ -2,12 +2,14 @@ package ec.kadi.serving;
 
 import static org.apache.spark.sql.functions.col;
 import static org.apache.spark.sql.functions.explode;
+import static org.apache.spark.sql.functions.struct;
 import static org.apache.spark.sql.functions.substring;
 import static org.apache.spark.sql.functions.to_date;
 import static org.apache.spark.sql.functions.to_json;
 
 import ec.kadi.common.Provincia;
 import ec.kadi.common.Provincias;
+import ec.kadi.ml.Datos;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -17,10 +19,12 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import org.apache.spark.sql.Column;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Row;
 import org.apache.spark.sql.RowFactory;
@@ -107,6 +111,22 @@ public final class ServicioApp {
                 .select(col("enfermedad"), col("horizonte").cast("int").as("horizonte"), col("modelo"),
                         col("umbral"), col("ruta"), col("importancias")),
                 "modelo_elegido", url, conexion);
+
+        escribir(spark.read().json(models + "/lineal")
+                .select(col("enfermedad"), col("horizonte").cast("int").as("horizonte"),
+                        to_json(struct(col("umbral"), col("intercepto"), col("variables"), col("regiones"))).as("definicion")),
+                "modelo_lineal", url, conexion);
+
+        Dataset<Row> features = spark.read().parquet(processed + "/features");
+        Dataset<Row> variables = null;
+        for (String enfermedad : new String[] {"dengue", "leptospirosis"}) {
+            Column[] numericas = Arrays.stream(Datos.NUMERICAS).map(n -> col(n)).toArray(Column[]::new);
+            Dataset<Row> v = Datos.paraPrediccion(features, enfermedad)
+                    .select(col("enfermedad"), col("cod_provincia"), col("anio"), col("semana"), col("region"),
+                            to_json(struct(numericas)).as("valores"));
+            variables = variables == null ? v : variables.union(v);
+        }
+        escribir(variables, "variables_semana", url, conexion);
 
         System.out.println("[kadi-serving] listo");
         spark.stop();

@@ -14,12 +14,21 @@ public interface Candidato {
     String FEATURES = "features";
     String PESO = "peso";
 
+    /** Familia del modelo (regresion_logistica, random_forest, gbt). */
     String nombre();
+
+    /** Hiperparámetros de esta configuración, legibles. */
+    String configuracion();
 
     PipelineStage clasificador();
 
-    /** Los candidatos que compiten, en el orden en que se reportan. */
+    /** Configuración por defecto de cada familia, en el orden en que se reportan. */
     static List<Candidato> todos() {
         return List.of(new RegresionLogistica(), new BosqueAleatorio(), new Gbt());
+    }
+
+    /** Configuraciones de cada familia que compiten en el ajuste de hiperparámetros. */
+    static List<List<Candidato>> variantesPorFamilia() {
+        return List.of(RegresionLogistica.variantes(), BosqueAleatorio.variantes(), Gbt.variantes());
     }
 }

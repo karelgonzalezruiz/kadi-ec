@@ -48,9 +48,13 @@ public final class StreamingApp {
 
         List<ModeloCargado> modelos = new ArrayList<>();
         for (Row r : spark.read().json(models + "/elegidos").collectAsList()) {
+            List<PipelineModel> componentes = new ArrayList<>();
+            for (String familia : ((String) r.getAs("componentes")).split(",")) {
+                componentes.add(PipelineModel.load(r.getAs("ruta") + "/" + familia));
+            }
             ModeloCargado m = new ModeloCargado(
                     r.getAs("enfermedad"), ((Number) r.getAs("horizonte")).intValue(), r.getAs("modelo"),
-                    ((Number) r.getAs("umbral")).doubleValue(), PipelineModel.load(r.getAs("ruta")),
+                    ((Number) r.getAs("umbral")).doubleValue(), componentes,
                     ModeloCargado.factores(r.getAs("importancias")));
             modelos.add(m);
             System.out.printf("[kadi-streaming] modelo %s h%d: %s, umbral %.2f%n",

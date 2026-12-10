@@ -4,6 +4,7 @@
 
 dependencies {
     implementation project(':kadi-common')
+    implementation project(':kadi-ml')
     implementation 'org.postgresql:postgresql:42.7.15'
     compileOnly "org.apache.spark:spark-sql_${rootProject.scalaBinary}:${rootProject.sparkVersion}"
 }

@@ -2,11 +2,16 @@ package ec.kadi.producers;
 
 import static org.apache.spark.sql.functions.col;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Instant;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.TreeSet;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.apache.kafka.clients.producer.KafkaProducer;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.clients.producer.ProducerRecord;
@@ -30,6 +35,9 @@ import org.apache.spark.sql.SparkSession;
  * mensajes de una provincia quedan en la misma partición y en orden.
  */
 public final class ReplayApp {
+
+    static final String TOPICO_ERRORES = "ingesta-errores";
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     private ReplayApp() {
     }
@@ -59,13 +67,20 @@ public final class ReplayApp {
         spark.stop();
 
         System.out.printf("[kadi-replay] %d semanas, una cada %.1f s, hacia %s%n", semanas.size(), segundos, bootstrap);
+        AtomicInteger fallidos = new AtomicInteger();
         try (KafkaProducer<String, String> productor = new KafkaProducer<>(propiedades(bootstrap))) {
             for (int semana : semanas) {
                 StringBuilder resumen = new StringBuilder();
                 for (Replayer r : replayers) {
                     List<Replayer.Mensaje> mensajes = porTopico.get(r.topico()).getOrDefault(semana, List.of());
                     for (Replayer.Mensaje m : mensajes) {
-                        productor.send(new ProducerRecord<>(m.topico(), m.clave(), m.valor()));
+                        productor.send(new ProducerRecord<>(m.topico(), m.clave(), m.valor()), (meta, error) -> {
+                            if (error != null) {
+                                // el mensaje no llegó a su tópico: queda en la dead letter queue con el motivo
+                                fallidos.incrementAndGet();
+                                productor.send(new ProducerRecord<>(TOPICO_ERRORES, m.topico(), error(m, error)));
+                            }
+                        });
                     }
                     resumen.append(String.format(" %s=%d", r.topico(), mensajes.size()));
                 }
@@ -74,7 +89,22 @@ public final class ReplayApp {
                 Thread.sleep((long) (segundos * 1000));
             }
         }
-        System.out.println("[kadi-replay] listo");
+        System.out.printf("[kadi-replay] listo (%d mensajes enviados a %s)%n", fallidos.get(), TOPICO_ERRORES);
+    }
+
+    /** Registro de la dead letter queue, con el mismo formato que kadi-streaming y la API. */
+    static String error(Replayer.Mensaje m, Exception e) {
+        Map<String, Object> registro = new LinkedHashMap<>();
+        registro.put("topico", m.topico());
+        registro.put("mensaje", m.valor());
+        registro.put("motivo", "no se pudo publicar: " + e.getClass().getSimpleName() + " " + e.getMessage());
+        registro.put("origen", "kadi-replay");
+        registro.put("detectado", Instant.now().toString());
+        try {
+            return JSON.writeValueAsString(registro);
+        } catch (JsonProcessingException ex) {
+            throw new IllegalStateException(ex);
+        }
     }
 
     private static Properties propiedades(String bootstrap) {

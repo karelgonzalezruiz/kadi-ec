@@ -5,7 +5,9 @@ import static org.apache.spark.sql.functions.col;
 import static org.apache.spark.sql.functions.stddev;
 
 import ec.kadi.ml.modelos.Candidato;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Comparator;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -67,6 +69,31 @@ public final class Entrenamiento {
     public static Dataset<Row> puntuar(PipelineModel modelo, Dataset<Row> datos) {
         return modelo.transform(datos)
                 .withColumn("score", vector_to_array(col("probability"), "float64").getItem(1))
+                .select("enfermedad", "cod_provincia", "anio", "semana", "idx", Candidato.LABEL, "score");
+    }
+
+    /** Puntúa con uno o varios modelos y promedia sus probabilidades (ensamble). */
+    public static Dataset<Row> puntuarPromedio(List<PipelineModel> modelos, Dataset<Row> datos) {
+        List<Dataset<Row>> partes = new ArrayList<>();
+        for (PipelineModel m : modelos) {
+            partes.add(puntuar(m, datos));
+        }
+        return promedio(partes);
+    }
+
+    /** Promedia la columna {@code score} de varias predicciones sobre las mismas filas. */
+    public static Dataset<Row> promedio(List<Dataset<Row>> predicciones) {
+        if (predicciones.size() == 1) {
+            return predicciones.get(0);
+        }
+        String[] claves = {"enfermedad", "cod_provincia", "anio", "semana", "idx"};
+        Dataset<Row> unidas = predicciones.get(0).withColumnRenamed("score", "score_0");
+        Column suma = col("score_0");
+        for (int i = 1; i < predicciones.size(); i++) {
+            unidas = unidas.join(predicciones.get(i).drop(Candidato.LABEL).withColumnRenamed("score", "score_" + i), claves);
+            suma = suma.plus(col("score_" + i));
+        }
+        return unidas.withColumn("score", suma.divide(predicciones.size()))
                 .select("enfermedad", "cod_provincia", "anio", "semana", "idx", Candidato.LABEL, "score");
     }
 

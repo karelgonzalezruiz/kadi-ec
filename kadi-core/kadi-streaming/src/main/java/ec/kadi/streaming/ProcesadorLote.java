@@ -40,6 +40,9 @@ import org.apache.spark.sql.types.StructType;
  *   <li>Ordena las provincias de la semana por probabilidad y publica las alertas en
  *       {@code alertas-riesgo}, con la provincia como clave.</li>
  * </ol>
+ *
+ * <p>Los mensajes ilegibles o con valores imposibles no entran al modelo: van a
+ * {@code ingesta-errores} (dead letter queue) con el motivo, para revisarlos sin perderlos.
  */
 final class ProcesadorLote implements VoidFunction2<Dataset<Row>, Long> {
 
@@ -111,27 +114,57 @@ final class ProcesadorLote implements VoidFunction2<Dataset<Row>, Long> {
         this.bootstrap = bootstrap;
     }
 
+    private static final StructType ESQ_ERROR = new StructType()
+            .add("topico", DataTypes.StringType)
+            .add("mensaje", DataTypes.StringType)
+            .add("motivo", DataTypes.StringType)
+            .add("origen", DataTypes.StringType)
+            .add("lote", DataTypes.LongType)
+            .add("detectado", DataTypes.StringType);
+
     @Override
     public void call(Dataset<Row> lote, Long id) {
         Dataset<Row> mensajes = lote.selectExpr("topic", "CAST(value AS STRING) AS json").cache();
+        List<Row> errores = new ArrayList<>();
         try {
-            procesar(lote.sparkSession(), mensajes, id);
+            procesar(lote.sparkSession(), mensajes, id, errores);
         } finally {
             mensajes.unpersist();
         }
+        publicarErrores(lote.sparkSession(), errores, id);
     }
 
-    private void procesar(SparkSession spark, Dataset<Row> mensajes, long id) {
-        for (Row r : leer(mensajes, "clima", ESQ_CLIMA)) {
+    private void publicarErrores(SparkSession spark, List<Row> errores, long id) {
+        if (errores.isEmpty()) {
+            return;
+        }
+        String detectado = Instant.now().toString();
+        List<Row> filas = new ArrayList<>();
+        for (Row e : errores) {
+            filas.add(RowFactory.create(e.getString(0), e.getString(1), e.getString(2), "kadi-streaming", id, detectado));
+        }
+        spark.createDataFrame(filas, ESQ_ERROR)
+                .select(col("topico").as("key"), to_json(struct(col("*"))).as("value"))
+                .write()
+                .format("kafka")
+                .option("kafka.bootstrap.servers", bootstrap)
+                .option("topic", Validacion.TOPICO_ERRORES)
+                .save();
+        System.out.printf("[kadi-streaming] lote %d: %d mensajes rechazados enviados a %s%n",
+                id, errores.size(), Validacion.TOPICO_ERRORES);
+    }
+
+    private void procesar(SparkSession spark, Dataset<Row> mensajes, long id, List<Row> errores) {
+        for (Row r : leer(mensajes, "clima", ESQ_CLIMA, errores)) {
             clima.put(clave(r.getString(0), r.getInt(1), r.getInt(2)),
                     new double[] {valor(r, 3), valor(r, 4), valor(r, 5)});
         }
-        for (Row r : leer(mensajes, "satelite-agua", ESQ_AGUA)) {
+        for (Row r : leer(mensajes, "satelite-agua", ESQ_AGUA, errores)) {
             if (!r.isNullAt(4) && r.getDouble(4) >= COBERTURA_MINIMA && !r.isNullAt(3)) {
                 agua.put(clave(r.getString(0), r.getInt(1), r.getInt(2)), r.getDouble(3));
             }
         }
-        List<Row> casos = leer(mensajes, "casos-reportados", ESQ_CASOS);
+        List<Row> casos = leer(mensajes, "casos-reportados", ESQ_CASOS, errores);
         if (casos.isEmpty()) {
             return;
         }
@@ -155,7 +188,7 @@ final class ProcesadorLote implements VoidFunction2<Dataset<Row>, Long> {
         String generado = Instant.now().toString();
         for (ModeloCargado m : modelos) {
             Dataset<Row> datos = Datos.paraPrediccion(actual, m.enfermedad());
-            List<Row> predicciones = Entrenamiento.puntuar(m.pipeline(), datos)
+            List<Row> predicciones = Entrenamiento.puntuarPromedio(m.componentes(), datos)
                     .join(actual.filter(col("enfermedad").equalTo(m.enfermedad()))
                                     .select("cod_provincia", "anio", "semana", "casos"),
                             new String[] {"cod_provincia", "anio", "semana"})
@@ -227,12 +260,36 @@ final class ProcesadorLote implements VoidFunction2<Dataset<Row>, Long> {
                 .drop("casos_k", "temp_k", "humedad_k", "lluvia_k", "agua_k");
     }
 
-    private static List<Row> leer(Dataset<Row> mensajes, String topico, StructType esquema) {
-        return mensajes.filter(col("topic").equalTo(topico))
-                .select(from_json(col("json"), esquema).as("m"))
-                .select("m.*")
-                .filter(col("cod_prov").isNotNull())
-                .collectAsList();
+    /** Mensajes válidos del tópico; los inválidos se agregan a {@code errores} (tópico, JSON, motivo). */
+    private static List<Row> leer(Dataset<Row> mensajes, String topico, StructType esquema, List<Row> errores) {
+        List<Row> validos = new ArrayList<>();
+        for (Row r : mensajes.filter(col("topic").equalTo(topico))
+                .select(col("json"), from_json(col("json"), esquema).as("m"))
+                .collectAsList()) {
+            Row m = r.isNullAt(1) ? null : r.getStruct(1);
+            String motivo = Validacion.motivo(topico, campos(m));
+            if (motivo == null) {
+                validos.add(m);
+            } else {
+                errores.add(RowFactory.create(topico, r.getString(0), motivo));
+            }
+        }
+        return validos;
+    }
+
+    /** Campos del mensaje por nombre; nulo si el JSON no se pudo leer. */
+    private static Map<String, Object> campos(Row m) {
+        if (m == null) {
+            return null;
+        }
+        String[] nombres = m.schema().fieldNames();
+        Map<String, Object> campos = new HashMap<>();
+        boolean alguno = false;
+        for (int i = 0; i < nombres.length; i++) {
+            campos.put(nombres[i], m.get(i));
+            alguno |= !m.isNullAt(i);
+        }
+        return alguno ? campos : null;
     }
 
     private static String clave(String cod, int anio, int semana) {

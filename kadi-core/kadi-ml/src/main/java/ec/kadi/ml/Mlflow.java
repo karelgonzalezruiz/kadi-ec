@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import ec.kadi.ml.modelos.Candidato;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -18,8 +17,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.apache.spark.ml.PipelineStage;
-import org.apache.spark.ml.param.Param;
 import org.apache.spark.sql.Row;
 
 /**
@@ -80,7 +77,7 @@ final class Mlflow {
                 p.put("enfermedad", cualquiera.getString(0));
                 p.put("horizonte", String.valueOf(cualquiera.getInt(1)));
                 p.put("modelo", cualquiera.getString(2));
-                p.putAll(hiperparametros(cualquiera.getString(2)));
+                p.put("configuracion", String.valueOf(cualquiera.get(20)));
                 Map<String, Double> valores = new LinkedHashMap<>();
                 for (Map.Entry<String, Row> conjunto : e.getValue().entrySet()) {
                     Row r = conjunto.getValue();
@@ -101,22 +98,6 @@ final class Mlflow {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
-    }
-
-    /** Hiperparámetros fijados explícitamente en el clasificador del candidato. */
-    private static Map<String, String> hiperparametros(String modelo) {
-        Map<String, String> p = new LinkedHashMap<>();
-        for (Candidato c : Candidato.todos()) {
-            if (c.nombre().equals(modelo)) {
-                PipelineStage clasificador = c.clasificador();
-                for (Param<?> param : clasificador.params()) {
-                    if (clasificador.isSet(param) && !param.name().endsWith("Col")) {
-                        p.put(param.name(), String.valueOf(clasificador.getOrDefault(param)));
-                    }
-                }
-            }
-        }
-        return p;
     }
 
     private String experimento() throws IOException, InterruptedException {

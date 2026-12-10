@@ -8,6 +8,7 @@ import static org.apache.spark.sql.functions.row_number;
 import static org.apache.spark.sql.functions.when;
 
 import ec.kadi.ml.modelos.Candidato;
+import ec.kadi.ml.modelos.RegresionLogistica;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -56,7 +57,10 @@ public final class MlApp {
     static final int ENTRENAMIENTO_HASTA = 2024;
     static final int VENTANA_ANTICIPACION = 6;
     static final String PERSISTENCIA = "persistencia";
-    static final String LINEAL = "regresion_logistica";
+    static final String LINEAL = RegresionLogistica.NOMBRE;
+    static final String ENSAMBLE = "ensamble";
+    /** Horizonte con el que se ajustan los hiperparámetros de cada familia. */
+    static final int HORIZONTE_AJUSTE = 3;
 
     private static final StructType ESQUEMA_METRICAS = new StructType()
             .add("enfermedad", DataTypes.StringType)
@@ -78,7 +82,8 @@ public final class MlApp {
             .add("tasa_alertas", DataTypes.DoubleType)
             .add("episodios", DataTypes.IntegerType)
             .add("detectados", DataTypes.IntegerType)
-            .add("anticipacion_semanas", DataTypes.DoubleType);
+            .add("anticipacion_semanas", DataTypes.DoubleType)
+            .add("configuracion", DataTypes.StringType);
 
     private static final StructType ESQUEMA_ELEGIDOS = new StructType()
             .add("enfermedad", DataTypes.StringType)
@@ -86,7 +91,15 @@ public final class MlApp {
             .add("modelo", DataTypes.StringType)
             .add("umbral", DataTypes.DoubleType)
             .add("ruta", DataTypes.StringType)
-            .add("importancias", DataTypes.StringType);
+            .add("importancias", DataTypes.StringType)
+            .add("componentes", DataTypes.StringType);
+
+    private static final StructType ESQUEMA_AJUSTES = new StructType()
+            .add("enfermedad", DataTypes.StringType)
+            .add("modelo", DataTypes.StringType)
+            .add("configuracion", DataTypes.StringType)
+            .add("auc_pr_validacion", DataTypes.DoubleType)
+            .add("elegida", DataTypes.BooleanType);
 
     private MlApp() {
     }
@@ -130,12 +143,16 @@ public final class MlApp {
         List<Row> metricas = new ArrayList<>();
         List<Row> elegidos = new ArrayList<>();
         List<Row> lineales = new ArrayList<>();
+        List<Row> ajustes = new ArrayList<>();
         Dataset<Row> predicciones = null;
 
         for (String enfermedad : ENFERMEDADES) {
             Map<String, TreeMap<Integer, Integer>> brotes = brotes(features, enfermedad);
             int[] validacion = rangoIdx(features, 2023, 2024);
             int[] prueba = rangoIdx(features, ENTRENAMIENTO_HASTA + 1, 9999);
+
+            // ajuste de hiperparámetros: una vez por enfermedad, con el horizonte central
+            List<Candidato> mejores = ajustar(features, enfermedad, evaluador, ajustes);
 
             for (int h : HORIZONTES) {
                 long inicio = System.currentTimeMillis();
@@ -145,24 +162,26 @@ public final class MlApp {
 
                 Map<String, Predicciones> enValidacion = new LinkedHashMap<>();
                 Map<String, Predicciones> enPrueba = new LinkedHashMap<>();
-                Map<String, PipelineModel> finales = new HashMap<>();
+                Map<String, Candidato> configuracion = new LinkedHashMap<>();
 
                 Dataset<Row> datosValidacion = datos.filter(col("anio").between(ANIOS_VALIDACION[0], ENTRENAMIENTO_HASTA));
                 enValidacion.put(PERSISTENCIA, reunir(persistencia(datosValidacion)));
                 enPrueba.put(PERSISTENCIA, reunir(persistencia(datosPrueba)));
 
-                for (Candidato candidato : Candidato.todos()) {
-                    Dataset<Row> fuera = null;
-                    for (int anio : ANIOS_VALIDACION) {
-                        PipelineModel modelo = Entrenamiento.entrenar(candidato, datos.filter(col("anio").lt(anio)));
-                        Dataset<Row> p = Entrenamiento.puntuar(modelo, datos.filter(col("anio").equalTo(anio)));
-                        fuera = fuera == null ? p : fuera.union(p);
-                    }
-                    enValidacion.put(candidato.nombre(), reunir(fuera.cache()));
-                    PipelineModel fin = Entrenamiento.entrenar(candidato, entrenamiento);
-                    finales.put(candidato.nombre(), fin);
-                    enPrueba.put(candidato.nombre(), reunir(Entrenamiento.puntuar(fin, datosPrueba).cache()));
+                List<Dataset<Row>> validacionFamilias = new ArrayList<>();
+                List<Dataset<Row>> pruebaFamilias = new ArrayList<>();
+                for (Candidato candidato : mejores) {
+                    Dataset<Row> fuera = walkForward(candidato, datos).cache();
+                    Dataset<Row> enTest = Entrenamiento.puntuar(Entrenamiento.entrenar(candidato, entrenamiento), datosPrueba).cache();
+                    enValidacion.put(candidato.nombre(), reunir(fuera));
+                    enPrueba.put(candidato.nombre(), reunir(enTest));
+                    configuracion.put(candidato.nombre(), candidato);
+                    validacionFamilias.add(fuera);
+                    pruebaFamilias.add(enTest);
                 }
+                // ensamble: promedio de las probabilidades de las tres familias
+                enValidacion.put(ENSAMBLE, reunir(Entrenamiento.promedio(validacionFamilias).cache()));
+                enPrueba.put(ENSAMBLE, reunir(Entrenamiento.promedio(pruebaFamilias).cache()));
 
                 // umbral F2 y ganador por AUC PR en validación
                 Map<String, Double> umbrales = new HashMap<>();
@@ -181,30 +200,43 @@ public final class MlApp {
                 for (String modelo : enValidacion.keySet()) {
                     double u = umbrales.get(modelo);
                     boolean esGanador = modelo.equals(ganador);
+                    String config = describir(modelo, configuracion);
                     metricas.add(fila(enfermedad, h, modelo, "validacion", esGanador, u, enValidacion.get(modelo),
-                            evaluador, brotes, validacion));
+                            evaluador, brotes, validacion, config));
                     metricas.add(fila(enfermedad, h, modelo, "prueba", esGanador, u, enPrueba.get(modelo),
-                            evaluador, brotes, prueba));
+                            evaluador, brotes, prueba, config));
                 }
 
-                // la regresión logística se exporta siempre: explica cada predicción y alimenta el simulador
-                lineales.add(Lineal.exportar(enfermedad, h, umbrales.get(LINEAL), finales.get(LINEAL), entrenamiento));
-
+                // modelo de producción: las mismas configuraciones, reentrenadas con todas las semanas con etiqueta
+                List<String> componentes = ganador.equals(ENSAMBLE)
+                        ? new ArrayList<>(configuracion.keySet()) : List.of(ganador);
                 String ruta = models + "/" + enfermedad + "/h" + h;
-                PipelineModel elegido = finales.get(ganador);
-                try {
-                    elegido.write().overwrite().save(ruta);
-                } catch (java.io.IOException e) {
-                    throw new java.io.UncheckedIOException("No se pudo guardar el modelo en " + ruta, e);
+                Map<String, PipelineModel> produccion = new LinkedHashMap<>();
+                for (String familia : configuracion.keySet()) {
+                    if (componentes.contains(familia) || familia.equals(LINEAL)) {
+                        produccion.put(familia, Entrenamiento.entrenar(configuracion.get(familia), datos));
+                    }
+                }
+                for (String familia : componentes) {
+                    guardar(produccion.get(familia), ruta + "/" + familia);
                 }
                 double umbral = umbrales.get(ganador);
-                elegidos.add(RowFactory.create(enfermedad, h, ganador, umbral, ruta, Entrenamiento.importancias(elegido, entrenamiento)));
+                PipelineModel paraImportancias = produccion.get(ganador.equals(ENSAMBLE) ? LINEAL : ganador);
+                elegidos.add(RowFactory.create(enfermedad, h, ganador, umbral, ruta,
+                        Entrenamiento.importancias(paraImportancias, datos), String.join(",", componentes)));
+
+                // la regresión logística de producción se exporta siempre: explica cada predicción y alimenta el simulador
+                lineales.add(Lineal.exportar(enfermedad, h, umbrales.get(LINEAL), produccion.get(LINEAL), datos));
 
                 // semanas recientes cuya etiqueta todavía no se conoce: son el "riesgo de hoy" del dashboard
                 Dataset<Row> recientes = Datos.paraPrediccion(features, enfermedad)
                         .filter(col("anio").gt(ENTRENAMIENTO_HASTA))
                         .join(datosPrueba.select("cod_provincia", "idx"), new String[] {"cod_provincia", "idx"}, "left_anti");
-                Dataset<Row> sinEtiqueta = Entrenamiento.puntuar(elegido, recientes);
+                List<PipelineModel> delGanadorEnProduccion = new ArrayList<>();
+                for (String familia : componentes) {
+                    delGanadorEnProduccion.add(produccion.get(familia));
+                }
+                Dataset<Row> sinEtiqueta = Entrenamiento.puntuarPromedio(delGanadorEnProduccion, recientes);
 
                 Dataset<Row> delGanador = enValidacion.get(ganador).datos().union(enPrueba.get(ganador).datos())
                         .union(sinEtiqueta)
@@ -229,6 +261,8 @@ public final class MlApp {
         tablaMetricas.coalesce(1).write().mode(SaveMode.Overwrite).option("header", true).csv(models + "/metricas_csv");
         s.createDataFrame(elegidos, ESQUEMA_ELEGIDOS).coalesce(1).write().mode(SaveMode.Overwrite).json(models + "/elegidos");
         s.createDataFrame(lineales, Lineal.ESQUEMA).coalesce(1).write().mode(SaveMode.Overwrite).json(models + "/lineal");
+        Dataset<Row> tablaAjustes = s.createDataFrame(ajustes, ESQUEMA_AJUSTES);
+        tablaAjustes.coalesce(1).write().mode(SaveMode.Overwrite).option("header", true).csv(models + "/ajustes_csv");
 
         new Mlflow(mlflow).registrar(metricas, elegidos, Map.of(
                 "entrenamiento", "2020-" + ENTRENAMIENTO_HASTA,
@@ -254,8 +288,71 @@ public final class MlApp {
                         round(col("anticipacion_semanas"), 2).as("anticip"))
                 .orderBy("enfermedad", "h", "conjunto", "modelo")
                 .show(200, false);
+        System.out.println("[kadi-ml] ajuste de hiperparámetros (horizonte " + HORIZONTE_AJUSTE + "):");
+        tablaAjustes.orderBy("enfermedad", "modelo", "configuracion").show(100, false);
         s.createDataFrame(elegidos, ESQUEMA_ELEGIDOS).show(false);
         System.out.println("[kadi-ml] listo");
+    }
+
+    /**
+     * Elige, para cada familia, la configuración con mejor AUC PR en la validación walk-forward
+     * con el horizonte de ajuste. Las demás configuraciones quedan registradas en {@code ajustes}.
+     */
+    private static List<Candidato> ajustar(Dataset<Row> features, String enfermedad,
+                                           BinaryClassificationEvaluator evaluador, List<Row> ajustes) {
+        Dataset<Row> datos = Datos.preparar(features, enfermedad, HORIZONTE_AJUSTE).cache();
+        List<Candidato> mejores = new ArrayList<>();
+        for (List<Candidato> familia : Candidato.variantesPorFamilia()) {
+            Candidato mejor = null;
+            double mejorPr = -1;
+            Map<Candidato, Double> resultados = new LinkedHashMap<>();
+            for (Candidato c : familia) {
+                double pr = auc(evaluador, walkForward(c, datos), "areaUnderPR");
+                resultados.put(c, pr);
+                if (pr > mejorPr) {
+                    mejorPr = pr;
+                    mejor = c;
+                }
+            }
+            for (Map.Entry<Candidato, Double> r : resultados.entrySet()) {
+                ajustes.add(RowFactory.create(enfermedad, r.getKey().nombre(), r.getKey().configuracion(),
+                        r.getValue(), r.getKey().equals(mejor)));
+            }
+            System.out.printf("[kadi-ml] %s: %s con %s (AUC PR validación %.3f)%n",
+                    enfermedad, mejor.nombre(), mejor.configuracion(), mejorPr);
+            mejores.add(mejor);
+        }
+        datos.unpersist();
+        return mejores;
+    }
+
+    /** Predicciones fuera de muestra: cada año de validación con un modelo entrenado con los anteriores. */
+    private static Dataset<Row> walkForward(Candidato candidato, Dataset<Row> datos) {
+        Dataset<Row> fuera = null;
+        for (int anio : ANIOS_VALIDACION) {
+            PipelineModel modelo = Entrenamiento.entrenar(candidato, datos.filter(col("anio").lt(anio)));
+            Dataset<Row> p = Entrenamiento.puntuar(modelo, datos.filter(col("anio").equalTo(anio)));
+            fuera = fuera == null ? p : fuera.union(p);
+        }
+        return fuera;
+    }
+
+    private static String describir(String modelo, Map<String, Candidato> configuracion) {
+        if (modelo.equals(PERSISTENCIA)) {
+            return "brote esta semana = brote futuro";
+        }
+        if (modelo.equals(ENSAMBLE)) {
+            return "promedio de " + String.join(", ", configuracion.keySet());
+        }
+        return configuracion.get(modelo).configuracion();
+    }
+
+    private static void guardar(PipelineModel modelo, String ruta) {
+        try {
+            modelo.write().overwrite().save(ruta);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException("No se pudo guardar el modelo en " + ruta, e);
+        }
     }
 
     /** Línea base: la probabilidad de brote futuro es 1 si hay brote esta semana. */
@@ -282,13 +379,14 @@ public final class MlApp {
 
     private static Row fila(String enfermedad, int h, String modelo, String conjunto, boolean ganador, double umbral,
                             Predicciones p, BinaryClassificationEvaluator evaluador,
-                            Map<String, TreeMap<Integer, Integer>> brotes, int[] rango) {
+                            Map<String, TreeMap<Integer, Integer>> brotes, int[] rango, String configuracion) {
         Metricas.Resumen r = Metricas.evaluar(p.puntos(), umbral);
         Anticipacion.Resultado a = Anticipacion.calcular(brotes, p.alertas(umbral), rango[0], rango[1], VENTANA_ANTICIPACION);
         return RowFactory.create(enfermedad, h, modelo, conjunto, ganador, umbral,
                 r.recall(), r.precision(), r.f1(), r.f2(),
                 auc(evaluador, p.datos(), "areaUnderROC"), auc(evaluador, p.datos(), "areaUnderPR"),
-                r.vp(), r.fp(), r.fn(), r.vn(), Metricas.tasaAlertas(r), a.episodios(), a.detectados(), a.semanasPromedio());
+                r.vp(), r.fp(), r.fn(), r.vn(), Metricas.tasaAlertas(r), a.episodios(), a.detectados(), a.semanasPromedio(),
+                configuracion);
     }
 
     private static double auc(BinaryClassificationEvaluator evaluador, Dataset<Row> datos, String metrica) {

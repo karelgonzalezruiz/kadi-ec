@@ -76,8 +76,10 @@ CREATE TABLE IF NOT EXISTS metrica (
     episodios             INTEGER,
     detectados            INTEGER,
     anticipacion_semanas  DOUBLE PRECISION,
+    configuracion         TEXT,
     PRIMARY KEY (enfermedad, horizonte, modelo, conjunto)
 );
+ALTER TABLE metrica ADD COLUMN IF NOT EXISTS configuracion TEXT;
 
 CREATE TABLE IF NOT EXISTS modelo_elegido (
     enfermedad    TEXT NOT NULL,
@@ -87,4 +89,24 @@ CREATE TABLE IF NOT EXISTS modelo_elegido (
     ruta          TEXT,
     importancias  TEXT,
     PRIMARY KEY (enfermedad, horizonte)
+);
+
+-- Regresión logística de producción como datos (JSON): la API la evalúa para explicar
+-- cada predicción y para el simulador, sin Spark.
+CREATE TABLE IF NOT EXISTS modelo_lineal (
+    enfermedad  TEXT NOT NULL,
+    horizonte   INTEGER NOT NULL,
+    definicion  TEXT NOT NULL,
+    PRIMARY KEY (enfermedad, horizonte)
+);
+
+-- Variables del modelo de cada provincia y semana (JSON nombre → valor, sin imputar).
+CREATE TABLE IF NOT EXISTS variables_semana (
+    enfermedad     TEXT NOT NULL,
+    cod_provincia  VARCHAR(2) NOT NULL,
+    anio           INTEGER NOT NULL,
+    semana         INTEGER NOT NULL,
+    region         TEXT,
+    valores        TEXT NOT NULL,
+    PRIMARY KEY (enfermedad, cod_provincia, anio, semana)
 );
