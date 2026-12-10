@@ -1,0 +1,78 @@
+# Integración continua: compila y prueba kadi-core y la API en cada push y pull request,
+# valida el docker-compose y revisa la sintaxis de los scripts de ingesta.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kadi-core:
+    name: kadi-core (Spark, MLlib, Kafka)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: kadi-core
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compilar y probar
+        run: ./gradlew build --console=plain
+      - name: Publicar reportes de pruebas
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pruebas-kadi-core
+          path: kadi-core/**/build/reports/tests/
+
+  kadi-api:
+    name: kadi-api (Spring WebFlux)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: kadi-api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compilar y probar
+        run: ./gradlew build --console=plain
+      - name: Construir la imagen Docker
+        run: docker build -t kadi-api:ci .
+      - name: Publicar reportes de pruebas
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pruebas-kadi-api
+          path: kadi-api/build/reports/tests/
+
+  infraestructura:
+    name: docker-compose e ingesta
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validar docker-compose
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+          COMPOSE_PROFILES= docker compose config --quiet
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Sintaxis de los scripts de ingesta
+        run: python -m compileall -q ingestion
