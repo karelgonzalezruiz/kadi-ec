@@ -1,0 +1,26 @@
+// Fase 3: entrenamiento y evaluación de modelos con Spark MLlib.
+// Spark lo pone el clúster (compileOnly); el jar solo lleva el código de KADI.
+
+dependencies {
+    implementation project(':kadi-common')
+    compileOnly "org.apache.spark:spark-sql_${rootProject.scalaBinary}:${rootProject.sparkVersion}"
+    compileOnly "org.apache.spark:spark-mllib_${rootProject.scalaBinary}:${rootProject.sparkVersion}"
+}
+
+tasks.named('jar') {
+    archiveFileName = 'kadi-ml.jar'
+    manifest {
+        attributes 'Main-Class': 'ec.kadi.ml.MlApp'
+    }
+    dependsOn configurations.runtimeClasspath
+    from {
+        configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+// Copia el jar a dist/, que el clúster monta como /opt/kadi/jobs
+tasks.register('dist', Copy) {
+    from tasks.named('jar')
+    into rootProject.file('../dist')
+}
