@@ -85,7 +85,7 @@ class BoletinPdfTest {
             assertTrue(texto.contains("DENGUE") && texto.contains("LEPTOSPIROSIS"), texto);
             assertTrue(texto.contains("Puntos clave"), texto);
             assertTrue(texto.contains("Confiabilidad del pronóstico"), texto);
-            assertTrue(texto.contains("anticipó 88 de los 140 brotes"), texto);
+            assertTrue(texto.contains("anticiparon 88 de los 140 brotes"), texto);
             assertTrue(texto.contains("LAS 24 PROVINCIAS"), texto);
             assertTrue(texto.contains("AUC ROC 0,84"), texto);
             assertTrue(texto.contains("Página 3 de 3"), texto);
@@ -126,6 +126,9 @@ class BoletinPdfTest {
         assertTrue(!TextoBoletin.comparaBien("889 casos, cifra inferior al 32% registrado"));
         assertTrue(TextoExplicacion.nivelCorrecto("Guayas tiene riesgo medio de un brote", "medio"));
         assertTrue(!TextoExplicacion.nivelCorrecto("Existe un alto riesgo de brote", "medio"));
+        assertTrue(!TextoExplicacion.nivelCorrecto("Se espera un brote de dengue en Carchi", "bajo"));
+        assertTrue(TextoExplicacion.nivelCorrecto("No se espera un brote de dengue en Carchi", "bajo"));
+        assertTrue(TextoExplicacion.nivelCorrecto("Se espera un brote de dengue en Guayas", "alto"));
         // los miles pueden venir con punto, espacio o espacio duro
         assertTrue(TextoExplicacion.soloCifrasDe("54.385 casos", "54" + (char) 0xA0 + "385 casos"));
         assertTrue(TextoExplicacion.soloCifrasDe("1.520 casos y 95,1 %", "1520 casos, 95,1 %"));

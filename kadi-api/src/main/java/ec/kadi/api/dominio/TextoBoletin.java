@@ -193,14 +193,13 @@ public final class TextoBoletin {
     }
 
     /**
-     * Qué tan bien anticipa el pronóstico, en palabras simples, con la prueba fuera de muestra
-     * (semanas que el sistema no usó para aprender).
+     * Qué tan bien anticipa el pronóstico, en palabras simples, con la prueba de 2025 y 2026.
      */
     public static String confiabilidad(Metrica m, String enfermedad) {
         if (m == null || m.episodios() == null || m.episodios() == 0 || m.detectados() == null) {
             return "Todavía no hay una evaluación del pronóstico para " + nombre(enfermedad) + ".";
         }
-        StringBuilder sb = new StringBuilder("Con los datos de 2025 y 2026, que el sistema no usó para aprender, KADI anticipó ")
+        StringBuilder sb = new StringBuilder("En la prueba con los datos de 2025 y 2026, las alertas de riesgo alto anticiparon ")
                 .append(m.detectados()).append(" de los ").append(m.episodios()).append(" brotes de ")
                 .append(nombre(enfermedad)).append(" (").append(Math.round(10.0 * m.detectados() / m.episodios()))
                 .append(" de cada 10)");

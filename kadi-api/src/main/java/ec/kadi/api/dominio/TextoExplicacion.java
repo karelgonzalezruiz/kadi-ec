@@ -23,6 +23,7 @@ public final class TextoExplicacion {
             un colega que avisa con tiempo.
             Reglas:
             - Usa solo los hechos que te doy. No inventes cifras, fechas, causas ni lugares.
+            - Respeta si cada factor SUBE o BAJA el riesgo; nunca digas lo contrario.
             - Cada factor habla de lo que dice su nombre: si dice casos, son casos de personas (no mosquitos \
             ni otra cosa); si dice lluvia, es lluvia.
             - Toda cifra que escribas debe aparecer tal cual en los hechos y siempre en números (24, no veinticuatro).
@@ -35,7 +36,8 @@ public final class TextoExplicacion {
             no es el riesgo de que una persona se contagie.
             - Escribe un solo párrafo de 3 o 4 frases cortas, sin títulos, listas, emojis ni markdown.
             - Si mencionas el nivel, escríbelo igual que en los hechos: riesgo alto, riesgo medio o riesgo bajo.
-            - Empieza diciendo qué se espera y para qué fechas, con el porcentaje de probabilidad; \
+            - Empieza con el pronóstico tal como está en los hechos, con sus fechas y el porcentaje de probabilidad. \
+            Si el riesgo es medio o bajo, no digas que se espera un brote; \
             luego explica las razones principales; si hay algo que lo modera, dilo en una frase.
             - Cierra con la acción preventiva indicada en los hechos.
             - No des diagnósticos ni recomendaciones médicas individuales.""";
@@ -65,9 +67,20 @@ public final class TextoExplicacion {
     private static final Pattern NIVEL = Pattern.compile(
             "\\b(alto|medio|bajo)\\s+riesgo\\b|\\briesgo\\s+(?:es\\s+)?(alto|medio|bajo)\\b", Pattern.CASE_INSENSITIVE);
 
-    /** Falso si el texto le pone a la provincia un nivel de riesgo distinto del que tiene. */
+    private static final Pattern DA_POR_HECHO = Pattern.compile(
+            "(?<!no )\\bse esperan?\\s+(?:que\\s+)?(?:un\\s+(?:posible\\s+)?brote|haya|más\\s+casos)", Pattern.CASE_INSENSITIVE);
+
+    private static final Map<String, String> PRONOSTICO = Map.of(
+            "alto", "es más probable que haya un brote a que no",
+            "medio", "un brote es posible, aunque no es lo más probable",
+            "bajo", "es poco probable que haya un brote");
+
+    /**
+     * Falso si el texto le pone a la provincia un nivel de riesgo distinto del que tiene, o si da
+     * por hecho el brote cuando el riesgo no es alto.
+     */
     public static boolean nivelCorrecto(String texto, String nivel) {
-        return NIVEL.matcher(texto).results()
+        return ("alto".equals(nivel) || !DA_POR_HECHO.matcher(texto).find()) && NIVEL.matcher(texto).results()
                 .allMatch(m -> nivel.equalsIgnoreCase(m.group(1) != null ? m.group(1) : m.group(2)));
     }
 
@@ -80,17 +93,18 @@ public final class TextoExplicacion {
         sb.append("Pronóstico para la semana ").append(rango(inicioPronostico(e))).append(" (dentro de ")
                 .append(e.horizonte()).append(" semanas)\n");
         sb.append("Nivel de riesgo: ").append(e.nivel()).append('\n');
+        sb.append("Qué significa: ").append(PRONOSTICO.getOrDefault(e.nivel(), "")).append('\n');
         sb.append("Probabilidad de que haya brote en esa semana: ").append(porcentaje(e.probabilidad())).append('\n');
         sb.append("Brote: más casos de lo normal para esa época del año en la provincia\n");
         List<ModeloLineal.Aporte> aFavor = e.aportes().stream().filter(a -> a.aporte() > 0).limit(3).toList();
         List<ModeloLineal.Aporte> enContra = e.aportes().stream().filter(a -> a.aporte() < 0).limit(1).toList();
         if (!aFavor.isEmpty()) {
             sb.append("Factores que más suben el riesgo:\n");
-            aFavor.forEach(a -> sb.append("- ").append(factor(a)).append('\n'));
+            aFavor.forEach(a -> sb.append("- SUBE el riesgo: ").append(factor(a)).append('\n'));
         }
         if (!enContra.isEmpty()) {
             sb.append("Factor que más lo baja:\n");
-            enContra.forEach(a -> sb.append("- ").append(factor(a)).append('\n'));
+            enContra.forEach(a -> sb.append("- BAJA el riesgo: ").append(factor(a)).append('\n'));
         }
         sb.append("Acción preventiva: ").append(PREVENCION.getOrDefault(e.enfermedad(), "reforzar la vigilancia"));
         return sb.toString();
