@@ -7,6 +7,7 @@ import static org.apache.spark.sql.functions.round;
 import static org.apache.spark.sql.functions.row_number;
 import static org.apache.spark.sql.functions.when;
 
+import ec.kadi.common.Niveles;
 import ec.kadi.ml.modelos.Candidato;
 import ec.kadi.ml.modelos.RegresionLogistica;
 import java.util.ArrayList;
@@ -40,7 +41,8 @@ import org.apache.spark.sql.types.StructType;
  * <ol>
  *   <li>validación walk-forward dentro de 2020–2024: entrenar hasta el año anterior y
  *       validar en 2022, 2023 y 2024;</li>
- *   <li>probabilidades calibradas (ver {@link Calibracion}); riesgo alto desde el 50 %;</li>
+ *   <li>probabilidades calibradas (ver {@link Calibracion}) y niveles fijos ({@link Niveles}); las
+ *       métricas cuentan como aviso desde el riesgo medio, para dar prioridad al recall;</li>
  *   <li>el ganador es el candidato con mayor AUC PR en validación; la persistencia ("si hay
  *       brote ahora, habrá brote") es la línea base;</li>
  *   <li>cada candidato se reentrena con 2020–2024 y se prueba en 2025–2026.</li>
@@ -83,7 +85,8 @@ public final class MlApp {
             .add("episodios", DataTypes.IntegerType)
             .add("detectados", DataTypes.IntegerType)
             .add("anticipacion_semanas", DataTypes.DoubleType)
-            .add("configuracion", DataTypes.StringType);
+            .add("configuracion", DataTypes.StringType)
+            .add("precision_alto", DataTypes.DoubleType);
 
     private static final StructType ESQUEMA_ELEGIDOS = new StructType()
             .add("enfermedad", DataTypes.StringType)
@@ -213,13 +216,12 @@ public final class MlApp {
                     enPrueba.put(modelo, reunir(calibrar(sinCalibrar.datos(), c)));
                 }
 
-                double umbral = Calibracion.CORTE;
                 for (String modelo : enValidacion.keySet()) {
                     boolean esGanador = modelo.equals(ganador);
                     String config = describir(modelo, configuracion);
-                    metricas.add(fila(enfermedad, h, modelo, "validacion", esGanador, umbral, enValidacion.get(modelo),
+                    metricas.add(fila(enfermedad, h, modelo, "validacion", esGanador, Niveles.MEDIO, enValidacion.get(modelo),
                             evaluador, brotes, validacion, config));
-                    metricas.add(fila(enfermedad, h, modelo, "prueba", esGanador, umbral, enPrueba.get(modelo),
+                    metricas.add(fila(enfermedad, h, modelo, "prueba", esGanador, Niveles.MEDIO, enPrueba.get(modelo),
                             evaluador, brotes, prueba, config));
                 }
 
@@ -238,12 +240,12 @@ public final class MlApp {
                 }
                 Calibracion calibracion = calibraciones.get(ganador);
                 PipelineModel paraImportancias = produccion.get(ganador.equals(ENSAMBLE) ? LINEAL : ganador);
-                elegidos.add(RowFactory.create(enfermedad, h, ganador, umbral, ruta,
+                elegidos.add(RowFactory.create(enfermedad, h, ganador, Niveles.ALTO, ruta,
                         Entrenamiento.importancias(paraImportancias, datos), String.join(",", componentes),
                         calibracion.a(), calibracion.b()));
 
                 // la regresión logística de producción se exporta siempre: explica cada predicción y alimenta el simulador
-                lineales.add(Lineal.exportar(enfermedad, h, umbral, calibraciones.get(LINEAL), produccion.get(LINEAL), datos));
+                lineales.add(Lineal.exportar(enfermedad, h, Niveles.ALTO, calibraciones.get(LINEAL), produccion.get(LINEAL), datos));
 
                 // semanas recientes cuya etiqueta todavía no se conoce: son el "riesgo de hoy" del dashboard
                 Dataset<Row> recientes = Datos.paraPrediccion(features, enfermedad)
@@ -261,8 +263,8 @@ public final class MlApp {
                         .withColumn("horizonte", lit(h))
                         .withColumn("modelo", lit(ganador))
                         .withColumn("probabilidad", round(col("score"), 4))
-                        .withColumn("nivel", when(col("score").geq(umbral), lit("alto"))
-                                .when(col("score").geq(umbral / 2), lit("medio"))
+                        .withColumn("nivel", when(col("score").geq(Niveles.ALTO), lit("alto"))
+                                .when(col("score").geq(Niveles.MEDIO), lit("medio"))
                                 .otherwise(lit("bajo")))
                         .withColumnRenamed(Candidato.LABEL, "brote_real")
                         .drop("score");
@@ -364,7 +366,7 @@ public final class MlApp {
         int primero = ENTRENAMIENTO_HASTA + 1;
         Calibracion c = Calibracion.ajustar(reunir(prueba.filter(col("anio").equalTo(primero))).puntos());
         Metricas.Resumen r = Metricas.evaluar(
-                reunir(calibrar(prueba.filter(col("anio").gt(primero)), c)).puntos(), Calibracion.CORTE);
+                reunir(calibrar(prueba.filter(col("anio").gt(primero)), c)).puntos(), Niveles.ALTO);
         System.out.printf("[kadi-ml] %s h%d: calibrado con %d y medido después, alto acierta %.0f %% y detecta %.0f %% de los brotes (%d alertas)%n",
                 enfermedad, h, primero, 100 * r.precision(), 100 * r.recall(), r.vp() + r.fp());
     }
@@ -418,7 +420,7 @@ public final class MlApp {
                 r.recall(), r.precision(), r.f1(), r.f2(),
                 auc(evaluador, p.datos(), "areaUnderROC"), auc(evaluador, p.datos(), "areaUnderPR"),
                 r.vp(), r.fp(), r.fn(), r.vn(), Metricas.tasaAlertas(r), a.episodios(), a.detectados(), a.semanasPromedio(),
-                configuracion);
+                configuracion, Metricas.evaluar(p.puntos(), Niveles.ALTO).precision());
     }
 
     private static double auc(BinaryClassificationEvaluator evaluador, Dataset<Row> datos, String metrica) {

@@ -302,7 +302,8 @@ public class VistasBatchPostgres implements VistasBatch {
                         row.get("episodios", Integer.class),
                         row.get("detectados", Integer.class),
                         row.get("anticipacion_semanas", Double.class),
-                        row.get("configuracion", String.class)))
+                        row.get("configuracion", String.class),
+                        row.get("precision_alto", Double.class)))
                 .all();
     }
 

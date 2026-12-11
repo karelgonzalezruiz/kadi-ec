@@ -88,7 +88,7 @@ public final class ServicioAnalista implements ConversarAnalista {
                     objeto(Map.of("enfermedad", enfermedad(), "provincia", texto("Provincia (opcional; sin ella, el país)")),
                             "enfermedad")),
             new Herramienta("metricas_modelo",
-                    "Qué tan bueno es el modelo: AUC PR, recall, precisión, brotes detectados y anticipación en la "
+                    "Qué tan bueno es el modelo: AUC PR, recall, precisión y semanas con aviso en la "
                             + "prueba fuera de muestra de 2025 y 2026, por horizonte.",
                     objeto(Map.of("enfermedad", enfermedad()), "enfermedad")),
             new Herramienta("simular_escenario",
@@ -301,12 +301,7 @@ public final class ServicioAnalista implements ConversarAnalista {
                         sb.append("Horizonte ").append(m.horizonte()).append(" semanas, ").append(m.modelo().replace('_', ' '))
                                 .append(": AUC PR ").append(decimal(m.aucPr())).append(", recall ").append(porcentaje(m.recall()))
                                 .append(", precisión ").append(porcentaje(m.precision())).append(", alerta en ")
-                                .append(porcentaje(m.tasaAlertas())).append(" de las semanas, detectó ").append(m.detectados())
-                                .append(" de ").append(m.episodios()).append(" brotes");
-                        if (m.anticipacionSemanas() != null) {
-                            sb.append(" con ").append(TextoExplicacion.cifra(m.anticipacionSemanas()))
-                                    .append(" semanas de anticipación en promedio");
-                        }
+                                .append(porcentaje(m.tasaAlertas())).append(" de las semanas");
                         sb.append('\n');
                     }
                     return sb.toString().strip();

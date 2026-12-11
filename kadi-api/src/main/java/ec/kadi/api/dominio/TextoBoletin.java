@@ -196,23 +196,18 @@ public final class TextoBoletin {
      * Qué tan bien anticipa el pronóstico, en palabras simples, con la prueba de 2025 y 2026.
      */
     public static String confiabilidad(Metrica m, String enfermedad) {
-        if (m == null || m.episodios() == null || m.episodios() == 0 || m.detectados() == null) {
+        if (m == null || m.recall() == null) {
             return "Todavía no hay una evaluación del pronóstico para " + nombre(enfermedad) + ".";
         }
-        StringBuilder sb = new StringBuilder("En la prueba con los datos de 2025 y 2026, las alertas de riesgo alto anticiparon ")
-                .append(m.detectados()).append(" de los ").append(m.episodios()).append(" brotes de ")
-                .append(nombre(enfermedad)).append(" (").append(Math.round(10.0 * m.detectados() / m.episodios()))
-                .append(" de cada 10)");
-        if (m.anticipacionSemanas() != null) {
-            sb.append(", en promedio unas ").append(Math.round(m.anticipacionSemanas()))
-                    .append(" semanas antes de que empezaran");
-        }
-        sb.append('.');
-        if (m.precision() != null) {
-            long de10 = Math.max(1, Math.round(m.precision() * 10));
+        StringBuilder sb = new StringBuilder("En la prueba con los datos de 2025 y 2026, los avisos de riesgo medio o alto detectaron, ")
+                .append(m.horizonte()).append(" semanas antes, el ").append(TextoExplicacion.porcentaje(m.recall()))
+                .append(" de las semanas con brote de ").append(nombre(enfermedad)).append('.');
+        if (m.precisionAlto() != null) {
+            long de10 = Math.max(1, Math.round(m.precisionAlto() * 10));
             sb.append(" De cada 10 alertas de riesgo alto, ").append(de10 == 5 ? "la mitad terminó" : "unas " + de10 + " terminaron")
                     .append(" en brote.");
         }
+        sb.append(" El pronóstico acierta más cuando el brote ya está en curso que cuando empieza uno nuevo.");
         return sb.toString();
     }
 

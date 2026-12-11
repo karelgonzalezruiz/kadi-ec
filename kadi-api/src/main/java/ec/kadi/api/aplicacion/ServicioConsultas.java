@@ -5,6 +5,7 @@ import ec.kadi.api.dominio.Enfermedades;
 import ec.kadi.api.dominio.Estado;
 import ec.kadi.api.dominio.Metrica;
 import ec.kadi.api.dominio.ModeloElegido;
+import ec.kadi.api.dominio.Niveles;
 import ec.kadi.api.dominio.PuntoSerie;
 import ec.kadi.api.dominio.ResumenAnual;
 import ec.kadi.api.dominio.RiesgoProvincia;
@@ -105,7 +106,7 @@ public final class ServicioConsultas implements ConsultarVigilancia {
         return Mono.zip(elegido, vistas.observaciones(enfermedad, horizonte).collectList())
                 .map(t -> Curvas.de(enfermedad, horizonte,
                         t.getT1().map(ModeloElegido::modelo).orElse(null),
-                        t.getT1().map(ModeloElegido::umbral).orElse(null),
+                        Niveles.MEDIO,
                         t.getT2()));
     }
 

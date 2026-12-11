@@ -1,6 +1,9 @@
 package ec.kadi.api.dominio;
 
-/** Desempeño de un modelo para una enfermedad y horizonte, en validación o en prueba. */
+/**
+ * Desempeño de un modelo para una enfermedad y horizonte, en validación o en prueba. Cuenta como
+ * aviso el riesgo medio o alto; {@code precisionAlto} es la precisión solo del riesgo alto.
+ */
 public record Metrica(
         String enfermedad,
         int horizonte,
@@ -22,5 +25,6 @@ public record Metrica(
         Integer episodios,
         Integer detectados,
         Double anticipacionSemanas,
-        String configuracion) {
+        String configuracion,
+        Double precisionAlto) {
 }

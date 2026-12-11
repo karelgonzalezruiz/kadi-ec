@@ -19,9 +19,6 @@ import org.apache.spark.sql.Column;
  */
 public record Calibracion(double a, double b) {
 
-    /** Punto de corte del riesgo alto: es más probable que haya brote a que no. */
-    public static final double CORTE = 0.5;
-
     private static final Calibracion IDENTIDAD = new Calibracion(0, 1);
     private static final double EXTREMO = 1e-6;
     private static final int ITERACIONES = 100;

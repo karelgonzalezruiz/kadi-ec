@@ -154,7 +154,7 @@ Deja en HDFS:
 | `/models/lineal` | Regresión logística de producción como datos, para explicar predicciones y simular escenarios |
 | `/models/metricas`, `/models/metricas_csv` | Recall, precisión, F1, F2, AUC ROC, AUC PR, tasa de alertas y anticipación de todos los modelos |
 | `/models/ajustes_csv` | AUC PR de validación de cada configuración probada |
-| `/processed/predicciones` | Probabilidad, nivel de riesgo y ranking de provincias por semana |
+| `/processed/predicciones` | Probabilidad, nivel de riesgo (alto desde 50 %, medio desde 15 %) y ranking de provincias por semana |
 
 ## 6. Streaming (Kafka y Spark Structured Streaming)
 

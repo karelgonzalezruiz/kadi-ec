@@ -510,15 +510,16 @@ public final class BoletinPdf implements GeneradorPdf {
             }
             metricas.add(capital(s.enfermedad()) + ": " + MODELOS.getOrDefault(m.modelo(), m.modelo().replace('_', ' '))
                     + ", AUC ROC " + decimal(m.aucRoc()) + ", AUC PR " + decimal(m.aucPr()) + ", sensibilidad "
-                    + porcentaje(m.recall()) + ", precisión " + porcentaje(m.precision()) + ", "
-                    + (m.detectados() == null ? "" : m.detectados() + " de " + m.episodios() + " episodios de brote detectados, ")
-                    + "alerta en el " + porcentaje(m.tasaAlertas()) + " de las semanas");
+                    + porcentaje(m.recall()) + ", precisión " + porcentaje(m.precision())
+                    + (m.precisionAlto() == null ? "" : " (" + porcentaje(m.precisionAlto()) + " en riesgo alto)") + ", "
+                    + "aviso en el " + porcentaje(m.tasaAlertas()) + " de las semanas");
         }
         notas.add(new String[] {"Niveles de riesgo", "Riesgo alto: es más probable que haya brote a que no "
-                + "(probabilidad de 50 % o más); riesgo medio: entre 25 % y 50 %; riesgo bajo: menos de 25 %. Las "
+                + "(probabilidad de 50 % o más); riesgo medio: entre 15 % y 50 %; riesgo bajo: menos de 15 %. El "
+                + "riesgo medio empieza pronto para que se escapen pocos brotes, aunque haya más falsas alarmas. Las "
                 + "probabilidades se ajustaron con 2025 y 2026 para que se parezcan a la frecuencia real de los brotes."});
         if (!metricas.isEmpty()) {
-            notas.add(new String[] {"Desempeño en la prueba (2025 y 2026)", String.join(". ", metricas) + "."});
+            notas.add(new String[] {"Desempeño en la prueba (2025 y 2026, avisos de riesgo medio o alto)", String.join(". ", metricas) + "."});
         }
         List<String> estimadas = new ArrayList<>();
         for (Boletin.Seccion s : b.secciones()) {

@@ -59,7 +59,7 @@ class BoletinPdfTest {
                 new RiesgoProvincia("20", "Galápagos", "insular", 2026, 45, 3, 0.05, "bajo", 3, null, null, null, null, null, null));
         List<PuntoSerie> serie = serie();
         Metrica m = new Metrica(enfermedad, 3, "regresion_logistica", "prueba", true, 0.59, 0.71, 0.49, 0.58, 0.65,
-                0.84, 0.648, 30L, 22L, 13L, 400L, 0.24, 140, 88, 5.01, "regParam=0.05, elasticNet=0.0");
+                0.84, 0.648, 30L, 22L, 13L, 400L, 0.24, 140, 88, 5.01, "regParam=0.05, elasticNet=0.0", 0.49);
         return new Boletin.Seccion(enfermedad, 2026, 45, resumen, "ollama", "qwen3.5:4b-q8_0", provincias,
                 serie.subList(serie.size() - 12, serie.size()), Comparacion.de(serie, 2026, 45), m);
     }
@@ -85,7 +85,7 @@ class BoletinPdfTest {
             assertTrue(texto.contains("DENGUE") && texto.contains("LEPTOSPIROSIS"), texto);
             assertTrue(texto.contains("Puntos clave"), texto);
             assertTrue(texto.contains("Confiabilidad del pronóstico"), texto);
-            assertTrue(texto.contains("anticiparon 88 de los 140 brotes"), texto);
+            assertTrue(texto.contains("detectaron, 3 semanas antes"), texto);
             assertTrue(texto.contains("LAS 24 PROVINCIAS"), texto);
             assertTrue(texto.contains("AUC ROC 0,84"), texto);
             assertTrue(texto.contains("Página 3 de 3"), texto);
@@ -133,6 +133,6 @@ class BoletinPdfTest {
         assertTrue(TextoExplicacion.soloCifrasDe("54.385 casos", "54" + (char) 0xA0 + "385 casos"));
         assertTrue(TextoExplicacion.soloCifrasDe("1.520 casos y 95,1 %", "1520 casos, 95,1 %"));
         assertTrue(!TextoExplicacion.soloCifrasDe("54.386 casos", "54 385 casos"));
-        assertTrue(TextoBoletin.confiabilidad(s.desempeno(), "dengue").contains("De cada 10 alertas de riesgo alto, la mitad"));
+        assertTrue(TextoBoletin.confiabilidad(s.desempeno(), "dengue").contains("detectaron, 3 semanas antes, el 71 % de las semanas con brote de dengue. De cada 10 alertas de riesgo alto, la mitad"));
     }
 }

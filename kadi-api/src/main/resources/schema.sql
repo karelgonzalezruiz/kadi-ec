@@ -40,3 +40,6 @@ CREATE TABLE IF NOT EXISTS suscriptor (
     chat  TEXT PRIMARY KEY,
     desde TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- la tabla la publica Spark; en bases creadas antes de esta columna hay que agregarla
+ALTER TABLE IF EXISTS metrica ADD COLUMN IF NOT EXISTS precision_alto double precision;

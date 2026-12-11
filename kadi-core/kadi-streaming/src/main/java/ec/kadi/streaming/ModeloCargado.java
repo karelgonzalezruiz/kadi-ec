@@ -1,5 +1,6 @@
 package ec.kadi.streaming;
 
+import ec.kadi.common.Niveles;
 import ec.kadi.ml.Calibracion;
 import java.util.Arrays;
 import java.util.List;
@@ -25,9 +26,6 @@ record ModeloCargado(String enfermedad, int horizonte, String nombre, double umb
     }
 
     String nivel(double probabilidad) {
-        if (probabilidad >= umbral) {
-            return "alto";
-        }
-        return probabilidad >= umbral / 2 ? "medio" : "bajo";
+        return Niveles.de(probabilidad);
     }
 }
