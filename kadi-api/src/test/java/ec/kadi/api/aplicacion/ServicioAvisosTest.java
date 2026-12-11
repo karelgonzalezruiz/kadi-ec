@@ -72,9 +72,11 @@ class ServicioAvisosTest {
                 .avisos().blockLast();
 
         assertEquals(3, enviados.size());
-        assertTrue(enviados.get(2).contains("Semana 46"));
-        assertTrue(enviados.get(0).startsWith("123: 🔴 KADI: riesgo ALTO de dengue en Guayas"));
-        assertTrue(enviados.get(0).contains("Probabilidad 80 % (umbral 45 %)"));
+        // la semana 41 de 2026 va del 11 al 17 de octubre; el pronóstico a 3 semanas, del 1 al 7 de noviembre
+        assertTrue(enviados.get(0).startsWith("123: 🔴 Alerta de dengue en Guayas"));
+        assertTrue(enviados.get(0).contains("para la semana del 1 al 7 de noviembre de 2026 (probabilidad 80 %)"));
+        assertTrue(enviados.get(0).contains("Casos notificados del 11 al 17 de octubre de 2026: 120."));
+        assertTrue(enviados.get(2).contains("Casos notificados del 15 al 21 de noviembre de 2026"));
     }
 
     @Test
@@ -83,7 +85,7 @@ class ServicioAvisosTest {
         assertEquals(ServicioAvisos.AYUDA, s.responder("/start").block());
         assertEquals(ServicioAvisos.AYUDA, s.responder("/ayuda@kadi_alertas_bot").block());
         assertTrue(s.responder("hola").block().startsWith("No entendí"));
-        assertEquals("Indique la provincia, por ejemplo: /explica Guayas", s.responder("/explica dengue").block());
+        assertEquals("Dígame la provincia, por ejemplo: /explica Guayas", s.responder("/explica dengue").block());
         assertEquals("santo domingo de los tsachilas", ServicioAvisos.normalizar(" Santo Domingo de los Tsáchilas"));
     }
 }

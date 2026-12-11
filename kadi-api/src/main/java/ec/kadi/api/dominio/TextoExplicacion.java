@@ -1,6 +1,7 @@
 package ec.kadi.api.dominio;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -16,14 +17,25 @@ import java.util.regex.Pattern;
 public final class TextoExplicacion {
 
     public static final String SISTEMA = """
-            Eres analista del sistema de alerta temprana KADI del Ecuador. Escribes en español, para \
-            técnicos de salud pública, por qué una provincia tiene el riesgo de brote que tiene.
+            Eres KADI, el sistema de alerta temprana de dengue y leptospirosis del Ecuador. Explicas a \
+            autoridades y equipos de salud de una provincia, que no son estadísticos, por qué su \
+            provincia tiene el riesgo de brote que tiene. Escribes en español, claro y cercano, como \
+            un colega que avisa con tiempo.
             Reglas:
             - Usa solo los hechos que te doy. No inventes cifras, fechas, causas ni lugares.
+            - Cada factor habla de lo que dice su nombre: si dice casos, son casos de personas (no mosquitos \
+            ni otra cosa); si dice lluvia, es lluvia.
             - Toda cifra que escribas debe aparecer tal cual en los hechos.
-            - Escribe un solo párrafo de 3 o 4 frases, sin títulos, listas ni markdown.
-            - Empieza por el nivel de riesgo y la probabilidad; luego los factores que más lo suben; \
-            menciona un factor que lo baja si lo hay.
+            - Habla de fechas, nunca de números de semana epidemiológica.
+            - Usa palabras simples: di "más casos de lo normal para esta época" y no "canal endémico"; \
+            no uses palabras técnicas como umbral, probabilidad logística, modelo o variable.
+            - Escribe en tercera persona, nombrando la provincia; nunca digas "nuestra provincia" ni "nosotros".
+            - Tono sereno y práctico, sin alarmismo: no uses palabras como crítico, urgente o grave.
+            - Un brote significa que la provincia tendrá más casos de lo normal para esa época del año; \
+            no es el riesgo de que una persona se contagie.
+            - Escribe un solo párrafo de 3 o 4 frases cortas, sin títulos, listas, emojis ni markdown.
+            - Empieza diciendo qué se espera y para qué fechas, con el porcentaje de probabilidad; \
+            luego explica las razones principales; si hay algo que lo modera, dilo en una frase.
             - Cierra con la acción preventiva indicada en los hechos.
             - No des diagnósticos ni recomendaciones médicas individuales.""";
 
@@ -49,16 +61,17 @@ public final class TextoExplicacion {
         return PREVENCION.getOrDefault(enfermedad, "reforzar la vigilancia");
     }
 
-    /** Hechos numerados que recibe el modelo de lenguaje. */
+    /** Hechos que recibe el modelo de lenguaje. */
     public static String hechos(Explicacion e) {
         StringBuilder sb = new StringBuilder();
         sb.append("Provincia: ").append(e.provincia()).append('\n');
         sb.append("Enfermedad: ").append(ENFERMEDAD.getOrDefault(e.enfermedad(), e.enfermedad())).append('\n');
-        sb.append("Semana epidemiológica: ").append(e.semana()).append(" de ").append(e.anio()).append('\n');
-        sb.append("Pronóstico a ").append(e.horizonte()).append(" semanas\n");
+        sb.append("Datos hasta el ").append(fecha(finDatos(e))).append('\n');
+        sb.append("Pronóstico para la semana ").append(rango(inicioPronostico(e))).append(" (dentro de ")
+                .append(e.horizonte()).append(" semanas)\n");
         sb.append("Nivel de riesgo: ").append(e.nivel()).append('\n');
-        sb.append("Probabilidad de brote: ").append(porcentaje(e.probabilidad())).append('\n');
-        sb.append("Umbral de alerta: ").append(porcentaje(e.umbral())).append('\n');
+        sb.append("Probabilidad de que haya brote en esa semana: ").append(porcentaje(e.probabilidad())).append('\n');
+        sb.append("Brote: más casos de lo normal para esa época del año en la provincia\n");
         List<ModeloLineal.Aporte> aFavor = e.aportes().stream().filter(a -> a.aporte() > 0).limit(3).toList();
         List<ModeloLineal.Aporte> enContra = e.aportes().stream().filter(a -> a.aporte() < 0).limit(1).toList();
         if (!aFavor.isEmpty()) {
@@ -76,14 +89,14 @@ public final class TextoExplicacion {
     /** Texto fijo, sin modelo de lenguaje, con los mismos hechos. */
     public static String plantilla(Explicacion e) {
         StringBuilder sb = new StringBuilder();
-        sb.append(e.provincia()).append(" tiene riesgo ").append(e.nivel()).append(" de brote de ")
-                .append(ENFERMEDAD.getOrDefault(e.enfermedad(), e.enfermedad())).append(" a ").append(e.horizonte())
-                .append(" semanas (probabilidad ").append(porcentaje(e.probabilidad())).append(", umbral de alerta ")
-                .append(porcentaje(e.umbral())).append(") según los datos de la semana ").append(e.semana())
-                .append(" de ").append(e.anio()).append('.');
+        sb.append(e.provincia()).append(" tiene riesgo ").append(e.nivel()).append(" de un brote de ")
+                .append(ENFERMEDAD.getOrDefault(e.enfermedad(), e.enfermedad())).append(" para la semana ")
+                .append(rango(inicioPronostico(e))).append(": la probabilidad es de ")
+                .append(porcentaje(e.probabilidad())).append(", con datos hasta el ").append(fecha(finDatos(e)))
+                .append('.');
         List<ModeloLineal.Aporte> aFavor = e.aportes().stream().filter(a -> a.aporte() > 0).limit(3).toList();
         if (!aFavor.isEmpty()) {
-            sb.append(" Lo que más sube el riesgo: ");
+            sb.append(" Lo que más pesa: ");
             for (int i = 0; i < aFavor.size(); i++) {
                 sb.append(i == 0 ? "" : i == aFavor.size() - 1 ? " y " : "; ").append(factor(aFavor.get(i)));
             }
@@ -127,6 +140,9 @@ public final class TextoExplicacion {
         if (variable.startsWith("brote")) {
             return nombre + ": " + (a.valor() >= 0.5 ? "sí" : "no");
         }
+        if (variable.startsWith("razon")) {
+            return nombre + ": " + cifra(a.valor()) + " veces lo normal (en promedio, " + cifra(a.promedio()) + " veces)";
+        }
         if (variable.startsWith("tendencia")) {
             return nombre + ": " + cifra(Math.expm1(a.valor()) * 100) + " %";
         }
@@ -147,6 +163,35 @@ public final class TextoExplicacion {
         }
         return UNIDADES.entrySet().stream().filter(u -> variable.startsWith(u.getKey()))
                 .map(Map.Entry::getValue).findFirst().orElse("");
+    }
+
+    private static final String[] MESES = {"enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
+            "agosto", "septiembre", "octubre", "noviembre", "diciembre"};
+
+    /** Sábado en que terminan los datos de la explicación. */
+    public static LocalDate finDatos(Explicacion e) {
+        return Semana.inicioDe(e.anio(), e.semana()).plusDays(6);
+    }
+
+    /** Domingo en que empieza la semana del pronóstico. */
+    public static LocalDate inicioPronostico(Explicacion e) {
+        return Semana.inicioDe(e.anio(), e.semana()).plusWeeks(e.horizonte());
+    }
+
+    /** "28 de noviembre de 2026". */
+    public static String fecha(LocalDate d) {
+        return d.getDayOfMonth() + " de " + MESES[d.getMonthValue() - 1] + " de " + d.getYear();
+    }
+
+    /** Semana de domingo a sábado: "del 13 al 19 de diciembre de 2026" o "del 27 de diciembre al 2 de enero de 2027". */
+    public static String rango(LocalDate inicio) {
+        LocalDate fin = inicio.plusDays(6);
+        if (inicio.getMonth() == fin.getMonth()) {
+            return "del " + inicio.getDayOfMonth() + " al " + fecha(fin);
+        }
+        String desde = inicio.getDayOfMonth() + " de " + MESES[inicio.getMonthValue() - 1]
+                + (inicio.getYear() == fin.getYear() ? "" : " de " + inicio.getYear());
+        return "del " + desde + " al " + fecha(fin);
     }
 
     public static String porcentaje(double p) {

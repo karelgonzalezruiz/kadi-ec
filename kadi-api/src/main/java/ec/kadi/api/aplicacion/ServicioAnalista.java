@@ -52,6 +52,7 @@ public final class ServicioAnalista implements ConversarAnalista {
             - Si te preguntan algo ajeno a KADI, al dengue o a la leptospirosis en el Ecuador, explica que \
             solo puedes ayudar con eso.
             - Texto plano, sin tablas ni markdown; puedes usar guiones para listas.
+            - No muestres detalles internos del modelo (umbral de alerta, coeficientes, nombres técnicos de variables) salvo que te los pregunten; explica con palabras simples.
             - Si no te dicen la enfermedad, usa dengue; si no te dicen el horizonte, 3 semanas.""";
 
     static final String REESCRIBIR = "Tu respuesta tiene cifras que no aparecen en los resultados de las herramientas. "

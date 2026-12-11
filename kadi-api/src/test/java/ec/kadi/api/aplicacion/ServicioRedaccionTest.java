@@ -58,7 +58,8 @@ class ServicioRedaccionTest {
                 .redactar(explicacion).block();
 
         assertEquals(Redaccion.PLANTILLA, r.fuente());
-        assertTrue(r.texto().startsWith("Guayas tiene riesgo alto de brote de dengue a 3 semanas (probabilidad 72,4 %"));
+        assertTrue(r.texto().startsWith("Guayas tiene riesgo alto de un brote de dengue para la semana del "), r.texto());
+        assertTrue(r.texto().contains("la probabilidad es de 72,4 %"), r.texto());
         assertTrue(TextoExplicacion.soloCifrasDe(r.texto(), TextoExplicacion.hechos(explicacion)));
     }
 

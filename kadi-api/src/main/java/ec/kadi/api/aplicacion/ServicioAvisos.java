@@ -4,6 +4,7 @@ import ec.kadi.api.dominio.Alerta;
 import ec.kadi.api.dominio.Enfermedades;
 import ec.kadi.api.dominio.RiesgoProvincia;
 import ec.kadi.api.dominio.TextoExplicacion;
+import ec.kadi.api.dominio.Semana;
 import ec.kadi.api.dominio.puertos.entrada.AvisarAlertas;
 import ec.kadi.api.dominio.puertos.entrada.ConsultarVigilancia;
 import ec.kadi.api.dominio.puertos.entrada.RedactarExplicacion;
@@ -11,6 +12,7 @@ import ec.kadi.api.dominio.puertos.entrada.SeguirAlertas;
 import ec.kadi.api.dominio.puertos.salida.Mensajeria;
 import java.text.Normalizer;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -31,11 +33,17 @@ public final class ServicioAvisos implements AvisarAlertas {
     private static final Logger LOG = Logger.getLogger(ServicioAvisos.class.getName());
 
     static final String AYUDA = """
-            KADI: alerta temprana de dengue y leptospirosis en Ecuador.
-            /riesgo [dengue|leptospirosis]: las 5 provincias con más riesgo
-            /alertas: las últimas alertas del streaming
-            /explica <provincia> [dengue|leptospirosis]: por qué esa provincia tiene ese riesgo
+            Hola, soy KADI. Aviso con unas semanas de anticipación en qué provincias del Ecuador es \
+            probable un brote de dengue o de leptospirosis, para actuar antes de que suban los casos.
+
+            Escribo por mi cuenta cuando una provincia pasa a riesgo alto. También puede preguntarme:
+            /riesgo: las 5 provincias con más riesgo de dengue
+            /riesgo leptospirosis: lo mismo para leptospirosis
+            /explica Guayas: por qué esa provincia tiene ese riesgo
+            /alertas: las últimas alertas recibidas
             /ayuda: este mensaje""";
+
+    private static final Map<String, String> ICONOS = Map.of("alto", "🔴", "medio", "🟠", "bajo", "🟢");
 
     private final SeguirAlertas alertas;
     private final ConsultarVigilancia consultas;
@@ -95,17 +103,25 @@ public final class ServicioAvisos implements AvisarAlertas {
         return "alto".equals(a.nivel()) && anterior != null && !"alto".equals(anterior);
     }
 
+    /**
+     * Aviso de riesgo alto: una línea de título y el párrafo que redacta el modelo de lenguaje
+     * (verificado cifra por cifra). Si no hay redacción, un texto fijo con los mismos datos.
+     */
     Mono<String> mensajeAlerta(Alerta a) {
-        String cabecera = "🔴 KADI: riesgo ALTO de " + a.enfermedad() + " en " + a.provincia() + "\n"
-                + "Semana " + a.semanaEpi() + " de " + a.anio() + ", pronóstico a " + a.horizonteSemanas() + " semanas\n"
-                + "Probabilidad " + TextoExplicacion.porcentaje(a.probabilidad())
-                + (a.umbral() == null ? "" : " (umbral " + TextoExplicacion.porcentaje(a.umbral()) + ")")
-                + " · puesto " + a.ranking() + " de 24"
-                + (a.casosSemana() == null ? "" : "\nCasos esta semana: " + TextoExplicacion.cifra(a.casosSemana()));
+        LocalDate inicio = Semana.inicioDe(a.anio(), a.semanaEpi());
+        String titulo = "🔴 Alerta de " + a.enfermedad() + " en " + a.provincia();
+        String datos = a.casosSemana() == null ? ""
+                : "\n\nCasos notificados " + TextoExplicacion.rango(inicio) + ": "
+                + TextoExplicacion.cifra(a.casosSemana()) + ".";
+        String sinRedaccion = "Riesgo alto de brote para la semana "
+                + TextoExplicacion.rango(inicio.plusWeeks(a.horizonteSemanas())) + " (probabilidad "
+                + TextoExplicacion.porcentaje(a.probabilidad()) + "). Conviene "
+                + TextoExplicacion.prevencion(a.enfermedad()) + ".";
         return redaccion.redactar(a.enfermedad(), a.horizonteSemanas(), a.codProv(), a.anio(), a.semanaEpi())
-                .map(r -> cabecera + "\n\n" + r.texto())
-                .onErrorResume(e -> Mono.just(cabecera))
-                .defaultIfEmpty(cabecera);
+                .map(r -> r.texto())
+                .onErrorResume(e -> Mono.just(sinRedaccion))
+                .defaultIfEmpty(sinRedaccion)
+                .map(texto -> titulo + "\n\n" + texto + datos);
     }
 
     Mono<String> responder(String texto) {
@@ -122,7 +138,7 @@ public final class ServicioAvisos implements AvisarAlertas {
             case "/alertas" -> ultimasAlertas();
             case "/explica" -> explica(String.join(" ", partes), enfermedad);
             case "/start", "/ayuda", "/help" -> Mono.just(AYUDA);
-            default -> Mono.just("No entendí ese mensaje.\n\n" + AYUDA);
+            default -> Mono.just("No entendí ese mensaje. Esto es lo que puedo hacer:\n\n" + AYUDA);
         };
     }
 
@@ -132,13 +148,17 @@ public final class ServicioAvisos implements AvisarAlertas {
                 return "Todavía no hay predicciones de " + enfermedad + ".";
             }
             RiesgoProvincia primera = lista.get(0);
-            StringBuilder sb = new StringBuilder("Riesgo de " + enfermedad + " a " + horizonte + " semanas (semana "
-                    + primera.semana() + " de " + primera.anio() + "):\n");
+            LocalDate inicio = Semana.inicioDe(primera.anio(), primera.semana());
+            StringBuilder sb = new StringBuilder("Provincias con más riesgo de " + enfermedad + " para la semana "
+                    + TextoExplicacion.rango(inicio.plusWeeks(horizonte)) + "\n(con datos hasta el "
+                    + TextoExplicacion.fecha(inicio.plusDays(6)) + ")\n\n");
             for (RiesgoProvincia r : lista) {
-                sb.append(r.ranking()).append(". ").append(r.provincia()).append(": ").append(r.nivel())
-                        .append(", ").append(TextoExplicacion.porcentaje(r.probabilidad())).append('\n');
+                sb.append(ICONOS.getOrDefault(r.nivel(), "")).append(' ').append(r.provincia()).append(": riesgo ")
+                        .append(r.nivel()).append(" (").append(TextoExplicacion.porcentaje(r.probabilidad()))
+                        .append(")\n");
             }
-            return sb.toString().strip();
+            sb.append("\nPara saber por qué, escriba /explica y el nombre de la provincia.");
+            return sb.toString();
         });
     }
 
@@ -147,11 +167,13 @@ public final class ServicioAvisos implements AvisarAlertas {
             if (lista.isEmpty()) {
                 return "No hay alertas registradas todavía.";
             }
-            StringBuilder sb = new StringBuilder("Últimas alertas:\n");
+            StringBuilder sb = new StringBuilder("Últimas alertas recibidas:\n\n");
             for (Alerta a : lista) {
-                sb.append("- ").append(a.provincia()).append(", ").append(a.enfermedad()).append(": ").append(a.nivel())
-                        .append(" (").append(TextoExplicacion.porcentaje(a.probabilidad())).append("), semana ")
-                        .append(a.semanaEpi()).append(" de ").append(a.anio()).append('\n');
+                LocalDate pronostico = Semana.inicioDe(a.anio(), a.semanaEpi()).plusWeeks(a.horizonteSemanas());
+                sb.append(ICONOS.getOrDefault(a.nivel(), "")).append(' ').append(a.provincia()).append(", ")
+                        .append(a.enfermedad()).append(": riesgo ").append(a.nivel()).append(" (")
+                        .append(TextoExplicacion.porcentaje(a.probabilidad())).append(") para la semana ")
+                        .append(TextoExplicacion.rango(pronostico)).append('\n');
             }
             return sb.toString().strip();
         });
@@ -159,7 +181,7 @@ public final class ServicioAvisos implements AvisarAlertas {
 
     private Mono<String> explica(String provincia, String enfermedad) {
         if (provincia.isBlank()) {
-            return Mono.just("Indique la provincia, por ejemplo: /explica Guayas");
+            return Mono.just("Dígame la provincia, por ejemplo: /explica Guayas");
         }
         String buscada = normalizar(provincia);
         return consultas.riesgo(enfermedad, horizonte, null, null)
@@ -167,7 +189,7 @@ public final class ServicioAvisos implements AvisarAlertas {
                 .next()
                 .flatMap(r -> redaccion.redactar(enfermedad, horizonte, r.codProvincia(), r.anio(), r.semana()))
                 .map(r -> r.texto())
-                .defaultIfEmpty("No encontré la provincia \"" + provincia + "\".");
+                .defaultIfEmpty("No encontré la provincia \"" + provincia + "\". Revise cómo está escrita, por ejemplo: /explica Los Ríos");
     }
 
     static String normalizar(String s) {
