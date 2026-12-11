@@ -5,6 +5,7 @@ import { Barra } from '../componentes/Barra'
 import { registrarLenis } from '../componentes/desplazamiento'
 import { Carga, debeMostrarCarga } from './Carga'
 import { EstaSemana } from './EstaSemana'
+import { Fases } from './Fases'
 import { Fuentes } from './Fuentes'
 import { Hero } from './Hero'
 import { QueHace } from './QueHace'
@@ -30,6 +31,7 @@ export default function Landing() {
         <EstaSemana />
         <QueHace />
         <Fuentes />
+        <Fases />
       </main>
     </>
   )

@@ -1,7 +1,7 @@
 import * as Menu from '@radix-ui/react-navigation-menu'
 import { AnimatePresence, LayoutGroup, motion, useMotionValueEvent, useScroll } from 'motion/react'
 import { useRef, useState } from 'react'
-import { FASES } from '../landing/fases'
+import { FASES } from '../landing/contenidoFases'
 import { Boton } from './Boton'
 import { irA } from './desplazamiento'
 import { direccionScroll } from './direccionScroll'
