@@ -1,0 +1,10 @@
+# Solo para PC con GPU NVIDIA: acelera Ollama. Se activa con COMPOSE_FILE en .env (ver .env.example).
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

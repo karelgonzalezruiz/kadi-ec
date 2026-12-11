@@ -6,6 +6,7 @@
 #   bash scripts/batch.sh --desde-disco   # lee data/raw en vez de HDFS /raw
 set -euo pipefail
 cd "$(dirname "$0")/.."
+export MSYS_NO_PATHCONV=1   # Git Bash: no convertir las rutas de los contenedores a rutas de Windows
 
 RAW=()
 for arg in "$@"; do

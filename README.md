@@ -19,7 +19,7 @@ KADI estima, con 2 a 4 semanas de anticipación, el riesgo de brote en cada prov
 ## Requisitos
 
 - **Git**
-- **Docker Desktop** (en Windows, con WSL 2). Se recomiendan 8 GB de RAM para Docker; en una PC con menos memoria se usa el perfil ligero de `.env.example`.
+- **Docker Desktop** (en Windows, con WSL 2). Se recomiendan 8 GB de RAM para Docker; en una PC con menos memoria se usa el perfil ligero de `.env.example`. No hace falta tarjeta gráfica.
 - **Python 3.10 o superior**, para la ingesta. En Windows, el instalador de python.org (o `winget install Python.Python.3.12`); el Python de MSYS2 no sirve.
 - **Java 17 o superior** (JDK), para compilar los jobs de Spark. Gradle no hace falta: viene con el proyecto.
 - Unos **3 GB libres** en disco para los datos descargados.
@@ -79,6 +79,20 @@ Opciones:
 - `-SinHdfs` / `--sin-hdfs`: no copia a HDFS (útil si el clúster está apagado).
 
 La descarga de las gacetas es incremental y los scripts de Earth Engine retoman donde quedaron, así que se pueden volver a correr sin perder trabajo.
+
+### Fecha de corte de los datos
+
+Los datos del MSP son preliminares y pueden cambiar en revisiones posteriores. KADI usa las gacetas **descargadas el 9 de diciembre de 2026**:
+
+| Fuente | Datos hasta |
+|---|---|
+| Dengue (MSP) | SE 48 de 2026 (5 de diciembre de 2026) |
+| Leptospirosis (MSP) | SE 47 de 2026 (28 de noviembre de 2026) |
+| Temperatura y humedad (Open-Meteo) | 2 de diciembre de 2026 |
+| Agua estancada (Sentinel-1) | SE 48 de 2026 |
+| Lluvia (CHIRPS, copia de Earth Engine) | SE 24 de 2026 (20 de junio de 2026) |
+
+La copia de CHIRPS en Earth Engine se publica con meses de retraso: desde la SE 25 de 2026 la lluvia sale de Open-Meteo, ajustada a la escala de CHIRPS en cada provincia. Si se vuelve a correr la ingesta, estas fechas avanzan.
 
 ## 3. Earth Engine (lluvia y agua estancada)
 
@@ -175,7 +189,7 @@ bash scripts/streaming.sh
 bash scripts/streaming.sh --reproducir --desde 2023-40 --hasta 2024-20 --segundos 5
 ```
 
-El reproductor publica cada semana en los tópicos `clima`, `satelite-agua` y `casos-reportados`. El streaming valida cada mensaje, aplica los modelos y publica en `alertas-riesgo` la probabilidad de brote, el nivel de riesgo, el ranking y los factores principales por provincia. Los mensajes ilegibles o con valores imposibles (provincia desconocida, casos negativos, humedad sobre 100 %…) no entran al modelo: van al tópico `ingesta-errores` (*dead letter queue*) con el motivo. Los mensajes se ven en Kafka UI (http://localhost:8090).
+El reproductor publica cada semana en los tópicos `clima`, `satelite-agua` y `casos-reportados`. El streaming valida cada mensaje, aplica los modelos y publica en `alertas-riesgo` la probabilidad de brote, el nivel de riesgo, el ranking y los factores principales por provincia. Los mensajes ilegibles, con valores imposibles (provincia desconocida, casos negativos, humedad sobre 100 %…) o de una semana que todavía no pasó por el batch no entran al modelo: van al tópico `ingesta-errores` (*dead letter queue*) con el motivo. Los mensajes se ven en Kafka UI (http://localhost:8090).
 
 ## 7. Capa de servicio y API
 
@@ -211,13 +225,13 @@ Publica en PostgreSQL/PostGIS las vistas batch (provincias con su geometría, se
 
 ## 8. Modelo de lenguaje local (Ollama)
 
-Con el perfil `llm` (activado en `.env.example`), Docker Compose levanta Ollama con la GPU NVIDIA y descarga `qwen3.5:4b-q8_0` (5,2 GB, cabe entero en una GPU de 8 GB). Se usa para:
+Es opcional y viene apagado. Se activa en `.env` con `COMPOSE_PROFILES=completo,llm`: Docker Compose levanta Ollama y descarga `qwen3.5:4b-q8_0` (5,2 GB). Funciona con el procesador, aunque lento; con una GPU NVIDIA de 8 GB, agregue las dos líneas que indica `.env.example`. Se usa para:
 
 - **explicar cada alerta** en un párrafo,
 - **redactar el resumen** del boletín semanal,
 - el **chat analista**, que responde consultando la API con *function calling*.
 
-Ningún texto puede traer cifras inventadas: la API compara cada número que escribe el modelo con los datos que le entregó. Si alguno no aparece, usa una plantilla fija (explicación y boletín) o marca la respuesta como no verificada (chat). Sin GPU, deje `COMPOSE_PROFILES=` vacío en `.env`: todo funciona igual con las plantillas.
+Ningún texto puede traer cifras inventadas: la API compara cada número que escribe el modelo con los datos que le entregó. Si alguno no aparece, usa una plantilla fija (explicación y boletín) o marca la respuesta como no verificada (chat). Sin Ollama, las explicaciones y el boletín usan las plantillas, y el chat avisa que no está disponible.
 
 ## 9. Bot de Telegram
 
@@ -246,6 +260,7 @@ GitHub Actions (`.github/workflows/ci.yml`) compila y prueba `kadi-core` y la AP
 ```
 kadi-ec/
 ├── docker-compose.yml     # clúster completo
+├── docker-compose.gpu.yml # opcional: GPU NVIDIA para Ollama
 ├── .env.example           # memoria por máquina
 ├── infra/                 # configuración de Hadoop, Kafka y Spark; scripts de inicialización y carga
 ├── ingestion/             # scripts de ingesta (Python)

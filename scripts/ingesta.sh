@@ -7,6 +7,7 @@
 set -euo pipefail
 export PYTHONUTF8=1
 cd "$(dirname "$0")/.."
+export MSYS_NO_PATHCONV=1   # Git Bash: no convertir las rutas de los contenedores a rutas de Windows
 
 CON_GEE=0; DESCARGA_MSP=1; HDFS=1
 for arg in "$@"; do

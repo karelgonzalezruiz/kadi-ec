@@ -9,6 +9,7 @@
 # Las alertas se ven en Kafka UI (http://localhost:8090), tópico alertas-riesgo.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+export MSYS_NO_PATHCONV=1   # Git Bash: no convertir las rutas de los contenedores a rutas de Windows
 
 REPRODUCIR=0; DESDE=2025-1; HASTA=2099-53; SEGUNDOS=10
 while [ $# -gt 0 ]; do

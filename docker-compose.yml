@@ -227,7 +227,8 @@ services:
     volumes:
       - mlflow:/mlflow
 
-  # Modelo de lenguaje local para explicar alertas y redactar el boletín (perfil "llm", usa la GPU NVIDIA)
+  # Modelo de lenguaje local para explicar alertas y redactar el boletín (perfil "llm"). Corre en el
+  # procesador; con una GPU NVIDIA se agrega docker-compose.gpu.yml (ver .env.example)
   ollama:
     image: ollama/ollama:${OLLAMA_VERSION:-0.40.21}
     profiles: [llm]
@@ -238,13 +239,6 @@ services:
       OLLAMA_KEEP_ALIVE: 30m
     volumes:
       - ollama:/root/.ollama
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: all
-              capabilities: [gpu]
 
   # Descarga el modelo una sola vez (queda en el volumen ollama)
   ollama-modelo:

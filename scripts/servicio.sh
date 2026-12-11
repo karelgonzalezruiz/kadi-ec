@@ -7,6 +7,7 @@
 #   bash scripts/servicio.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
+export MSYS_NO_PATHCONV=1   # Git Bash: no convertir las rutas de los contenedores a rutas de Windows
 
 paso() { printf '\n==> %s\n' "$1"; }
 

@@ -71,6 +71,7 @@ jobs:
           cp .env.example .env
           docker compose config --quiet
           COMPOSE_PROFILES= docker compose config --quiet
+          COMPOSE_PROFILES=completo,llm docker compose -f docker-compose.yml -f docker-compose.gpu.yml config --quiet
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
