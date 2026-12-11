@@ -7,7 +7,11 @@ import { Carga, debeMostrarCarga } from './Carga'
 import { EstaSemana } from './EstaSemana'
 import { Fases } from './Fases'
 import { Fuentes } from './Fuentes'
+import { Blog } from './Blog'
+import { Cierre } from './Cierre'
 import { Hero } from './Hero'
+import { Numeros } from './Numeros'
+import { Pie } from './Pie'
 import { QueHace } from './QueHace'
 
 export default function Landing() {
@@ -32,7 +36,11 @@ export default function Landing() {
         <QueHace />
         <Fuentes />
         <Fases />
+        <Numeros />
+        <Blog />
+        <Cierre />
       </main>
+      <Pie />
     </>
   )
 }
