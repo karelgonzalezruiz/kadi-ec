@@ -50,9 +50,20 @@ public final class TextoExplicacion {
     private TextoExplicacion() {
     }
 
+    /** Con riesgo bajo no hay que reforzar nada: basta con sostener lo de siempre. */
+    private static final Map<String, String> PREVENCION_BAJO = Map.of(
+            "dengue", "mantener la eliminación de criaderos de mosquitos y la vigilancia de rutina",
+            "leptospirosis", "mantener el control de roedores, el manejo de basura y agua y la vigilancia de rutina");
+
     /** Acción preventiva general de la enfermedad. */
     public static String prevencion(String enfermedad) {
         return PREVENCION.getOrDefault(enfermedad, "reforzar la vigilancia");
+    }
+
+    /** Acción preventiva según el nivel de riesgo: reforzar en medio o alto, mantener en bajo. */
+    public static String prevencion(String enfermedad, String nivel) {
+        return "bajo".equals(nivel) ? PREVENCION_BAJO.getOrDefault(enfermedad, "mantener la vigilancia de rutina")
+                : prevencion(enfermedad);
     }
 
     private static final Pattern NIVEL = Pattern.compile(
@@ -148,7 +159,7 @@ public final class TextoExplicacion {
         if (!razones.isEmpty()) {
             sb.append("Razones: ").append(razones).append('\n');
         }
-        sb.append("Acción preventiva: ").append(PREVENCION.getOrDefault(e.enfermedad(), "reforzar la vigilancia"));
+        sb.append("Acción preventiva: ").append(prevencion(e.enfermedad(), e.nivel()));
         return sb.toString();
     }
 
@@ -163,7 +174,7 @@ public final class TextoExplicacion {
         if (!razones.isEmpty()) {
             sb.append(' ').append(razones);
         }
-        sb.append(" Se recomienda ").append(PREVENCION.getOrDefault(e.enfermedad(), "reforzar la vigilancia")).append('.');
+        sb.append(" Se recomienda ").append(prevencion(e.enfermedad(), e.nivel())).append('.');
         return sb.toString();
     }
 

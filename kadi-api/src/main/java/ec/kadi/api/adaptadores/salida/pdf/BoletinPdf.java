@@ -200,7 +200,7 @@ public final class BoletinPdf implements GeneradorPdf {
         }
         y = l.parrafo(MARGEN, y - altoGrafico - 30, UTIL, l.f.cursiva, 7, 9, GRIS,
                 "Figura 2. Casos de " + s.enfermedad() + " notificados en el país por semana (fecha de inicio). Rojo: más "
-                        + "casos de lo normal para la época; rayas y *: cifra estimada (sin gaceta del MSP); línea punteada: "
+                        + "casos de lo normal para la época; negro: semana de los datos, sin brote; rayas y *: cifra estimada (sin gaceta del MSP); línea punteada: "
                         + "nivel normal para la época. Fuente: Gacetas epidemiológicas del MSP.");
 
         y -= 10;
@@ -211,7 +211,7 @@ public final class BoletinPdf implements GeneradorPdf {
                     .map(RiesgoProvincia::provincia).toList();
             l.rect(MARGEN, y - 0.5f, 8, 8, NIVELES.get(nivel));
             String quienes = nombres.isEmpty() ? "ninguna provincia"
-                    : nombres.size() <= 4 ? unir(nombres) : unir(nombres.subList(0, 3)) + " y " + (nombres.size() - 3) + " más";
+                    : nombres.size() <= 4 ? unir(nombres) : String.join(", ", nombres.subList(0, 3)) + " y " + (nombres.size() - 3) + " más";
             String titulo = "Riesgo " + nivel + " (" + quienes + "): ";
             l.texto(MARGEN + 13, y, l.f.negrita, 8, TEXTO, titulo);
             y = l.parrafoSangria(MARGEN + 13, y, UTIL - 13, Lienzo.ancho(l.f.negrita, 8, titulo), l.f.normal, 8, 10.5f,

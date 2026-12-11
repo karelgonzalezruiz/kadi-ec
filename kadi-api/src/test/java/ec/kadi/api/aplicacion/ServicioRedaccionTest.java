@@ -112,4 +112,11 @@ class ServicioRedaccionTest {
         assertEquals(Redaccion.PLANTILLA, r.fuente());
         assertTrue(r.texto().contains("eliminación de criaderos"));
     }
+
+    @Test
+    void conRiesgoBajoRecomiendaMantenerYNoReforzar() {
+        assertTrue(TextoExplicacion.prevencion("leptospirosis", "bajo").startsWith("mantener el control de roedores"));
+        assertTrue(TextoExplicacion.prevencion("dengue", "medio").startsWith("reforzar"));
+        assertTrue(TextoExplicacion.prevencion("dengue", "alto").startsWith("reforzar"));
+    }
 }
