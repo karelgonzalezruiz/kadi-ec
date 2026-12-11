@@ -1,13 +1,17 @@
 package ec.kadi.serving;
 
+import static org.apache.spark.sql.functions.coalesce;
 import static org.apache.spark.sql.functions.col;
 import static org.apache.spark.sql.functions.explode;
+import static org.apache.spark.sql.functions.lag;
+import static org.apache.spark.sql.functions.lit;
 import static org.apache.spark.sql.functions.struct;
 import static org.apache.spark.sql.functions.substring;
 import static org.apache.spark.sql.functions.to_date;
 import static org.apache.spark.sql.functions.to_json;
 
 import ec.kadi.common.Provincia;
+import org.apache.spark.sql.expressions.Window;
 import ec.kadi.common.Provincias;
 import ec.kadi.ml.Datos;
 import java.io.IOException;
@@ -90,13 +94,22 @@ public final class ServicioApp {
         Dataset<Row> calendario = spark.read().option("header", true).csv(raw + "/calendario_semanas.csv")
                 .select(col("anio").cast("int").as("anio"), col("semana").cast("int").as("semana"),
                         to_date(col("inicio")).as("inicio"), to_date(col("fin")).as("fin"));
+        // los casos de una semana son el acumulado menos el de la semana anterior: si alguno de los
+        // dos se interpoló (semana sin gaceta del MSP), la cifra de la semana es estimada
+        Dataset<Row> estimadas = spark.read().parquet(processed + "/casos_semanales")
+                .withColumn("previo_interpolado", lag(col("interpolado"), 1).over(
+                        Window.partitionBy("enfermedad", "cod_provincia", "anio").orderBy("semana")))
+                .select(col("enfermedad"), col("cod_provincia"), col("anio"), col("semana"),
+                        coalesce(col("interpolado"), lit(false))
+                                .or(coalesce(col("previo_interpolado"), lit(false))).as("estimada"));
         Dataset<Row> semanas = spark.read().parquet(processed + "/features")
                 .join(calendario, new String[] {"anio", "semana"}, "left")
+                .join(estimadas, new String[] {"enfermedad", "cod_provincia", "anio", "semana"}, "left")
                 .select(col("enfermedad"), col("cod_provincia"), col("anio"), col("semana"), col("idx"),
                         col("inicio"), col("fin"), col("casos"), col("tasa_100k"), col("media"), col("umbral"),
                         col("brote").cast("int").as("brote"), col("lluvia_mm"), col("lluvia_fuente"),
                         col("lluvia_anomalia"), col("temp_media_c"), col("humedad_media_pct"),
-                        col("agua_estancada_pct"));
+                        col("agua_estancada_pct"), col("estimada"));
         escribir(semanas, "semana_provincia", url, conexion);
 
         Dataset<Row> predicciones = spark.read().parquet(processed + "/predicciones")

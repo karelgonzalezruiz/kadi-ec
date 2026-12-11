@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import ec.kadi.api.dominio.Boletin;
+import ec.kadi.api.dominio.Comparacion;
 import ec.kadi.api.dominio.Metrica;
 import ec.kadi.api.dominio.PuntoSerie;
 import ec.kadi.api.dominio.RiesgoProvincia;
@@ -14,7 +15,6 @@ import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import javax.imageio.ImageIO;
@@ -35,50 +35,92 @@ class BoletinPdfTest {
              {"type":"Feature","id":"20","geometry":{"type":"MultiPolygon","coordinates":[[[[-91.5,-1],[-90,-1],[-90,0.5],[-91.5,0.5],[-91.5,-1]]],[[[-89.6,-1],[-89.2,-1],[-89.2,-0.6],[-89.6,-0.6],[-89.6,-1]]]]},
               "properties":{"lat":-0.7,"lon":-90.5}}]}""";
 
-    static Boletin boletin(String resumen) {
+    /** Serie nacional de 2025 (200 casos por semana) y de 2026 hasta la semana 45 (300 + 10 por semana). */
+    static List<PuntoSerie> serie() {
+        List<PuntoSerie> serie = new ArrayList<>();
+        for (int s = 1; s <= 52; s++) {
+            serie.add(punto(2025, s, 200.0, 0));
+        }
+        for (int s = 1; s <= 45; s++) {
+            serie.add(punto(2026, s, 300.0 + s * 10, s == 45 ? 3 : 1));
+        }
+        return serie;
+    }
+
+    private static PuntoSerie punto(int anio, int semana, double casos, int enBrote) {
+        return new PuntoSerie(anio, semana, null, casos, 500.0, null, enBrote, 40.0, 5.0, 26.0, 80.0, 1.0, null, null,
+                anio == 2026 && semana == 40);
+    }
+
+    static Boletin.Seccion seccion(String enfermedad, String resumen) {
         List<RiesgoProvincia> provincias = List.of(
-                new RiesgoProvincia("09", "Guayas", "costa", 2026, 45, 3, 0.724, "alto", 1, null, 120.0, 2.6, 95.0, 80.0, 1.2),
+                new RiesgoProvincia("09", "Guayas", "costa", 2026, 45, 3, 0.724, "alto", 1, null, 12345.0, 2.6, 95.0, 80.0, 1.2),
                 new RiesgoProvincia("17", "Pichincha", "sierra", 2026, 45, 3, 0.31, "medio", 2, null, 15.0, 0.4, 20.0, 30.0, 0.0),
                 new RiesgoProvincia("20", "Galápagos", "insular", 2026, 45, 3, 0.05, "bajo", 3, null, null, null, null, null, null));
-        List<PuntoSerie> serie = new ArrayList<>();
-        for (int s = 34; s <= 45; s++) {
-            serie.add(new PuntoSerie(2026, s, LocalDate.of(2026, 1, 1), 300.0 + s * 10, 500.0, s == 45 ? 1 : 0, s == 45 ? 3 : 1,
-                    40.0, 5.0, 26.0, 80.0, 1.0, 0.5, "medio"));
-        }
-        Metrica m = new Metrica("dengue", 3, "regresion_logistica", "prueba", true, 0.64, 0.70, 0.58, 0.63, 0.67,
-                0.86, 0.617, 30L, 22L, 13L, 400L, 0.24, 12, 10, 2.3, "regParam=0.05, elasticNet=0.0");
-        return new Boletin("dengue", 3, 2026, 45, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 7), resumen,
-                "ollama", "qwen3.5:4b-q8_0", provincias, serie, GEOJSON, m, Instant.parse("2026-12-10T05:00:00Z"));
+        List<PuntoSerie> serie = serie();
+        Metrica m = new Metrica(enfermedad, 3, "regresion_logistica", "prueba", true, 0.59, 0.71, 0.49, 0.58, 0.65,
+                0.84, 0.648, 30L, 22L, 13L, 400L, 0.24, 140, 88, 5.01, "regParam=0.05, elasticNet=0.0");
+        return new Boletin.Seccion(enfermedad, 2026, 45, resumen, "ollama", "qwen3.5:4b-q8_0", provincias,
+                serie.subList(serie.size() - 12, serie.size()), Comparacion.de(serie, 2026, 45), m);
+    }
+
+    static Boletin boletin(String resumen) {
+        return new Boletin(2026, 45, 3, List.of(seccion("dengue", resumen), seccion("leptospirosis", resumen)), GEOJSON,
+                Instant.parse("2026-12-10T05:00:00Z"));
     }
 
     @Test
-    void generaDosPaginasConTextoExtraibleYSinRomperseConEmojis() throws Exception {
-        byte[] pdf = new BoletinPdf().boletin(boletin("Guayas sigue en riesgo alto 🔴 con 72,4 % de probabilidad ≥ umbral."));
+    void generaUnaPaginaPorEnfermedadMasLaNacionalConTextoExtraible() throws Exception {
+        byte[] pdf = new BoletinPdf().boletin(boletin("Guayas sigue en riesgo alto 🔴 con 72,4 % de probabilidad ≥ lo normal."));
 
         Path dir = Files.createDirectories(Path.of("build", "boletin-prueba"));
         Files.write(dir.resolve("boletin.pdf"), pdf);
         try (PDDocument doc = Loader.loadPDF(pdf)) {
-            assertEquals(2, doc.getNumberOfPages());
+            assertEquals(3, doc.getNumberOfPages());
             String texto = new PDFTextStripper().getText(doc);
-            assertTrue(texto.contains("Semana epidemiológica 45 de 2026"), texto);
-            assertTrue(texto.contains("Guayas sigue en riesgo alto con 72,4 % de probabilidad >= umbral."), texto);
-            assertTrue(texto.contains("Pichincha"));
-            assertTrue(texto.contains("Desempeño del modelo"));
+            assertTrue(texto.contains("BOLETÍN EPIDEMIOLÓGICO SEMANAL"), texto);
+            assertTrue(texto.contains("N.º 45-2026"), texto);
+            assertTrue(texto.contains("Semana epidemiológica 45, del 8 al 14 de noviembre de 2026"), texto);
+            assertTrue(texto.contains("Guayas sigue en riesgo alto con 72,4 % de probabilidad ≥ lo normal."), texto);
+            assertTrue(texto.contains("DENGUE") && texto.contains("LEPTOSPIROSIS"), texto);
+            assertTrue(texto.contains("Puntos clave"), texto);
+            assertTrue(texto.contains("Confiabilidad del pronóstico"), texto);
+            assertTrue(texto.contains("anticipó 88 de los 140 brotes"), texto);
+            assertTrue(texto.contains("LAS 24 PROVINCIAS"), texto);
+            assertTrue(texto.contains("AUC ROC 0,84"), texto);
+            assertTrue(texto.contains("Página 3 de 3"), texto);
             PDFRenderer render = new PDFRenderer(doc);
-            for (int i = 0; i < 2; i++) {
-                BufferedImage img = render.renderImageWithDPI(i, 90);
+            for (int i = 0; i < doc.getNumberOfPages(); i++) {
+                BufferedImage img = render.renderImageWithDPI(i, 110);
                 ImageIO.write(img, "png", new File(dir.toFile(), "pagina-" + (i + 1) + ".png"));
             }
         }
     }
 
     @Test
-    void laPlantillaDelResumenSoloUsaCifrasDeLosHechos() {
-        Boletin b = boletin(null);
-        String plantilla = TextoBoletin.plantilla(b);
-        assertTrue(plantilla.startsWith("En la semana epidemiológica 45 de 2026 (del 1 de noviembre al 7 de noviembre) "
-                + "se notificaron 750 casos de dengue en el país, frente a 740 la semana anterior."), plantilla);
-        assertTrue(TextoExplicacion.soloCifrasDe(plantilla, TextoBoletin.hechos(b)));
-        assertTrue(TextoBoletin.hechos(b).contains("Cambio frente a la semana anterior: subida de 1,4 %"));
+    void comparaConLaSemanaAnteriorYConElAnioPasado() {
+        Comparacion c = Comparacion.de(serie(), 2026, 45);
+        assertEquals(750.0, c.casos());
+        assertEquals(740.0, c.semanaAnterior());
+        assertEquals(200.0, c.mismaSemanaAnioPasado());
+        assertEquals(23850.0, c.acumulado());
+        assertEquals(9000.0, c.acumuladoAnioPasado());
+        assertEquals(1, c.semanasEstimadas());
+        assertEquals(165.0, c.cambioAcumulado(), 1e-9);
+    }
+
+    @Test
+    void losPuntosClaveYLaPlantillaSoloUsanCifrasDeLosHechos() {
+        Boletin.Seccion s = seccion("dengue", null);
+        List<String> puntos = TextoBoletin.puntosClave(s, 3);
+        assertEquals("Se notificaron 750 casos de dengue en el país la semana del 8 al 14 de noviembre de 2026, "
+                + "1 % más que la semana anterior y 275 % más que la misma semana de 2025.", puntos.get(0));
+        assertEquals("En lo que va de 2026 se acumulan 23 850 casos, 165 % más que a la misma fecha de 2025.", puntos.get(1));
+        assertEquals("Para la semana del 29 de noviembre al 5 de diciembre de 2026, 1 provincia tiene riesgo alto de brote "
+                + "y 1 riesgo medio; la de mayor probabilidad es Guayas (72,4 %).", puntos.get(2));
+        String plantilla = TextoBoletin.plantilla(s, 3);
+        assertTrue(TextoExplicacion.soloCifrasDe(plantilla, TextoBoletin.hechos(s, 3)), plantilla);
+        assertTrue(TextoBoletin.hechos(s, 3).contains("Casos la semana anterior: 740 (subida de 1 %)"));
+        assertTrue(TextoBoletin.confiabilidad(s.desempeno(), "dengue").contains("De cada 10 alertas de riesgo alto, la mitad"));
     }
 }

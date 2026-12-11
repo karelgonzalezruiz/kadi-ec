@@ -81,6 +81,6 @@ class CurvasTest {
 
     private static PuntoSerie punto(int anio, int semana, Double casos, int enBrote, Double lluvia) {
         return new PuntoSerie(anio, semana, LocalDate.of(anio, 1, 1), casos, null, null, enBrote,
-                lluvia, null, null, null, null, null, null);
+                lluvia, null, null, null, null, null, null, false);
     }
 }

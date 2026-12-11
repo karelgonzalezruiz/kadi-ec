@@ -1,6 +1,7 @@
 package ec.kadi.api.dominio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -8,6 +9,14 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class DominioTest {
+
+    @Test
+    void lasCifrasEscritasConLetrasTambienSeVerifican() {
+        String hechos = "Provincias en brote: 16 de 24\nProbabilidad: 75,2 %";
+        assertTrue(TextoExplicacion.soloCifrasDe("Dieciséis de las veinticuatro provincias están en brote.", hechos));
+        assertFalse(TextoExplicacion.soloCifrasDe("Las probabilidades superan el setenta por ciento.", hechos));
+        assertTrue(TextoExplicacion.soloCifrasDe("Una provincia supera el 75,2 %.", hechos));
+    }
 
     @Test
     void leeLasImportanciasQueGuardaKadiMl() {

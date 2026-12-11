@@ -35,8 +35,11 @@ CREATE TABLE IF NOT EXISTS semana_provincia (
     temp_media_c        DOUBLE PRECISION,
     humedad_media_pct   DOUBLE PRECISION,
     agua_estancada_pct  DOUBLE PRECISION,
+    estimada            BOOLEAN,
     PRIMARY KEY (enfermedad, cod_provincia, anio, semana)
 );
+-- semanas sin gaceta del MSP: los casos se interpolan entre los acumulados publicados
+ALTER TABLE semana_provincia ADD COLUMN IF NOT EXISTS estimada BOOLEAN;
 CREATE INDEX IF NOT EXISTS semana_provincia_idx ON semana_provincia (enfermedad, idx);
 
 CREATE TABLE IF NOT EXISTS prediccion (

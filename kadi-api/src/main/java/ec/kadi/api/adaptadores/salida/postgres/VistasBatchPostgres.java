@@ -201,7 +201,7 @@ public class VistasBatchPostgres implements VistasBatch {
         return db.sql("""
                         SELECT s.anio, s.semana, s.inicio, s.casos, s.umbral, s.brote, s.lluvia_mm,
                                s.lluvia_anomalia, s.temp_media_c, s.humedad_media_pct, s.agua_estancada_pct,
-                               p.probabilidad, p.nivel
+                               p.probabilidad, p.nivel, s.estimada
                         FROM semana_provincia s
                         LEFT JOIN prediccion p
                                ON p.enfermedad = s.enfermedad AND p.cod_provincia = s.cod_provincia
@@ -229,7 +229,8 @@ public class VistasBatchPostgres implements VistasBatch {
                         row.get("humedad_media_pct", Double.class),
                         row.get("agua_estancada_pct", Double.class),
                         row.get("probabilidad", Double.class),
-                        row.get("nivel", String.class)))
+                        row.get("nivel", String.class),
+                        row.get("estimada", Boolean.class)))
                 .all();
     }
 
@@ -243,7 +244,8 @@ public class VistasBatchPostgres implements VistasBatch {
                                round(avg(lluvia_anomalia)::numeric, 2)::float8 AS lluvia_anomalia,
                                round(avg(temp_media_c)::numeric, 2)::float8 AS temp_media_c,
                                round(avg(humedad_media_pct)::numeric, 2)::float8 AS humedad_media_pct,
-                               round(avg(agua_estancada_pct)::numeric, 3)::float8 AS agua_estancada_pct
+                               round(avg(agua_estancada_pct)::numeric, 3)::float8 AS agua_estancada_pct,
+                               bool_or(estimada) AS estimada
                         FROM semana_provincia
                         WHERE enfermedad = :e AND anio * 100 + semana BETWEEN :d AND :hasta
                         GROUP BY anio, semana, idx
@@ -266,7 +268,8 @@ public class VistasBatchPostgres implements VistasBatch {
                         row.get("humedad_media_pct", Double.class),
                         row.get("agua_estancada_pct", Double.class),
                         null,
-                        null))
+                        null,
+                        row.get("estimada", Boolean.class)))
                 .all();
     }
 

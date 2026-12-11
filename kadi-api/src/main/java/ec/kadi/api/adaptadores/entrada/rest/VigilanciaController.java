@@ -101,12 +101,11 @@ public class VigilanciaController {
         }
     }
 
-    /** Boletín epidemiológico semanal en PDF (mapa, tendencia, tabla y resumen redactado). */
+    /** Boletín epidemiológico semanal en PDF con dengue y leptospirosis (mapas, tendencia, tabla y análisis). */
     @GetMapping("/boletin")
-    public Mono<ResponseEntity<byte[]>> boletin(@RequestParam(defaultValue = "dengue") String enfermedad,
-                                                @RequestParam(required = false) Integer anio,
+    public Mono<ResponseEntity<byte[]>> boletin(@RequestParam(required = false) Integer anio,
                                                 @RequestParam(required = false) Integer semana) {
-        return boletines.generar(enfermedad, anio, semana)
+        return boletines.generar(anio, semana)
                 .map(d -> ResponseEntity.ok()
                         .contentType(MediaType.APPLICATION_PDF)
                         .header(HttpHeaders.CONTENT_DISPOSITION,

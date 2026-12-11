@@ -1,6 +1,7 @@
 package ec.kadi.api.aplicacion;
 
 import ec.kadi.api.dominio.Boletin;
+import ec.kadi.api.dominio.Comparacion;
 import ec.kadi.api.dominio.DocumentoPdf;
 import ec.kadi.api.dominio.Enfermedades;
 import ec.kadi.api.dominio.Metrica;
@@ -14,12 +15,15 @@ import ec.kadi.api.dominio.puertos.salida.GeneradorPdf;
 import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
 /**
- * Arma el boletín semanal: riesgo de las 24 provincias, serie nacional de las últimas
- * semanas, desempeño del modelo y un resumen redactado (y verificado) por el modelo de lenguaje.
+ * Arma el boletín semanal con las dos enfermedades: para cada una, el riesgo de las 24
+ * provincias, la serie nacional (para el gráfico y las comparaciones con la semana anterior y
+ * con el año pasado), la confiabilidad del pronóstico y un análisis redactado y verificado por el
+ * modelo de lenguaje.
  */
 public final class ServicioBoletin implements GenerarBoletin {
 
@@ -40,61 +44,60 @@ public final class ServicioBoletin implements GenerarBoletin {
     }
 
     @Override
-    public Mono<DocumentoPdf> generar(String enfermedad, Integer anio, Integer semana) {
-        if (!Enfermedades.esValida(enfermedad)) {
-            return Mono.error(new IllegalArgumentException("Enfermedad desconocida: " + enfermedad));
-        }
+    public Mono<DocumentoPdf> generar(Integer anio, Integer semana) {
         if ((anio == null) != (semana == null)) {
             return Mono.error(new IllegalArgumentException("Indique año y semana juntos, o ninguno para la última semana"));
         }
-        return consultas.riesgo(enfermedad, horizonte, anio, semana).collectList()
-                .filter(lista -> !lista.isEmpty())
-                .switchIfEmpty(Mono.error(new IllegalArgumentException("No hay predicciones de " + enfermedad
-                        + (anio == null ? "" : " en la semana " + semana + " de " + anio))))
-                .flatMap(provincias -> armar(enfermedad, provincias))
+        Mono<Integer> clave = anio != null ? Mono.just(Semana.clave(anio, semana))
+                : Flux.fromIterable(Enfermedades.TODAS)
+                        .concatMap(e -> consultas.riesgo(e, horizonte, null, null).next())
+                        .map(r -> Semana.clave(r.anio(), r.semana()))
+                        .reduce(Math::max);
+        return clave
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("Todavía no hay predicciones")))
+                .flatMap(c -> Flux.fromIterable(Enfermedades.TODAS)
+                        .concatMap(e -> provincias(e, c).flatMap(p -> seccion(e, p)))
+                        .collectList()
+                        .filter(secciones -> !secciones.isEmpty())
+                        .switchIfEmpty(Mono.error(new IllegalArgumentException(
+                                "No hay predicciones para la semana " + c % 100 + " de " + c / 100)))
+                        .zipWith(consultas.provinciasGeoJson())
+                        .map(t -> new Boletin(c / 100, c % 100, horizonte, t.getT1(), t.getT2(), reloj.instant())))
                 .flatMap(b -> Mono.fromCallable(() -> new DocumentoPdf(nombre(b), pdf.boletin(b)))
                         .subscribeOn(Schedulers.boundedElastic()));
     }
 
-    private Mono<Boletin> armar(String enfermedad, List<RiesgoProvincia> provincias) {
+    /**
+     * Riesgo de las provincias en la semana pedida; si la enfermedad todavía no tiene esa semana
+     * (la leptospirosis suele ir una atrás), su última semana anterior.
+     */
+    private Mono<List<RiesgoProvincia>> provincias(String enfermedad, int clave) {
+        return consultas.riesgo(enfermedad, horizonte, clave / 100, clave % 100).collectList()
+                .filter(l -> !l.isEmpty())
+                .switchIfEmpty(consultas.riesgo(enfermedad, horizonte, null, null).collectList()
+                        .filter(l -> !l.isEmpty() && Semana.clave(l.get(0).anio(), l.get(0).semana()) <= clave));
+    }
+
+    private Mono<Boletin.Seccion> seccion(String enfermedad, List<RiesgoProvincia> provincias) {
         int anio = provincias.get(0).anio();
         int semana = provincias.get(0).semana();
-        return consultas.semanas(enfermedad).collectList().flatMap(semanas -> {
-            int i = indice(semanas, anio, semana);
-            Semana actual = i < 0 ? null : semanas.get(i);
-            int desde = i < 0 ? Semana.clave(anio, Math.max(1, semana - SEMANAS_EN_GRAFICO + 1))
-                    : clave(semanas.get(Math.max(0, i - SEMANAS_EN_GRAFICO + 1)));
-            Mono<List<PuntoSerie>> serie = consultas.serie(enfermedad, horizonte, null, desde, Semana.clave(anio, semana))
-                    .collectList();
-            Mono<Optional<Metrica>> desempeno = consultas.metricas(enfermedad)
-                    .filter(m -> m.horizonte() == horizonte && m.ganador() && "prueba".equals(m.conjunto()))
-                    .next().map(Optional::of).defaultIfEmpty(Optional.empty());
-            return Mono.zip(serie, desempeno, consultas.provinciasGeoJson()).flatMap(t -> {
-                Boletin borrador = new Boletin(enfermedad, horizonte, anio, semana,
-                        actual == null ? null : actual.inicio(), actual == null ? null : actual.fin(),
-                        null, null, null, provincias, t.getT1(), t.getT3(), t.getT2().orElse(null), reloj.instant());
-                return redactor.redactar(TextoBoletin.SISTEMA, TextoBoletin.hechos(borrador), TextoBoletin.plantilla(borrador))
-                        .map(texto -> new Boletin(enfermedad, horizonte, anio, semana, borrador.inicio(), borrador.fin(),
-                                texto.texto(), texto.fuente(), texto.modelo(), provincias, borrador.serie(),
-                                borrador.geojson(), borrador.desempeno(), borrador.generado()));
-            });
+        Mono<List<PuntoSerie>> serie = consultas.serie(enfermedad, horizonte, null, Semana.clave(anio - 1, 1),
+                Semana.clave(anio, semana)).collectList();
+        Mono<Optional<Metrica>> desempeno = consultas.metricas(enfermedad)
+                .filter(m -> m.horizonte() == horizonte && m.ganador() && "prueba".equals(m.conjunto()))
+                .next().map(Optional::of).defaultIfEmpty(Optional.empty());
+        return Mono.zip(serie, desempeno).flatMap(t -> {
+            List<PuntoSerie> puntos = t.getT1();
+            Boletin.Seccion borrador = new Boletin.Seccion(enfermedad, anio, semana, null, null, null, provincias,
+                    puntos.subList(Math.max(0, puntos.size() - SEMANAS_EN_GRAFICO), puntos.size()),
+                    Comparacion.de(puntos, anio, semana), t.getT2().orElse(null));
+            return redactor.redactar(TextoBoletin.SISTEMA, TextoBoletin.hechos(borrador, horizonte),
+                            TextoBoletin.plantilla(borrador, horizonte))
+                    .map(texto -> borrador.conResumen(texto.texto(), texto.fuente(), texto.modelo()));
         });
     }
 
-    private static int indice(List<Semana> semanas, int anio, int semana) {
-        for (int i = 0; i < semanas.size(); i++) {
-            if (semanas.get(i).anio() == anio && semanas.get(i).semana() == semana) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
-    private static int clave(Semana s) {
-        return Semana.clave(s.anio(), s.semana());
-    }
-
     static String nombre(Boletin b) {
-        return String.format("kadi-boletin-%s-%d-SE%02d.pdf", b.enfermedad(), b.anio(), b.semana());
+        return String.format("kadi-boletin-%d-SE%02d.pdf", b.anio(), b.semana());
     }
 }

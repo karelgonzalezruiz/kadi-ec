@@ -204,7 +204,7 @@ Publica en PostgreSQL/PostGIS las vistas batch (provincias con su geometría, se
 | `GET /api/explicacion?provincia=` | Aporte de cada variable al riesgo de la provincia (regresión logística) |
 | `GET /api/explicacion/texto?provincia=` | La misma explicación redactada por Ollama |
 | `GET /api/simulador?provincia=&factor_lluvia=&agua_pct=&delta_temperatura=&delta_humedad=` | Riesgo con otro escenario de clima («¿y si llueve el doble?») |
-| `GET /api/boletin?enfermedad=` | Boletín epidemiológico semanal en PDF |
+| `GET /api/boletin?anio=&semana=` | Boletín epidemiológico semanal en PDF: dengue, leptospirosis y la tabla de las 24 provincias |
 | `POST /api/chat` | Chat analista: `{"mensajes":[{"rol":"usuario","texto":"¿Qué provincia tiene más riesgo?"}]}` |
 | `GET /api/alertas`, `GET /api/alertas/en-vivo` (SSE), `ws://localhost:8081/ws/alertas` | Historial y alertas en tiempo real |
 | `GET /api/ingesta/errores`, `GET /api/ingesta/resumen` | Mensajes rechazados por la validación |

@@ -23,5 +23,6 @@ public record PuntoSerie(
         Double humedadMediaPct,
         Double aguaEstancadaPct,
         Double probabilidad,
-        String nivel) {
+        String nivel,
+        Boolean estimada) {
 }

@@ -25,7 +25,7 @@ public final class TextoExplicacion {
             - Usa solo los hechos que te doy. No inventes cifras, fechas, causas ni lugares.
             - Cada factor habla de lo que dice su nombre: si dice casos, son casos de personas (no mosquitos \
             ni otra cosa); si dice lluvia, es lluvia.
-            - Toda cifra que escribas debe aparecer tal cual en los hechos.
+            - Toda cifra que escribas debe aparecer tal cual en los hechos y siempre en números (24, no veinticuatro).
             - Habla de fechas, nunca de números de semana epidemiológica.
             - Usa palabras simples: di "más casos de lo normal para esta época" y no "canal endémico"; \
             no uses palabras técnicas como umbral, probabilidad logística, modelo o variable.
@@ -108,8 +108,12 @@ public final class TextoExplicacion {
         return sb.toString();
     }
 
-    /** Verdadero si cada cifra del texto aparece en los hechos (o es su redondeo a entero). */
+    /**
+     * Verdadero si cada cifra del texto aparece en los hechos (o es su redondeo a entero). Las
+     * cifras escritas con letras ("dieciséis", "setenta por ciento") también se comprueban.
+     */
     public static boolean soloCifrasDe(String texto, String hechos) {
+        texto = enNumeros(texto);
         Set<String> permitidas = new HashSet<>();
         Matcher m = NUMERO.matcher(hechos);
         while (m.find()) {
@@ -124,6 +128,33 @@ public final class TextoExplicacion {
             }
         }
         return true;
+    }
+
+    /** Números del 2 al 100 escritos con letras ("un", "uno" y "una" se dejan: casi nunca son cifras). */
+    private static final Map<String, Integer> PALABRAS = Map.ofEntries(
+            Map.entry("dos", 2), Map.entry("tres", 3), Map.entry("cuatro", 4), Map.entry("cinco", 5),
+            Map.entry("seis", 6), Map.entry("siete", 7), Map.entry("ocho", 8), Map.entry("nueve", 9),
+            Map.entry("diez", 10), Map.entry("once", 11), Map.entry("doce", 12), Map.entry("trece", 13),
+            Map.entry("catorce", 14), Map.entry("quince", 15), Map.entry("dieciseis", 16), Map.entry("diecisiete", 17),
+            Map.entry("dieciocho", 18), Map.entry("diecinueve", 19), Map.entry("veinte", 20), Map.entry("veintiuno", 21),
+            Map.entry("veintidos", 22), Map.entry("veintitres", 23), Map.entry("veinticuatro", 24),
+            Map.entry("veinticinco", 25), Map.entry("treinta", 30), Map.entry("cuarenta", 40),
+            Map.entry("cincuenta", 50), Map.entry("sesenta", 60), Map.entry("setenta", 70), Map.entry("ochenta", 80),
+            Map.entry("noventa", 90), Map.entry("cien", 100));
+    private static final Pattern PALABRA = Pattern.compile("\\p{L}+");
+
+    /** Cambia las cifras escritas con letras por números, para poder verificarlas. */
+    static String enNumeros(String texto) {
+        String sinTildes = java.text.Normalizer.normalize(texto, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
+        Matcher m = PALABRA.matcher(sinTildes);
+        StringBuilder sb = new StringBuilder();
+        while (m.find()) {
+            Integer n = PALABRAS.get(m.group());
+            m.appendReplacement(sb, n == null ? m.group() : String.valueOf(n));
+        }
+        m.appendTail(sb);
+        return sb.toString();
     }
 
     /** Quita razonamientos {@code <think>} y espacios sobrantes de la respuesta del modelo. */

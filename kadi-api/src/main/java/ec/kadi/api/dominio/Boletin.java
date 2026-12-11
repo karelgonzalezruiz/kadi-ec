@@ -5,35 +5,53 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Contenido del boletín epidemiológico semanal de una enfermedad.
- *
- * @param provincias riesgo de las 24 provincias en la semana, por ranking
- * @param serie serie nacional de las últimas semanas, terminando en la del boletín
- * @param desempeno métricas del modelo ganador en la prueba fuera de muestra (puede ser nula)
- * @param fuenteResumen {@code ollama} o {@code plantilla}
+ * Boletín epidemiológico semanal: una sección por enfermedad (dengue y leptospirosis), el mapa
+ * de provincias y la fecha de emisión. La semana del boletín es la última con datos; cada
+ * sección indica la suya, porque una enfermedad puede ir una semana atrasada.
  */
-public record Boletin(
-        String enfermedad,
-        int horizonte,
-        int anio,
-        int semana,
-        LocalDate inicio,
-        LocalDate fin,
-        String resumen,
-        String fuenteResumen,
-        String modeloLenguaje,
-        List<RiesgoProvincia> provincias,
-        List<PuntoSerie> serie,
-        String geojson,
-        Metrica desempeno,
-        Instant generado) {
+public record Boletin(int anio, int semana, int horizonte, List<Seccion> secciones, String geojson, Instant generado) {
 
-    public Boletin {
-        provincias = List.copyOf(provincias);
-        serie = List.copyOf(serie);
+    public LocalDate inicio() {
+        return Semana.inicioDe(anio, semana);
     }
 
-    public long enNivel(String nivel) {
-        return provincias.stream().filter(p -> nivel.equals(p.nivel())).count();
+    public LocalDate fin() {
+        return inicio().plusDays(6);
+    }
+
+    /** Lo que el boletín dice de una enfermedad en su última semana con datos. */
+    public record Seccion(
+            String enfermedad,
+            int anio,
+            int semana,
+            String resumen,
+            String fuenteResumen,
+            String modeloLenguaje,
+            List<RiesgoProvincia> provincias,
+            List<PuntoSerie> serie,
+            Comparacion comparacion,
+            Metrica desempeno) {
+
+        public LocalDate inicio() {
+            return Semana.inicioDe(anio, semana);
+        }
+
+        public LocalDate fin() {
+            return inicio().plusDays(6);
+        }
+
+        /** Primer día de la semana del pronóstico. */
+        public LocalDate inicioPronostico(int horizonte) {
+            return inicio().plusWeeks(horizonte);
+        }
+
+        public long enNivel(String nivel) {
+            return provincias.stream().filter(p -> nivel.equals(p.nivel())).count();
+        }
+
+        public Seccion conResumen(String texto, String fuente, String modelo) {
+            return new Seccion(enfermedad, anio, semana, texto, fuente, modelo, provincias, serie,
+                    comparacion, desempeno);
+        }
     }
 }

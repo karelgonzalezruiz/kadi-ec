@@ -6,6 +6,6 @@ import reactor.core.publisher.Mono;
 /** Boletín epidemiológico semanal en PDF (puerto de entrada). */
 public interface GenerarBoletin {
 
-    /** Sin año y semana, el de la última semana con predicción. */
-    Mono<DocumentoPdf> generar(String enfermedad, Integer anio, Integer semana);
+    /** Boletín con las dos enfermedades; sin año y semana, el de la última semana con predicción. */
+    Mono<DocumentoPdf> generar(Integer anio, Integer semana);
 }

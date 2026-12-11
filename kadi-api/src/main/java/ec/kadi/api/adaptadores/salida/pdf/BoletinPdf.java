@@ -1,37 +1,47 @@
 package ec.kadi.api.adaptadores.salida.pdf;
 
 import ec.kadi.api.dominio.Boletin;
+import ec.kadi.api.dominio.Comparacion;
 import ec.kadi.api.dominio.Metrica;
 import ec.kadi.api.dominio.PuntoSerie;
 import ec.kadi.api.dominio.Redaccion;
 import ec.kadi.api.dominio.RiesgoProvincia;
+import ec.kadi.api.dominio.Semana;
+import ec.kadi.api.dominio.TextoBoletin;
 import ec.kadi.api.dominio.TextoExplicacion;
 import ec.kadi.api.dominio.puertos.salida.GeneradorPdf;
 import java.awt.Color;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.text.Collator;
+import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDDocumentInformation;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDFont;
-import org.apache.pdfbox.pdmodel.font.PDType1Font;
-import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.apache.pdfbox.pdmodel.font.PDType0Font;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Boletín semanal en PDF con Apache PDFBox. El mapa coroplético se dibuja en vectores a partir
- * del GeoJSON de PostGIS (sin imágenes), así el PDF pesa poco y se imprime nítido.
+ * Boletín epidemiológico semanal en PDF con Apache PDFBox: una página por enfermedad (puntos
+ * clave, comparaciones, análisis, mapa, tendencia, qué hacer y confiabilidad) y una página final
+ * con la tabla de las 24 provincias y las notas metodológicas. El logotipo y los mapas se
+ * dibujan en vectores; las fuentes (IBM Plex Sans y Michroma, licencia OFL) van incrustadas.
  */
 public final class BoletinPdf implements GeneradorPdf {
 
@@ -39,47 +49,70 @@ public final class BoletinPdf implements GeneradorPdf {
     private static final float ALTO = PDRectangle.A4.getHeight();
     private static final float MARGEN = 40;
     private static final float UTIL = ANCHO - 2 * MARGEN;
+    private static final float BANDA = 74;
+    /** Lo más abajo que llega el contenido, sobre el pie de página. */
+    private static final float FONDO_UTIL = 44;
 
     // la marca es blanco y negro; el color queda solo para los niveles de riesgo
     private static final Color PRINCIPAL = new Color(0x0B, 0x0B, 0x0B);
     private static final Color TEXTO = new Color(0x1F, 0x29, 0x33);
     private static final Color GRIS = new Color(0x6B, 0x72, 0x80);
+    private static final Color GRIS_MEDIO = new Color(0x9C, 0xA3, 0xAF);
     private static final Color GRIS_CLARO = new Color(0xE5, 0xE7, 0xEB);
-    private static final Color FONDO_FILA = new Color(0xF5, 0xF7, 0xF8);
+    private static final Color FONDO = new Color(0xF4, 0xF5, 0xF7);
+    private static final Color SOBRE_NEGRO = new Color(0xC9, 0xCD, 0xD3);
     private static final Map<String, Color> NIVELES = Map.of(
             "alto", new Color(0xC6, 0x28, 0x28),
             "medio", new Color(0xF5, 0x9E, 0x0B),
             "bajo", new Color(0xC8, 0xE6, 0xC9));
     private static final Color SIN_DATO = new Color(0xD1, 0xD5, 0xDB);
 
-    private static final Locale ES = Locale.forLanguageTag("es-EC");
-    private static final DateTimeFormatter GENERADO = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy, HH:mm", ES)
-            .withZone(ZoneId.of("America/Guayaquil"));
+    private static final ZoneId ECUADOR = ZoneId.of("America/Guayaquil");
     private static final String GALAPAGOS = "20";
+    private static final int ESPACIO_FIJO = 0x00A0;
+    private static final String[] MESES_CORTOS = {"ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct",
+            "nov", "dic"};
+    private static final Map<String, String> MODELOS = Map.of(
+            "regresion_logistica", "regresión logística",
+            "random_forest", "bosque aleatorio",
+            "gbt", "árboles potenciados (GBT)");
+
+    private static final byte[] PLEX = recurso("/fuentes/IBMPlexSans-Regular.ttf");
+    private static final byte[] PLEX_SEMI = recurso("/fuentes/IBMPlexSans-SemiBold.ttf");
+    private static final byte[] PLEX_CURSIVA = recurso("/fuentes/IBMPlexSans-Italic.ttf");
+    private static final byte[] MICHROMA = recurso("/fuentes/Michroma-Regular.ttf");
 
     private final JsonMapper json = JsonMapper.builder().build();
 
     @Override
     public byte[] boletin(Boletin b) {
         try (PDDocument doc = new PDDocument()) {
-            Fuentes f = new Fuentes(new PDType1Font(Standard14Fonts.FontName.HELVETICA),
-                    new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD),
-                    new PDType1Font(Standard14Fonts.FontName.HELVETICA_OBLIQUE));
+            Fuentes f = new Fuentes(fuente(doc, PLEX), fuente(doc, PLEX_SEMI), fuente(doc, PLEX_CURSIVA),
+                    fuente(doc, MICHROMA));
             PDDocumentInformation info = doc.getDocumentInformation();
-            info.setTitle("KADI · Boletín epidemiológico semanal · " + capital(b.enfermedad()) + " · semana "
-                    + b.semana() + " de " + b.anio());
-            info.setAuthor("KADI");
-            info.setSubject("Alerta temprana de " + b.enfermedad() + " en Ecuador");
+            info.setTitle("KADI · Boletín epidemiológico semanal N.º " + numero(b));
+            info.setAuthor("KADI · Sistema de alerta temprana de dengue y leptospirosis");
+            info.setSubject("Dengue y leptospirosis en el Ecuador, semana " + TextoExplicacion.rango(b.inicio()));
 
-            PDPage uno = new PDPage(PDRectangle.A4);
-            doc.addPage(uno);
-            try (PDPageContentStream cs = new PDPageContentStream(doc, uno)) {
-                paginaResumen(new Lienzo(cs, f), b);
+            int total = b.secciones().size() + 1;
+            int pagina = 1;
+            for (Boletin.Seccion s : b.secciones()) {
+                PDPage p = new PDPage(PDRectangle.A4);
+                doc.addPage(p);
+                try (PDPageContentStream cs = new PDPageContentStream(doc, p)) {
+                    Lienzo l = new Lienzo(cs, f);
+                    encabezado(l, b);
+                    paginaEnfermedad(l, b, s);
+                    pie(l, b, pagina++, total);
+                }
             }
-            PDPage dos = new PDPage(PDRectangle.A4);
-            doc.addPage(dos);
-            try (PDPageContentStream cs = new PDPageContentStream(doc, dos)) {
-                paginaDetalle(new Lienzo(cs, f), b);
+            PDPage p = new PDPage(PDRectangle.A4);
+            doc.addPage(p);
+            try (PDPageContentStream cs = new PDPageContentStream(doc, p)) {
+                Lienzo l = new Lienzo(cs, f);
+                encabezado(l, b);
+                paginaNacional(l, b);
+                pie(l, b, pagina, total);
             }
             ByteArrayOutputStream salida = new ByteArrayOutputStream();
             doc.save(salida);
@@ -89,96 +122,201 @@ public final class BoletinPdf implements GeneradorPdf {
         }
     }
 
-    // ---------------------------------------------------------------- página 1
+    // ---------------------------------------------------------------- encabezado y pie
 
-    private void paginaResumen(Lienzo l, Boletin b) throws IOException {
-        l.rect(0, ALTO - 86, ANCHO, 86, PRINCIPAL);
-        l.texto(MARGEN, ALTO - 44, l.f.negrita, 26, Color.WHITE, "KADI");
-        l.texto(MARGEN, ALTO - 64, l.f.normal, 11, Color.WHITE, "Boletín epidemiológico semanal · Ecuador");
-        l.textoDerecha(ANCHO - MARGEN, ALTO - 42, l.f.negrita, 18, Color.WHITE, capital(b.enfermedad()));
-        l.textoDerecha(ANCHO - MARGEN, ALTO - 60, l.f.normal, 11, Color.WHITE,
-                "Semana epidemiológica " + b.semana() + " de " + b.anio());
-        if (b.inicio() != null && b.fin() != null) {
-            DateTimeFormatter d = DateTimeFormatter.ofPattern("d MMM yyyy", ES);
-            l.textoDerecha(ANCHO - MARGEN, ALTO - 75, l.f.normal, 9, Color.WHITE,
-                    d.format(b.inicio()) + " – " + d.format(b.fin()));
-        }
-
-        float y = ALTO - 116;
-        l.texto(MARGEN, y, l.f.negrita, 13, PRINCIPAL, "Resumen");
-        y = l.parrafo(MARGEN, y - 18, UTIL, l.f.normal, 10.5f, 14.5f, TEXTO, b.resumen());
-        String fuente = Redaccion.OLLAMA.equals(b.fuenteResumen())
-                ? "Redactado por " + b.modeloLenguaje() + " (Ollama, local) y verificado: cada cifra proviene de los datos de KADI."
-                : "Texto generado a partir de los datos de KADI.";
-        y = l.parrafo(MARGEN, y - 2, UTIL, l.f.cursiva, 7.5f, 10, GRIS, fuente);
-
-        y -= 14;
-        l.texto(MARGEN, y, l.f.negrita, 13, PRINCIPAL, "Riesgo de brote a " + b.horizonte() + " semanas");
-        float alturaMapa = 290;
-        float baseMapa = y - 10 - alturaMapa;
-        mapa(l, b, MARGEN, baseMapa, 320, alturaMapa);
-        columnaRiesgo(l, b, MARGEN + 338, y - 22);
-
-        y = baseMapa - 26;
-        l.texto(MARGEN, y, l.f.negrita, 13, PRINCIPAL, "Casos notificados en el país, últimas " + b.serie().size() + " semanas");
-        float techo = y - 24;
-        float altoGrafico = Math.min(170, techo - 62);
-        grafico(l, b.serie(), MARGEN, techo - altoGrafico, UTIL, altoGrafico);
-        pie(l, b, 1);
+    private void encabezado(Lienzo l, Boletin b) throws IOException {
+        l.rect(0, ALTO - BANDA, ANCHO, BANDA, PRINCIPAL);
+        Marca.LOGO.dibujar(l.cs, MARGEN, ALTO - 44, 22, Color.WHITE);
+        l.texto(MARGEN, ALTO - 60, l.f.normal, 7.5f, SOBRE_NEGRO, "Sistema de alerta temprana · Ecuador");
+        float x = ANCHO - MARGEN;
+        l.textoDerecha(x, ALTO - 27, l.f.titulo, 8.5f, Color.WHITE, "BOLETÍN EPIDEMIOLÓGICO SEMANAL");
+        l.textoDerecha(x, ALTO - 41, l.f.negrita, 9, Color.WHITE, "N.º " + numero(b));
+        l.textoDerecha(x, ALTO - 53, l.f.normal, 8, SOBRE_NEGRO,
+                "Semana epidemiológica " + b.semana() + ", " + TextoExplicacion.rango(b.inicio()));
+        l.textoDerecha(x, ALTO - 64, l.f.normal, 8, SOBRE_NEGRO,
+                "Emitido el " + TextoExplicacion.fecha(LocalDate.ofInstant(b.generado(), ECUADOR)));
     }
 
-    private void columnaRiesgo(Lienzo l, Boletin b, float x, float y) throws IOException {
-        for (String nivel : List.of("alto", "medio", "bajo")) {
-            l.rect(x, y - 2, 11, 11, NIVELES.get(nivel));
-            l.texto(x + 17, y, l.f.normal, 10, TEXTO,
-                    "Riesgo " + nivel + ": " + b.enNivel(nivel) + (b.enNivel(nivel) == 1 ? " provincia" : " provincias"));
-            y -= 17;
-        }
-        if (b.desempeno() != null && b.desempeno().umbral() != null) {
-            y = l.parrafo(x, y - 2, ANCHO - MARGEN - x, l.f.cursiva, 7.5f, 10, GRIS,
-                    "Alto: probabilidad desde " + TextoExplicacion.porcentaje(b.desempeno().umbral())
-                            + " (umbral de alerta); medio: desde la mitad del umbral.");
-        }
+    private void pie(Lienzo l, Boletin b, int pagina, int total) throws IOException {
+        l.linea(MARGEN, 36, ANCHO - MARGEN, 36, GRIS_CLARO, 0.6f);
+        Marca.ISOTIPO.dibujar(l.cs, MARGEN, 20, 9, PRINCIPAL);
+        float x = MARGEN + Marca.ISOTIPO.ancho(9) + 6;
+        l.texto(x, 21.5f, l.f.normal, 7, GRIS, "KADI · Sistema de alerta temprana de dengue y leptospirosis · Boletín N.º "
+                + numero(b));
+        l.textoDerecha(ANCHO - MARGEN, 21.5f, l.f.normal, 7, GRIS, "Página " + pagina + " de " + total);
+    }
+
+    // ---------------------------------------------------------------- página de cada enfermedad
+
+    private void paginaEnfermedad(Lienzo l, Boletin b, Boletin.Seccion s) throws IOException {
+        int h = b.horizonte();
+        float y = ALTO - BANDA - 32;
+        l.texto(MARGEN, y, l.f.titulo, 16, PRINCIPAL, s.enfermedad().toUpperCase(Locale.ROOT));
+        l.textoDerecha(ANCHO - MARGEN, y + 1, l.f.normal, 8.5f, GRIS, "Datos de la semana " + TextoExplicacion.rango(s.inicio()));
+        l.linea(MARGEN, y - 8, ANCHO - MARGEN, y - 8, PRINCIPAL, 0.8f);
+
+        y -= 24;
+        l.texto(MARGEN, y, l.f.negrita, 10.5f, PRINCIPAL, "Puntos clave");
         y -= 14;
-        l.texto(x, y, l.f.negrita, 10.5f, PRINCIPAL, "Mayor probabilidad de brote");
-        y -= 17;
-        for (RiesgoProvincia p : b.provincias().stream().limit(10).toList()) {
-            l.circulo(x + 4, y + 3, 3.5f, NIVELES.getOrDefault(p.nivel(), SIN_DATO));
-            l.texto(x + 13, y, l.f.normal, 9.5f, TEXTO, p.ranking() + ". " + p.provincia());
-            l.textoDerecha(ANCHO - MARGEN, y, l.f.negrita, 9.5f, TEXTO, TextoExplicacion.porcentaje(p.probabilidad()));
-            y -= 15;
+        for (String frase : TextoBoletin.puntosClave(s, h)) {
+            l.rect(MARGEN + 1, y + 2.5f, 3.5f, 3.5f, PRINCIPAL);
+            y = l.parrafo(MARGEN + 11, y, UTIL - 11, l.f.normal, 9, 12, TEXTO, frase) - 2;
+        }
+
+        y -= 5;
+        y = indicadores(l, s, y);
+
+        y -= 15;
+        l.texto(MARGEN, y, l.f.negrita, 10.5f, PRINCIPAL, "Análisis");
+        y = l.parrafo(MARGEN, y - 14, UTIL, l.f.normal, 9, 12, TEXTO, s.resumen());
+        String fuente = Redaccion.OLLAMA.equals(s.fuenteResumen())
+                ? "Redactado por " + s.modeloLenguaje() + " (Ollama, en el servidor de KADI) y verificado: cada cifra del texto proviene de los datos."
+                : "Texto armado con los datos de KADI.";
+        y = l.parrafo(MARGEN, y - 1, UTIL, l.f.cursiva, 7, 9, GRIS, fuente);
+
+        // figura 1: mapa y provincias con más riesgo; el mapa toma el alto que deja libre el resto de la página
+        y -= 10;
+        String pieMapa = "Figura 1. Probabilidad de brote de " + s.enfermedad() + " por provincia para la semana "
+                + TextoExplicacion.rango(s.inicioPronostico(h)) + ". Los números señalan las cinco provincias "
+                + "con mayor probabilidad. Fuente: KADI, con casos del MSP, lluvia de CHIRPS y Open-Meteo, clima "
+                + "de Open-Meteo y agua estancada de Sentinel-1.";
+        Lienzo medidor = l.medidor();
+        float altoPie = -medidor.parrafo(MARGEN, 0, UTIL, l.f.cursiva, 7, 9, GRIS, pieMapa);
+        float altoInferior = -parteInferior(medidor, s, h, 0);
+        float altoMapa = Math.max(140, Math.min(178, y - 12 - altoPie - altoInferior - FONDO_UTIL));
+        float baseMapa = y - altoMapa;
+        mapa(l, b.geojson(), s.provincias(), MARGEN, baseMapa, 262, altoMapa);
+        columnaRiesgo(l, s, h, MARGEN + 282, y - 8, altoMapa);
+        y = l.parrafo(MARGEN, baseMapa - 12, UTIL, l.f.cursiva, 7, 9, GRIS, pieMapa);
+        parteInferior(l, s, h, y);
+    }
+
+    /** Figura 2, qué hacer según el nivel y confiabilidad; devuelve la coordenada y final. */
+    private float parteInferior(Lienzo l, Boletin.Seccion s, int h, float y) throws IOException {
+        // figura 2: casos nacionales de las últimas semanas
+        y -= 8;
+        float altoGrafico = 54;
+        if (!l.medir) {
+            grafico(l, s.serie(), MARGEN, y - 9 - altoGrafico, UTIL, altoGrafico);
+        }
+        y = l.parrafo(MARGEN, y - altoGrafico - 30, UTIL, l.f.cursiva, 7, 9, GRIS,
+                "Figura 2. Casos de " + s.enfermedad() + " notificados en el país por semana (fecha de inicio). Rojo: más "
+                        + "casos de lo normal para la época; rayas y *: cifra estimada (sin gaceta del MSP); línea punteada: "
+                        + "nivel normal para la época. Fuente: Gacetas epidemiológicas del MSP.");
+
+        y -= 10;
+        l.texto(MARGEN, y, l.f.negrita, 10.5f, PRINCIPAL, "Qué hacer según el nivel de riesgo");
+        y -= 13;
+        for (String nivel : List.of("alto", "medio", "bajo")) {
+            List<String> nombres = s.provincias().stream().filter(p -> nivel.equals(p.nivel()))
+                    .map(RiesgoProvincia::provincia).toList();
+            l.rect(MARGEN, y - 0.5f, 8, 8, NIVELES.get(nivel));
+            String quienes = nombres.isEmpty() ? "ninguna provincia"
+                    : nombres.size() <= 4 ? unir(nombres) : unir(nombres.subList(0, 3)) + " y " + (nombres.size() - 3) + " más";
+            String titulo = "Riesgo " + nivel + " (" + quienes + "): ";
+            l.texto(MARGEN + 13, y, l.f.negrita, 8, TEXTO, titulo);
+            y = l.parrafoSangria(MARGEN + 13, y, UTIL - 13, Lienzo.ancho(l.f.negrita, 8, titulo), l.f.normal, 8, 10.5f,
+                    TEXTO, TextoBoletin.recomendacion(s.enfermedad(), nivel)) - 2;
+        }
+
+        y -= 6;
+        l.texto(MARGEN, y, l.f.negrita, 10.5f, PRINCIPAL, "Confiabilidad del pronóstico");
+        return l.parrafo(MARGEN, y - 13, UTIL, l.f.normal, 8, 10.5f, TEXTO,
+                TextoBoletin.confiabilidad(s.desempeno(), s.enfermedad()));
+    }
+
+    /** Cuatro recuadros: casos de la semana, cambio semanal, cambio anual y acumulado del año. */
+    private float indicadores(Lienzo l, Boletin.Seccion s, float y) throws IOException {
+        Comparacion c = s.comparacion();
+        float separacion = 8;
+        float ancho = (UTIL - 3 * separacion) / 4;
+        float alto = 41;
+        String casosNota = c.estimada() ? "cifra estimada (sin gaceta del MSP)"
+                : c.provinciasEnBrote() == null ? "" : c.provinciasEnBrote()
+                        + (c.provinciasEnBrote() == 1 ? " provincia en brote" : " provincias en brote");
+        String[][] datos = {
+                {"Casos de la semana", c.casos() == null ? "–" : TextoBoletin.entero(c.casos()) + (c.estimada() ? "*" : ""),
+                        casosNota},
+                {"Frente a la semana anterior", signo(c.cambioSemanal()),
+                        c.semanaAnterior() == null ? "sin dato" : TextoBoletin.entero(c.semanaAnterior())
+                                + (c.anteriorEstimada() ? " casos (estimado)" : " casos")},
+                {"Frente a la misma semana de " + (c.anio() - 1), signo(c.cambioAnual()),
+                        c.mismaSemanaAnioPasado() == null ? "sin dato" : TextoBoletin.entero(c.mismaSemanaAnioPasado())
+                                + (c.pasadaEstimada() ? " casos (estimado)" : " casos")},
+                {"Acumulado de " + c.anio(), c.acumulado() == null ? "–" : TextoBoletin.entero(c.acumulado()),
+                        c.cambioAcumulado() == null ? "" : signo(c.cambioAcumulado()) + " frente a " + (c.anio() - 1)}};
+        for (int i = 0; i < datos.length; i++) {
+            float x = MARGEN + i * (ancho + separacion);
+            l.rect(x, y - alto, ancho, alto, FONDO);
+            l.rect(x, y - alto, 2, alto, PRINCIPAL);
+            l.texto(x + 9, y - 11, l.f.normal, 7, GRIS, datos[i][0]);
+            l.texto(x + 9, y - 27, l.f.negrita, 14, PRINCIPAL, datos[i][1]);
+            l.texto(x + 9, y - 36.5f, l.f.normal, 6.5f, GRIS, datos[i][2]);
+        }
+        return y - alto;
+    }
+
+    private void columnaRiesgo(Lienzo l, Boletin.Seccion s, int horizonte, float x, float y, float alto)
+            throws IOException {
+        float piso = y - alto + 4;
+        float ancho = ANCHO - MARGEN - x;
+        l.texto(x, y, l.f.normal, 7.5f, GRIS, "Riesgo de brote para la semana");
+        y = l.parrafo(x, y - 11, ancho, l.f.negrita, 9, 11.5f, PRINCIPAL,
+                capital(TextoExplicacion.rango(s.inicioPronostico(horizonte))));
+        y -= 4;
+        for (String nivel : List.of("alto", "medio", "bajo")) {
+            long n = s.enNivel(nivel);
+            l.rect(x, y - 1.5f, 9, 9, NIVELES.get(nivel));
+            l.texto(x + 15, y, l.f.normal, 8.5f, TEXTO, "Riesgo " + nivel);
+            l.textoDerecha(ANCHO - MARGEN, y, l.f.negrita, 8.5f, TEXTO, n + (n == 1 ? " provincia" : " provincias"));
+            y -= 13;
+        }
+        y -= 6;
+        l.texto(x, y, l.f.negrita, 8.5f, PRINCIPAL, "Mayor probabilidad de brote");
+        y -= 4;
+        l.linea(x, y, ANCHO - MARGEN, y, GRIS_CLARO, 0.6f);
+        y -= 11;
+        for (RiesgoProvincia p : s.provincias().stream().limit(7).toList()) {
+            if (y < piso) {
+                break;
+            }
+            l.circulo(x + 3.5f, y + 3, 3.2f, NIVELES.getOrDefault(p.nivel(), SIN_DATO));
+            l.texto(x + 12, y, l.f.normal, 8.5f, TEXTO, p.ranking() + ". " + p.provincia());
+            l.textoDerecha(ANCHO - MARGEN, y, l.f.negrita, 8.5f, TEXTO, TextoExplicacion.porcentaje(p.probabilidad()));
+            y -= 12;
         }
     }
 
     /** Mapa coroplético: Ecuador continental y Galápagos en un recuadro. */
-    private void mapa(Lienzo l, Boletin b, float x, float y, float ancho, float alto) throws IOException {
+    private void mapa(Lienzo l, String geojson, List<RiesgoProvincia> provincias, float x, float y, float ancho, float alto)
+            throws IOException {
         Map<String, RiesgoProvincia> porCodigo = new HashMap<>();
-        b.provincias().forEach(p -> porCodigo.put(p.codProvincia(), p));
+        provincias.forEach(p -> porCodigo.put(p.codProvincia(), p));
         List<JsonNode> continente = new ArrayList<>();
         List<JsonNode> islas = new ArrayList<>();
-        for (JsonNode f : json.readTree(b.geojson()).path("features")) {
+        for (JsonNode f : json.readTree(geojson).path("features")) {
             (GALAPAGOS.equals(f.path("id").asText()) ? islas : continente).add(f);
         }
         // el continente se corre a la derecha y Galápagos va arriba a la izquierda, sobre el océano
-        float corrimiento = 64;
+        float corrimiento = 58;
         Proyeccion pc = Proyeccion.ajustar(continente, x + corrimiento, y, ancho - corrimiento, alto);
         dibujar(l, continente, pc, porCodigo, 0.5f);
         for (JsonNode f : continente) {
             RiesgoProvincia p = porCodigo.get(f.path("id").asText());
             if (p != null && p.ranking() <= 5) {
                 float[] c = pc.punto(f.path("properties").path("lon").asDouble(), f.path("properties").path("lat").asDouble());
-                l.circulo(c[0], c[1], 6.5f, Color.WHITE);
-                l.textoCentrado(c[0], c[1] - 3, l.f.negrita, 7.5f, TEXTO, String.valueOf(p.ranking()));
+                l.circulo(c[0], c[1], 6, Color.WHITE);
+                l.textoCentrado(c[0], c[1] - 2.6f, l.f.negrita, 7, TEXTO, String.valueOf(p.ranking()));
             }
         }
         if (!islas.isEmpty()) {
-            float ai = 80;
-            float hi = 58;
+            float ai = 74;
+            float hi = 52;
             float yi = y + alto - hi;
             l.marco(x, yi, ai, hi, GRIS_CLARO);
             Proyeccion pi = Proyeccion.ajustar(islas, x + 4, yi + 10, ai - 8, hi - 14);
             dibujar(l, islas, pi, porCodigo, 0.3f);
-            l.texto(x + 4, yi + 2, l.f.normal, 6.5f, GRIS, "Galápagos");
+            l.texto(x + 4, yi + 2.5f, l.f.normal, 6, GRIS, "Galápagos");
         }
     }
 
@@ -209,38 +347,43 @@ public final class BoletinPdf implements GeneradorPdf {
         }
     }
 
-    /** Barras de casos semanales con el canal endémico nacional como línea punteada. */
+    /** Barras de casos semanales con el nivel normal para la época (canal endémico) punteado. */
     private void grafico(Lienzo l, List<PuntoSerie> serie, float x, float y, float ancho, float alto) throws IOException {
         if (serie.isEmpty()) {
-            l.texto(x, y + alto / 2, l.f.cursiva, 9, GRIS, "Sin datos de casos para estas semanas.");
+            l.texto(x, y + alto / 2, l.f.cursiva, 8.5f, GRIS, "Sin datos de casos para estas semanas.");
             return;
         }
         double maximo = 1;
         for (PuntoSerie p : serie) {
             maximo = Math.max(maximo, Math.max(valor(p.casos()), valor(p.umbral())));
         }
-        maximo *= 1.15;
+        maximo *= 1.18;
         float paso = ancho / serie.size();
-        float barra = paso * 0.62f;
+        float barra = paso * 0.6f;
         l.linea(x, y, x + ancho, y, GRIS_CLARO, 0.8f);
         for (int i = 0; i < serie.size(); i++) {
             PuntoSerie p = serie.get(i);
             float bx = x + i * paso + (paso - barra) / 2;
             float h = (float) (valor(p.casos()) / maximo * alto);
             boolean ultima = i == serie.size() - 1;
+            boolean estimada = Boolean.TRUE.equals(p.estimada());
             // la serie nacional no trae la marca de brote: se compara con el canal endémico sumado
             boolean enBrote = p.brote() != null ? p.brote() == 1
                     : p.casos() != null && p.umbral() != null && p.casos() > p.umbral();
-            Color color = enBrote ? NIVELES.get("alto") : ultima ? PRINCIPAL : new Color(0x9C, 0xA3, 0xAF);
+            Color color = enBrote ? NIVELES.get("alto") : ultima ? PRINCIPAL : GRIS_MEDIO;
             if (p.casos() != null) {
-                l.rect(bx, y, barra, Math.max(h, 0.8f), color);
-                l.textoCentrado(bx + barra / 2, y + h + 3, ultima ? l.f.negrita : l.f.normal, 7, TEXTO,
-                        TextoExplicacion.cifra(p.casos()));
+                float hb = Math.max(h, 0.8f);
+                l.rect(bx, y, barra, hb, color);
+                if (estimada) {
+                    l.rayas(bx, y, barra, hb);
+                }
+                l.textoCentrado(bx + barra / 2, y + h + 3, ultima ? l.f.negrita : l.f.normal, 6.5f, TEXTO,
+                        TextoBoletin.entero(p.casos()) + (estimada ? "*" : ""));
             }
-            l.textoCentrado(bx + barra / 2, y - 10, l.f.normal, 7, GRIS, "SE" + p.semana());
+            LocalDate inicio = p.inicio() != null ? p.inicio() : Semana.inicioDe(p.anio(), p.semana());
+            l.textoCentrado(bx + barra / 2, y - 9, l.f.normal, 6.5f, GRIS, corto(inicio));
         }
-        float[] guion = {3, 2};
-        l.cs.setLineDashPattern(guion, 0);
+        l.cs.setLineDashPattern(new float[] {3, 2}, 0);
         Float previo = null;
         float previoX = 0;
         for (int i = 0; i < serie.size(); i++) {
@@ -249,7 +392,7 @@ public final class BoletinPdf implements GeneradorPdf {
             if (u != null) {
                 float uy = y + (float) (u / maximo * alto);
                 if (previo != null) {
-                    l.linea(previoX, previo, ux, uy, NIVELES.get("alto"), 1f);
+                    l.linea(previoX, previo, ux, uy, NIVELES.get("alto"), 0.9f);
                 }
                 previo = uy;
                 previoX = ux;
@@ -258,112 +401,174 @@ public final class BoletinPdf implements GeneradorPdf {
             }
         }
         l.cs.setLineDashPattern(new float[0], 0);
-        float ly = y - 24;
-        l.rect(x, ly, 9, 7, NIVELES.get("alto"));
-        l.texto(x + 13, ly, l.f.normal, 7.5f, GRIS, "semana en brote");
-        l.linea(x + 90, ly + 3, x + 110, ly + 3, NIVELES.get("alto"), 1f);
-        l.texto(x + 114, ly, l.f.normal, 7.5f, GRIS, "canal endémico nacional (umbral de brote)");
     }
 
-    // ---------------------------------------------------------------- página 2
+    // ---------------------------------------------------------------- página nacional
 
-    private void paginaDetalle(Lienzo l, Boletin b) throws IOException {
-        l.rect(0, ALTO - 44, ANCHO, 44, PRINCIPAL);
-        l.texto(MARGEN, ALTO - 28, l.f.negrita, 13, Color.WHITE, "KADI");
-        l.textoDerecha(ANCHO - MARGEN, ALTO - 28, l.f.normal, 10, Color.WHITE,
-                capital(b.enfermedad()) + " · semana " + b.semana() + " de " + b.anio());
+    private void paginaNacional(Lienzo l, Boletin b) throws IOException {
+        float y = ALTO - BANDA - 32;
+        l.texto(MARGEN, y, l.f.titulo, 13, PRINCIPAL, "LAS 24 PROVINCIAS");
+        l.linea(MARGEN, y - 8, ANCHO - MARGEN, y - 8, PRINCIPAL, 0.8f);
+        y = tabla(l, b, y - 36);
+        y = l.parrafo(MARGEN, y - 4, UTIL, l.f.cursiva, 7, 9, GRIS, "Tabla 1. Casos notificados en la semana de los datos "
+                + "y probabilidad de brote para la semana del pronóstico (" + b.horizonte() + " semanas después), por provincia. "
+                + "Fuente: KADI, con casos de las Gacetas epidemiológicas del MSP.");
 
-        float y = ALTO - 72;
-        l.texto(MARGEN, y, l.f.negrita, 13, PRINCIPAL, "Riesgo por provincia (pronóstico a " + b.horizonte() + " semanas)");
-        y = tabla(l, b, y - 20);
-
-        y -= 22;
-        l.texto(MARGEN, y, l.f.negrita, 13, PRINCIPAL, "Desempeño del modelo");
         y -= 16;
-        Metrica m = b.desempeno();
-        if (m == null) {
-            y = l.parrafo(MARGEN, y, UTIL, l.f.cursiva, 9, 12, GRIS, "Sin métricas del modelo para este horizonte.");
-        } else {
-            y = l.parrafo(MARGEN, y, UTIL, l.f.normal, 9, 12, TEXTO,
-                    "Prueba fuera de muestra con las semanas de 2025 y 2026 (el modelo se entrenó con 2020-2024 y se eligió "
-                            + "con validación walk-forward). Modelo: " + m.modelo().replace('_', ' ')
-                            + (m.configuracion() == null ? "" : " (" + m.configuracion() + ")") + ".");
-            y -= 4;
-            String[][] filas = {
-                    {"AUC PR", decimal(m.aucPr()), "Recall (brotes anticipados)", porcentaje(m.recall())},
-                    {"AUC ROC", decimal(m.aucRoc()), "Precisión de las alertas", porcentaje(m.precision())},
-                    {"Episodios de brote detectados", m.detectados() + " de " + m.episodios(), "Semanas con alerta",
-                            porcentaje(m.tasaAlertas())},
-                    {"Anticipación media", m.anticipacionSemanas() == null ? "–"
-                            : TextoExplicacion.cifra(m.anticipacionSemanas()) + " semanas", "Umbral de alerta",
-                            porcentaje(m.umbral())}};
-            for (String[] fila : filas) {
-                l.texto(MARGEN, y, l.f.normal, 9, GRIS, fila[0]);
-                l.textoDerecha(MARGEN + 240, y, l.f.negrita, 9, TEXTO, fila[1]);
-                l.texto(MARGEN + 275, y, l.f.normal, 9, GRIS, fila[2]);
-                l.textoDerecha(ANCHO - MARGEN, y, l.f.negrita, 9, TEXTO, fila[3]);
-                y -= 14;
-            }
-        }
-
+        l.texto(MARGEN, y, l.f.negrita, 10.5f, PRINCIPAL, "Notas metodológicas");
         y -= 14;
-        l.texto(MARGEN, y, l.f.negrita, 13, PRINCIPAL, "Notas");
-        y -= 16;
-        String umbral = m == null || m.umbral() == null ? "su umbral de alerta"
-                : "su umbral de alerta (" + TextoExplicacion.porcentaje(m.umbral()) + ")";
-        y = l.parrafo(MARGEN, y, UTIL, l.f.normal, 8.5f, 11.5f, TEXTO,
-                "Probabilidad: estimación del modelo de que la provincia esté en brote dentro de " + b.horizonte()
-                        + " semanas, con los datos disponibles en la semana del boletín. Riesgo alto: la probabilidad supera "
-                        + umbral + "; medio: supera la mitad de ese umbral. Brote: casos de la semana por encima del canal "
-                        + "endémico de la provincia (percentil 75 de las mismas semanas en años anteriores).");
-        y = l.parrafo(MARGEN, y - 5, UTIL, l.f.normal, 8.5f, 11.5f, TEXTO,
-                "Fuentes: casos semanales de las Gacetas Epidemiológicas del MSP; lluvia de CHIRPS y Open-Meteo; "
-                        + "temperatura y humedad de Open-Meteo; agua estancada estimada con radar Sentinel-1 (Google Earth "
-                        + "Engine); población del INEC. Procesamiento en Hadoop, Spark y Kafka.");
-        l.parrafo(MARGEN, y - 5, UTIL, l.f.cursiva, 8.5f, 11.5f, GRIS,
-                "Este boletín es una herramienta de apoyo a la vigilancia epidemiológica y no reemplaza la investigación "
-                        + "de campo ni la confirmación de laboratorio.");
-        pie(l, b, 2);
+        for (String[] nota : notas(b)) {
+            String titulo = nota[0] + ". ";
+            l.texto(MARGEN, y, l.f.negrita, 7.8f, TEXTO, titulo);
+            y = l.parrafoSangria(MARGEN, y, UTIL, Lienzo.ancho(l.f.negrita, 7.8f, titulo), l.f.normal, 7.8f, 10.2f,
+                    TEXTO, nota[1]) - 3;
+        }
+        l.parrafo(MARGEN, y - 4, UTIL, l.f.cursiva, 7.8f, 10.2f, GRIS,
+                "Este boletín apoya la vigilancia epidemiológica y no reemplaza la investigación de campo ni la "
+                        + "confirmación de laboratorio. Las cifras de semanas recientes pueden cambiar cuando el MSP publique "
+                        + "nuevas gacetas.");
     }
 
     private float tabla(Lienzo l, Boletin b, float y) throws IOException {
-        float[] columnas = {MARGEN, MARGEN + 30, MARGEN + 230, MARGEN + 310, MARGEN + 405, MARGEN + 470};
-        String[] titulos = {"#", "Provincia", "Casos", "Tasa x 100 mil", "Probabilidad", "Nivel"};
-        float fila = 15.5f;
+        Map<String, Map<String, RiesgoProvincia>> porEnfermedad = new LinkedHashMap<>();
+        Map<String, String> nombres = new HashMap<>();
+        for (Boletin.Seccion s : b.secciones()) {
+            Map<String, RiesgoProvincia> m = new HashMap<>();
+            s.provincias().forEach(p -> {
+                m.put(p.codProvincia(), p);
+                nombres.put(p.codProvincia(), p.provincia());
+            });
+            porEnfermedad.put(s.enfermedad(), m);
+        }
+        Collator orden = Collator.getInstance(Locale.forLanguageTag("es"));
+        List<String> codigos = nombres.keySet().stream()
+                .sorted(Comparator.comparing(nombres::get, orden)).toList();
+
+        float inicioBloques = MARGEN + 140;
+        float bloque = (ANCHO - MARGEN - inicioBloques) / Math.max(1, b.secciones().size());
+        float fila = 13.2f;
+        // encabezado de dos niveles: enfermedad y, debajo, casos, probabilidad y nivel
+        int i = 0;
+        for (Boletin.Seccion s : b.secciones()) {
+            float bx = inicioBloques + i++ * bloque;
+            l.texto(bx + 8, y + 15, l.f.negrita, 8.5f, PRINCIPAL, capital(TextoBoletin.nombre(s.enfermedad())));
+            l.textoDerecha(bx + bloque - 2, y + 15, l.f.normal, 6.5f, GRIS,
+                    "datos " + corto(s.inicio()) + " · pronóstico " + corto(s.inicioPronostico(b.horizonte())));
+            l.linea(bx + 8, y + 10, bx + bloque - 2, y + 10, PRINCIPAL, 0.6f);
+        }
         l.rect(MARGEN - 4, y - 4, UTIL + 8, fila, GRIS_CLARO);
-        for (int i = 0; i < titulos.length; i++) {
-            boolean numero = i >= 2 && i <= 4;
-            if (numero) {
-                l.textoDerecha(columnas[i] + 60, y, l.f.negrita, 8.5f, TEXTO, titulos[i]);
-            } else {
-                l.texto(columnas[i], y, l.f.negrita, 8.5f, TEXTO, titulos[i]);
-            }
+        l.texto(MARGEN, y, l.f.negrita, 7.5f, TEXTO, "Provincia");
+        for (int k = 0; k < b.secciones().size(); k++) {
+            float bx = inicioBloques + k * bloque;
+            l.textoDerecha(bx + bloque * 0.32f, y, l.f.negrita, 7.5f, TEXTO, "Casos");
+            l.textoDerecha(bx + bloque * 0.64f, y, l.f.negrita, 7.5f, TEXTO, "Probabilidad");
+            l.textoCentrado(bx + bloque * 0.84f, y, l.f.negrita, 7.5f, TEXTO, "Nivel");
         }
         y -= fila;
         int n = 0;
-        for (RiesgoProvincia p : b.provincias()) {
+        for (String codigo : codigos) {
             if (n++ % 2 == 1) {
-                l.rect(MARGEN - 4, y - 4, UTIL + 8, fila, FONDO_FILA);
+                l.rect(MARGEN - 4, y - 4, UTIL + 8, fila, FONDO);
             }
-            l.texto(columnas[0], y, l.f.normal, 8.5f, GRIS, String.valueOf(p.ranking()));
-            l.texto(columnas[1], y, l.f.normal, 8.5f, TEXTO, p.provincia());
-            l.textoDerecha(columnas[2] + 60, y, l.f.normal, 8.5f, TEXTO, p.casos() == null ? "–" : TextoExplicacion.cifra(p.casos()));
-            l.textoDerecha(columnas[3] + 60, y, l.f.normal, 8.5f, TEXTO,
-                    p.tasa100k() == null ? "–" : TextoExplicacion.cifra(p.tasa100k()));
-            l.textoDerecha(columnas[4] + 60, y, l.f.negrita, 8.5f, TEXTO, TextoExplicacion.porcentaje(p.probabilidad()));
-            Color c = NIVELES.getOrDefault(p.nivel(), SIN_DATO);
-            l.rect(columnas[5], y - 2.5f, 46, 11, c);
-            l.textoCentrado(columnas[5] + 23, y, l.f.negrita, 7.5f, "bajo".equals(p.nivel()) ? TEXTO : Color.WHITE, p.nivel());
+            l.texto(MARGEN, y, l.f.normal, 7.8f, TEXTO, nombres.get(codigo));
+            i = 0;
+            for (Boletin.Seccion s : b.secciones()) {
+                float bx = inicioBloques + i++ * bloque;
+                RiesgoProvincia p = porEnfermedad.get(s.enfermedad()).get(codigo);
+                if (p == null) {
+                    l.textoCentrado(bx + bloque / 2, y, l.f.normal, 7.8f, GRIS, "sin dato");
+                    continue;
+                }
+                l.textoDerecha(bx + bloque * 0.32f, y, l.f.normal, 7.8f, TEXTO,
+                        p.casos() == null ? "–" : TextoBoletin.entero(p.casos()));
+                l.textoDerecha(bx + bloque * 0.64f, y, l.f.negrita, 7.8f, TEXTO, TextoExplicacion.porcentaje(p.probabilidad()));
+                Color c = NIVELES.getOrDefault(p.nivel(), SIN_DATO);
+                float cx = bx + bloque * 0.84f;
+                l.rect(cx - 19, y - 2.5f, 38, 10, c);
+                l.textoCentrado(cx, y, l.f.negrita, 6.8f, "bajo".equals(p.nivel()) ? TEXTO : Color.WHITE, p.nivel());
+            }
             y -= fila;
         }
         return y;
     }
 
-    private void pie(Lienzo l, Boletin b, int pagina) throws IOException {
-        l.linea(MARGEN, 34, ANCHO - MARGEN, 34, GRIS_CLARO, 0.6f);
-        l.texto(MARGEN, 22, l.f.normal, 7, GRIS, "KADI · Sistema de alerta temprana de dengue y leptospirosis · Generado el "
-                + GENERADO.format(b.generado()));
-        l.textoDerecha(ANCHO - MARGEN, 22, l.f.normal, 7, GRIS, "Página " + pagina + " de 2");
+    private List<String[]> notas(Boletin b) {
+        List<String[]> notas = new ArrayList<>();
+        notas.add(new String[] {"Cómo se calcula el riesgo", "Para cada provincia y semana, el sistema estima la probabilidad "
+                + "de que haya brote " + b.horizonte() + " semanas después, a partir de los casos recientes, la época del año, "
+                + "la lluvia, la temperatura, la humedad, el agua estancada detectada por radar y la situación de las "
+                + "provincias vecinas. El modelo se eligió con validación walk-forward (2022 a 2024) y se evaluó con 2025 y "
+                + "2026, semanas que no usó para aprender."});
+        notas.add(new String[] {"Brote", "Una provincia está en brote cuando sus casos de la semana superan el canal "
+                + "endémico: el percentil 75 de los casos de esa misma semana en los años anteriores."});
+        List<String> umbrales = new ArrayList<>();
+        List<String> metricas = new ArrayList<>();
+        for (Boletin.Seccion s : b.secciones()) {
+            Metrica m = s.desempeno();
+            if (m == null) {
+                continue;
+            }
+            if (m.umbral() != null) {
+                umbrales.add(s.enfermedad() + " " + TextoExplicacion.porcentaje(m.umbral()));
+            }
+            metricas.add(capital(s.enfermedad()) + ": " + MODELOS.getOrDefault(m.modelo(), m.modelo().replace('_', ' '))
+                    + ", AUC ROC " + decimal(m.aucRoc()) + ", AUC PR " + decimal(m.aucPr()) + ", sensibilidad "
+                    + porcentaje(m.recall()) + ", precisión " + porcentaje(m.precision()) + ", "
+                    + (m.detectados() == null ? "" : m.detectados() + " de " + m.episodios() + " episodios de brote detectados, ")
+                    + "alerta en el " + porcentaje(m.tasaAlertas()) + " de las semanas");
+        }
+        notas.add(new String[] {"Niveles de riesgo", "Riesgo alto: la probabilidad alcanza el umbral de alerta"
+                + (umbrales.isEmpty() ? "" : " (" + unir(umbrales) + ")")
+                + ", elegido con la medida F2 para que se escapen pocos brotes aunque haya más falsas alarmas; riesgo medio: "
+                + "desde la mitad de ese umbral; riesgo bajo: por debajo."});
+        if (!metricas.isEmpty()) {
+            notas.add(new String[] {"Desempeño en la prueba (2025 y 2026)", String.join(". ", metricas) + "."});
+        }
+        List<String> estimadas = new ArrayList<>();
+        for (Boletin.Seccion s : b.secciones()) {
+            estimadas.add(s.comparacion().semanasEstimadas() + " de " + s.enfermedad());
+        }
+        notas.add(new String[] {"Casos semanales y semanas estimadas", "Los casos de una semana son la diferencia entre "
+                + "los acumulados de dos gacetas seguidas del MSP, así que una semana puede incluir notificaciones "
+                + "atrasadas. Cuando falta la gaceta de una semana, su acumulado se interpola entre los publicados antes y "
+                + "después; esa semana y la siguiente se marcan como estimadas (*). En lo que va de " + b.anio() + " hay "
+                + unir(estimadas) + " semanas estimadas en la serie nacional."});
+        String modeloLenguaje = b.secciones().stream().filter(s -> Redaccion.OLLAMA.equals(s.fuenteResumen()))
+                .map(Boletin.Seccion::modeloLenguaje).filter(Objects::nonNull).findFirst().orElse(null);
+        notas.add(new String[] {"Análisis redactado", modeloLenguaje == null
+                ? "Los análisis se arman con un texto fijo a partir de los datos."
+                : "Los análisis los redacta " + modeloLenguaje + ", un modelo de lenguaje que corre en el servidor de KADI "
+                        + "(Ollama). Cada cifra del texto se comprueba contra los datos; si alguna no coincide, se usa un "
+                        + "texto fijo con los mismos datos."});
+        notas.add(new String[] {"Fuentes", "Casos semanales: Gacetas epidemiológicas del Ministerio de Salud Pública (MSP). "
+                + "Lluvia: CHIRPS y Open-Meteo. Temperatura y humedad: Open-Meteo. Agua estancada: radar Sentinel-1 (Google "
+                + "Earth Engine). Población: INEC. Procesamiento: Hadoop, Spark y Kafka; mapas con PostGIS."});
+        return notas;
+    }
+
+    // ---------------------------------------------------------------- utilidades
+
+    private static String numero(Boletin b) {
+        return b.semana() + "-" + b.anio();
+    }
+
+    private static String corto(LocalDate d) {
+        return d.getDayOfMonth() + " " + MESES_CORTOS[d.getMonthValue() - 1];
+    }
+
+    private static String signo(Double cambio) {
+        if (cambio == null) {
+            return "–";
+        }
+        long r = Math.round(cambio);
+        return (r > 0 ? "+" : r < 0 ? "−" : "") + Math.abs(r) + " %";
+    }
+
+    private static String unir(List<String> partes) {
+        if (partes.size() <= 1) {
+            return partes.isEmpty() ? "" : partes.get(0);
+        }
+        return String.join(", ", partes.subList(0, partes.size() - 1)) + " y " + partes.get(partes.size() - 1);
     }
 
     private static double valor(Double d) {
@@ -371,7 +576,7 @@ public final class BoletinPdf implements GeneradorPdf {
     }
 
     private static String decimal(Double d) {
-        return d == null ? "–" : String.format(ES, "%.3f", d);
+        return d == null ? "–" : String.format(Locale.forLanguageTag("es-EC"), "%.2f", d);
     }
 
     private static String porcentaje(Double d) {
@@ -382,9 +587,22 @@ public final class BoletinPdf implements GeneradorPdf {
         return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
 
-    // ---------------------------------------------------------------- utilidades de dibujo
+    private static byte[] recurso(String ruta) {
+        try (InputStream in = BoletinPdf.class.getResourceAsStream(ruta)) {
+            if (in == null) {
+                throw new IllegalStateException("Falta la fuente " + ruta);
+            }
+            return in.readAllBytes();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
 
-    private record Fuentes(PDFont normal, PDFont negrita, PDFont cursiva) {
+    private static PDFont fuente(PDDocument doc, byte[] ttf) throws IOException {
+        return PDType0Font.load(doc, new ByteArrayInputStream(ttf), true);
+    }
+
+    private record Fuentes(PDFont normal, PDFont negrita, PDFont cursiva, PDFont titulo) {
     }
 
     /** Equirectangular con corrección del coseno de la latitud, centrada en el recuadro. */
@@ -426,13 +644,27 @@ public final class BoletinPdf implements GeneradorPdf {
 
         final PDPageContentStream cs;
         final Fuentes f;
+        /** Solo mide: recorre el mismo diseño sin dibujar, para saber cuánto alto ocupa. */
+        final boolean medir;
 
         Lienzo(PDPageContentStream cs, Fuentes f) {
+            this(cs, f, false);
+        }
+
+        private Lienzo(PDPageContentStream cs, Fuentes f, boolean medir) {
             this.cs = cs;
             this.f = f;
+            this.medir = medir;
+        }
+
+        Lienzo medidor() {
+            return new Lienzo(cs, f, true);
         }
 
         void texto(float x, float y, PDFont fuente, float tam, Color color, String s) throws IOException {
+            if (medir || s == null || s.isEmpty()) {
+                return;
+            }
             cs.beginText();
             cs.setFont(fuente, tam);
             cs.setNonStrokingColor(color);
@@ -452,36 +684,70 @@ public final class BoletinPdf implements GeneradorPdf {
         /** Escribe un párrafo con ajuste de línea y devuelve la coordenada y siguiente. */
         float parrafo(float x, float y, float ancho, PDFont fuente, float tam, float interlinea, Color color, String s)
                 throws IOException {
+            return parrafoSangria(x, y, ancho, 0, fuente, tam, interlinea, color, s);
+        }
+
+        /** Párrafo cuya primera línea empieza {@code sangria} puntos a la derecha (tras un título en línea). */
+        float parrafoSangria(float x, float y, float ancho, float sangria, PDFont fuente, float tam, float interlinea,
+                             Color color, String s) throws IOException {
             if (s == null || s.isBlank()) {
                 return y;
             }
+            float desplazamiento = sangria;
             for (String parte : s.split("\\R")) {
                 StringBuilder linea = new StringBuilder();
-                for (String palabra : parte.trim().split("\\s+")) {
+                // el espacio fijo de los miles no corta la línea
+                for (String palabra : parte.trim().split("[ \\t]+")) {
                     String prueba = linea.isEmpty() ? palabra : linea + " " + palabra;
-                    if (ancho(fuente, tam, prueba) > ancho && !linea.isEmpty()) {
-                        texto(x, y, fuente, tam, color, linea.toString());
+                    if (ancho(fuente, tam, prueba) > ancho - desplazamiento && !linea.isEmpty()) {
+                        texto(x + desplazamiento, y, fuente, tam, color, linea.toString());
                         y -= interlinea;
+                        desplazamiento = 0;
                         linea = new StringBuilder(palabra);
                     } else {
                         linea = new StringBuilder(prueba);
                     }
                 }
                 if (!linea.isEmpty()) {
-                    texto(x, y, fuente, tam, color, linea.toString());
+                    texto(x + desplazamiento, y, fuente, tam, color, linea.toString());
                     y -= interlinea;
+                    desplazamiento = 0;
                 }
             }
             return y;
         }
 
         void rect(float x, float y, float ancho, float alto, Color color) throws IOException {
+            if (medir) {
+                return;
+            }
             cs.setNonStrokingColor(color);
             cs.addRect(x, y, ancho, alto);
             cs.fill();
         }
 
+        /** Rayas diagonales blancas dentro de un rectángulo (semana estimada). */
+        void rayas(float x, float y, float ancho, float alto) throws IOException {
+            if (medir) {
+                return;
+            }
+            cs.saveGraphicsState();
+            cs.addRect(x, y, ancho, alto);
+            cs.clip();
+            cs.setStrokingColor(Color.WHITE);
+            cs.setLineWidth(1.1f);
+            for (float d = -alto; d < ancho; d += 3.6f) {
+                cs.moveTo(x + d, y);
+                cs.lineTo(x + d + alto, y + alto);
+            }
+            cs.stroke();
+            cs.restoreGraphicsState();
+        }
+
         void marco(float x, float y, float ancho, float alto, Color color) throws IOException {
+            if (medir) {
+                return;
+            }
             cs.setStrokingColor(color);
             cs.setLineWidth(0.6f);
             cs.addRect(x, y, ancho, alto);
@@ -489,6 +755,9 @@ public final class BoletinPdf implements GeneradorPdf {
         }
 
         void linea(float x1, float y1, float x2, float y2, Color color, float grosor) throws IOException {
+            if (medir) {
+                return;
+            }
             cs.setStrokingColor(color);
             cs.setLineWidth(grosor);
             cs.moveTo(x1, y1);
@@ -497,6 +766,9 @@ public final class BoletinPdf implements GeneradorPdf {
         }
 
         void circulo(float cx, float cy, float r, Color color) throws IOException {
+            if (medir) {
+                return;
+            }
             float k = 0.552284749f * r;
             cs.setNonStrokingColor(color);
             cs.moveTo(cx + r, cy);
@@ -511,14 +783,14 @@ public final class BoletinPdf implements GeneradorPdf {
             return fuente.getStringWidth(seguro(fuente, s)) / 1000 * tam;
         }
 
-        /** Reemplaza los caracteres que la fuente estándar no puede codificar (por ejemplo, emojis). */
+        /** Quita los caracteres que la fuente no tiene (por ejemplo, emojis). */
         static String seguro(PDFont fuente, String s) {
             StringBuilder sb = new StringBuilder(s.length());
             for (int i = 0; i < s.length(); ) {
                 int cp = s.codePointAt(i);
                 String c = new String(Character.toChars(cp));
                 i += Character.charCount(cp);
-                if (cp == '\t' || cp == ' ' || cp == ' ') {
+                if (cp == '\t') {
                     sb.append(' ');
                     continue;
                 }
@@ -526,7 +798,7 @@ public final class BoletinPdf implements GeneradorPdf {
                     fuente.encode(c);
                     sb.append(c);
                 } catch (IllegalArgumentException | IOException e) {
-                    sb.append(cp == '≥' ? ">=" : cp == '≤' ? "<=" : "");
+                    sb.append(cp == '≥' ? ">=" : cp == '≤' ? "<=" : cp == ESPACIO_FIJO ? " " : "");
                 }
             }
             // un carácter quitado entre dos espacios no debe dejar un espacio doble

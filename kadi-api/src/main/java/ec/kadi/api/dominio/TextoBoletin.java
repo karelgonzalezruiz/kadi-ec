@@ -1,113 +1,230 @@
 package ec.kadi.api.dominio;
 
-import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
+import java.util.Map;
 
-/** Hechos, instrucciones y plantilla del resumen del boletín semanal. */
+/**
+ * Textos del boletín semanal. Los puntos clave, las recomendaciones y la confiabilidad se
+ * arman con los datos; el análisis lo redacta el modelo de lenguaje con los mismos hechos
+ * (y si no responde o inventa una cifra, se usa {@link #plantilla}).
+ */
 public final class TextoBoletin {
 
     public static final String SISTEMA = """
-            Eres epidemiólogo del sistema de alerta temprana KADI del Ecuador y redactas el resumen \
-            ejecutivo del boletín semanal para las direcciones de salud.
+            Eres epidemiólogo del sistema de alerta temprana KADI del Ecuador y redactas el análisis \
+            del boletín epidemiológico semanal, que leen las direcciones de salud y el público.
             Reglas:
             - Usa solo los hechos que te doy. No inventes cifras, fechas, causas ni lugares.
-            - Toda cifra que escribas debe aparecer tal cual en los hechos.
-            - Un solo párrafo de 4 o 5 frases, sin títulos, listas ni markdown.
-            - Orden: situación de la semana en el país, tendencia frente a la semana anterior, \
-            pronóstico de riesgo y provincias prioritarias, y la acción preventiva indicada.
-            - Tono técnico y sobrio; no alarmes ni des recomendaciones médicas individuales.""";
+            - Toda cifra que escribas debe aparecer tal cual en los hechos y siempre en números (24, no veinticuatro).
+            - Un solo párrafo de 4 frases y no más de 85 palabras, sin títulos, listas ni markdown.
+            - Escribe las semanas con sus fechas (por ejemplo, "la semana del 22 al 28 de noviembre"), \
+            nunca como "semana epidemiológica" con número.
+            - Lenguaje formal y claro para quien no es estadístico: no menciones umbrales, modelos, \
+            coeficientes ni variables; el único porcentaje de riesgo es la probabilidad de cada provincia.
+            - Orden: casos de la semana y su comparación con la semana anterior y con el año pasado; \
+            lo acumulado en el año; provincias con más riesgo para la semana del pronóstico; la acción preventiva.
+            - Tercera persona y tono sereno: no uses palabras como crítico, alarmante, grave o urgente, \
+            ni des recomendaciones médicas individuales.""";
 
-    private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("d 'de' MMMM", Locale.forLanguageTag("es-EC"));
+    private static final Map<String, String> NOMBRE = Map.of("dengue", "dengue", "leptospirosis", "leptospirosis");
+
+    /** Acciones de salud pública por nivel de riesgo (no son indicaciones médicas individuales). */
+    private static final Map<String, Map<String, String>> RECOMENDACIONES = Map.of(
+            "dengue", Map.of(
+                    "alto", "Intensificar la eliminación de criaderos de mosquitos y el control focalizado del vector, "
+                            + "alertar a las unidades de salud para detectar y notificar casos a tiempo y reforzar la "
+                            + "comunicación a la comunidad.",
+                    "medio", "Revisar cada semana la evolución de los casos, organizar jornadas de eliminación de "
+                            + "recipientes con agua y verificar insumos y personal para el control del vector.",
+                    "bajo", "Mantener la vigilancia de rutina y las acciones permanentes de control del mosquito."),
+            "leptospirosis", Map.of(
+                    "alto", "Alertar a las unidades de salud sobre la sospecha en personas expuestas a agua de "
+                            + "inundación o lodo, reforzar el control de roedores y difundir el uso de botas y guantes.",
+                    "medio", "Vigilar las zonas inundables y las actividades de riesgo (agricultura, limpieza de "
+                            + "canales y alcantarillas) y preparar el control de roedores.",
+                    "bajo", "Mantener la vigilancia de rutina y el manejo adecuado de basura y agua."));
 
     private TextoBoletin() {
     }
 
-    /** Datos de la semana que resumen el boletín (los mismos para Ollama y para la plantilla). */
-    record Datos(String enfermedad, int horizonte, int anio, int semana, String rango, Double casos, Double casosPrevios,
-                 Integer enBrote, long altas, long medias, List<RiesgoProvincia> primeras) {
-    }
-
-    static Datos datos(Boletin b) {
-        PuntoSerie actual = b.serie().isEmpty() ? null : b.serie().get(b.serie().size() - 1);
-        PuntoSerie previa = b.serie().size() < 2 ? null : b.serie().get(b.serie().size() - 2);
-        boolean esLaSemana = actual != null && actual.anio() == b.anio() && actual.semana() == b.semana();
-        String rango = b.inicio() == null || b.fin() == null ? null
-                : "del " + FECHA.format(b.inicio()) + " al " + FECHA.format(b.fin());
-        return new Datos(b.enfermedad(), b.horizonte(), b.anio(), b.semana(), rango,
-                esLaSemana ? actual.casos() : null, esLaSemana && previa != null ? previa.casos() : null,
-                esLaSemana ? actual.provinciasEnBrote() : null, b.enNivel("alto"), b.enNivel("medio"),
-                b.provincias().stream().limit(3).toList());
-    }
-
-    public static String hechos(Boletin b) {
-        Datos d = datos(b);
+    /** Hechos que recibe el modelo de lenguaje (los mismos datos que la plantilla). */
+    public static String hechos(Boletin.Seccion s, int horizonte) {
+        Comparacion c = s.comparacion();
         StringBuilder sb = new StringBuilder();
-        sb.append("Enfermedad: ").append(d.enfermedad()).append('\n');
-        sb.append("Semana epidemiológica: ").append(d.semana()).append(" de ").append(d.anio());
-        if (d.rango() != null) {
-            sb.append(" (").append(d.rango()).append(')');
-        }
-        sb.append('\n');
-        if (d.casos() != null) {
-            sb.append("Casos notificados en el país esta semana: ").append(TextoExplicacion.cifra(d.casos())).append('\n');
-        }
-        if (d.casos() != null && d.casosPrevios() != null) {
-            sb.append("Casos la semana anterior: ").append(TextoExplicacion.cifra(d.casosPrevios())).append('\n');
-            if (d.casosPrevios() > 0) {
-                double cambio = (d.casos() - d.casosPrevios()) / d.casosPrevios() * 100;
-                sb.append("Cambio frente a la semana anterior: ").append(cambio >= 0 ? "subida de " : "bajada de ")
-                        .append(TextoExplicacion.cifra(Math.abs(cambio))).append(" %\n");
+        sb.append("Enfermedad: ").append(nombre(s.enfermedad())).append('\n');
+        sb.append("Semana de los datos: ").append(TextoExplicacion.rango(s.inicio())).append('\n');
+        if (c.casos() != null) {
+            sb.append("Casos notificados en el país esa semana: ").append(entero(c.casos()));
+            if (c.estimada()) {
+                sb.append(" (cifra estimada: el MSP no publicó gaceta esa semana)");
             }
+            sb.append('\n');
         }
-        if (d.enBrote() != null) {
-            sb.append("Provincias en brote esta semana (casos sobre el canal endémico): ").append(d.enBrote()).append('\n');
+        if (c.semanaAnterior() != null) {
+            sb.append("Casos la semana anterior: ").append(entero(c.semanaAnterior()))
+                    .append(variacion(c.cambioSemanal()))
+                    .append(c.anteriorEstimada() ? " (cifra estimada)" : "").append('\n');
         }
-        sb.append("Pronóstico a ").append(d.horizonte()).append(" semanas: ").append(d.altas())
-                .append(" provincias en riesgo alto y ").append(d.medias()).append(" en riesgo medio, de 24\n");
-        if (!d.primeras().isEmpty()) {
+        if (c.mismaSemanaAnioPasado() != null) {
+            sb.append("Casos en la misma semana de ").append(c.anio() - 1).append(": ")
+                    .append(entero(c.mismaSemanaAnioPasado())).append(variacion(c.cambioAnual()))
+                    .append(c.pasadaEstimada() ? " (cifra estimada)" : "").append('\n');
+        }
+        if (c.acumulado() != null) {
+            sb.append("Casos acumulados en ").append(c.anio()).append(" hasta esa semana: ").append(entero(c.acumulado()));
+            if (c.acumuladoAnioPasado() != null) {
+                sb.append("; a la misma fecha de ").append(c.anio() - 1).append(": ").append(entero(c.acumuladoAnioPasado()))
+                        .append(variacion(c.cambioAcumulado()));
+            }
+            sb.append('\n');
+        }
+        if (c.provinciasEnBrote() != null) {
+            sb.append("Provincias en brote esa semana (más casos de lo normal para la época): ")
+                    .append(c.provinciasEnBrote()).append(" de 24\n");
+        }
+        sb.append("Semana del pronóstico: ").append(TextoExplicacion.rango(s.inicioPronostico(horizonte))).append('\n');
+        sb.append("Provincias en riesgo alto de brote: ").append(s.enNivel("alto")).append("; en riesgo medio: ")
+                .append(s.enNivel("medio")).append("; de 24\n");
+        List<RiesgoProvincia> primeras = s.provincias().stream().limit(3).toList();
+        if (!primeras.isEmpty()) {
             sb.append("Provincias con mayor probabilidad de brote:\n");
-            for (RiesgoProvincia p : d.primeras()) {
+            for (RiesgoProvincia p : primeras) {
                 sb.append("- ").append(p.provincia()).append(": ").append(TextoExplicacion.porcentaje(p.probabilidad()))
                         .append(", riesgo ").append(p.nivel()).append('\n');
             }
         }
-        sb.append("Acción preventiva: ").append(TextoExplicacion.prevencion(d.enfermedad()));
+        sb.append("Acción preventiva: ").append(TextoExplicacion.prevencion(s.enfermedad()));
         return sb.toString();
     }
 
-    public static String plantilla(Boletin b) {
-        Datos d = datos(b);
-        StringBuilder sb = new StringBuilder();
-        sb.append("En la semana epidemiológica ").append(d.semana()).append(" de ").append(d.anio());
-        if (d.rango() != null) {
-            sb.append(" (").append(d.rango()).append(')');
-        }
-        if (d.casos() != null) {
-            sb.append(" se notificaron ").append(TextoExplicacion.cifra(d.casos())).append(" casos de ").append(d.enfermedad())
-                    .append(" en el país");
-            if (d.casosPrevios() != null) {
-                sb.append(", frente a ").append(TextoExplicacion.cifra(d.casosPrevios())).append(" la semana anterior");
-            }
+    /** Análisis de respaldo, con los mismos datos que {@link #hechos}. */
+    public static String plantilla(Boletin.Seccion s, int horizonte) {
+        List<String> frases = new ArrayList<>(puntosClave(s, horizonte));
+        frases.add("Se recomienda " + TextoExplicacion.prevencion(s.enfermedad()) + ".");
+        return String.join(" ", frases);
+    }
+
+    /** Tres frases con los datos de la semana: casos, acumulado del año y pronóstico. */
+    public static List<String> puntosClave(Boletin.Seccion s, int horizonte) {
+        Comparacion c = s.comparacion();
+        String enfermedad = nombre(s.enfermedad());
+        List<String> frases = new ArrayList<>();
+        if (c.casos() == null) {
+            frases.add("Todavía no hay casos notificados de " + enfermedad + " para la semana "
+                    + TextoExplicacion.rango(s.inicio()) + ".");
         } else {
-            sb.append(" no hay casos notificados todavía para ").append(d.enfermedad());
+            StringBuilder f = new StringBuilder("Se notificaron ").append(entero(c.casos())).append(" casos de ")
+                    .append(enfermedad).append(" en el país la semana ").append(TextoExplicacion.rango(s.inicio()));
+            if (c.estimada()) {
+                f.append(" (cifra estimada)");
+            }
+            List<String> comparaciones = new ArrayList<>();
+            if (c.cambioSemanal() != null) {
+                comparaciones.add(frente(c.cambioSemanal(), "la semana anterior")
+                        + (c.anteriorEstimada() ? " (cifra estimada)" : ""));
+            }
+            if (c.cambioAnual() != null) {
+                comparaciones.add(frente(c.cambioAnual(), "la misma semana de " + (c.anio() - 1))
+                        + (c.pasadaEstimada() ? " (cifra estimada)" : ""));
+            }
+            if (!comparaciones.isEmpty()) {
+                f.append(", ").append(String.join(" y ", comparaciones));
+            }
+            frases.add(f.append('.').toString());
+        }
+        if (c.acumulado() != null) {
+            StringBuilder f = new StringBuilder("En lo que va de ").append(c.anio()).append(" se acumulan ")
+                    .append(entero(c.acumulado())).append(" casos");
+            if (c.cambioAcumulado() != null) {
+                f.append(", ").append(frente(c.cambioAcumulado(), "a la misma fecha de " + (c.anio() - 1)));
+            }
+            frases.add(f.append('.').toString());
+        }
+        long altas = s.enNivel("alto");
+        long medias = s.enNivel("medio");
+        StringBuilder f = new StringBuilder("Para la semana ").append(TextoExplicacion.rango(s.inicioPronostico(horizonte)))
+                .append(", ");
+        if (altas == 0) {
+            f.append("ninguna provincia tiene riesgo alto de brote");
+        } else {
+            f.append(altas).append(altas == 1 ? " provincia tiene" : " provincias tienen").append(" riesgo alto de brote");
+        }
+        f.append(medias == 0 ? "" : " y " + medias + " riesgo medio");
+        if (!s.provincias().isEmpty()) {
+            RiesgoProvincia p = s.provincias().get(0);
+            f.append("; la de mayor probabilidad es ").append(p.provincia()).append(" (")
+                    .append(TextoExplicacion.porcentaje(p.probabilidad())).append(')');
+        }
+        frases.add(f.append('.').toString());
+        return frases;
+    }
+
+    /** Qué hacer en las provincias de cada nivel de riesgo. */
+    public static String recomendacion(String enfermedad, String nivel) {
+        return RECOMENDACIONES.getOrDefault(enfermedad, RECOMENDACIONES.get("dengue")).get(nivel);
+    }
+
+    /**
+     * Qué tan bien anticipa el pronóstico, en palabras simples, con la prueba fuera de muestra
+     * (semanas que el sistema no usó para aprender).
+     */
+    public static String confiabilidad(Metrica m, String enfermedad) {
+        if (m == null || m.episodios() == null || m.episodios() == 0 || m.detectados() == null) {
+            return "Todavía no hay una evaluación del pronóstico para " + nombre(enfermedad) + ".";
+        }
+        StringBuilder sb = new StringBuilder("Con los datos de 2025 y 2026, que el sistema no usó para aprender, KADI anticipó ")
+                .append(m.detectados()).append(" de los ").append(m.episodios()).append(" brotes de ")
+                .append(nombre(enfermedad)).append(" (").append(Math.round(10.0 * m.detectados() / m.episodios()))
+                .append(" de cada 10)");
+        if (m.anticipacionSemanas() != null) {
+            sb.append(", en promedio unas ").append(Math.round(m.anticipacionSemanas()))
+                    .append(" semanas antes de que empezaran");
         }
         sb.append('.');
-        if (d.enBrote() != null) {
-            sb.append(" ").append(d.enBrote()).append(d.enBrote() == 1 ? " provincia está" : " provincias están")
-                    .append(" sobre su canal endémico.");
+        if (m.precision() != null) {
+            long de10 = Math.max(1, Math.round(m.precision() * 10));
+            sb.append(" De cada 10 alertas de riesgo alto, ").append(de10 == 5 ? "la mitad terminó" : "unas " + de10 + " terminaron")
+                    .append(" en brote.");
         }
-        sb.append(" El pronóstico a ").append(d.horizonte()).append(" semanas ubica ").append(d.altas())
-                .append(" provincias en riesgo alto y ").append(d.medias()).append(" en riesgo medio");
-        if (!d.primeras().isEmpty()) {
-            sb.append("; las de mayor probabilidad son ");
-            for (int i = 0; i < d.primeras().size(); i++) {
-                RiesgoProvincia p = d.primeras().get(i);
-                sb.append(i == 0 ? "" : i == d.primeras().size() - 1 ? " y " : ", ").append(p.provincia())
-                        .append(" (").append(TextoExplicacion.porcentaje(p.probabilidad())).append(')');
-            }
-        }
-        sb.append(". Se recomienda ").append(TextoExplicacion.prevencion(d.enfermedad())).append('.');
         return sb.toString();
+    }
+
+    /** "12 % menos que la semana anterior", "igual que…" o "31 % más que…". */
+    static String frente(double cambio, String referencia) {
+        long redondo = Math.round(Math.abs(cambio));
+        if (redondo == 0) {
+            return "casi igual que " + referencia;
+        }
+        return redondo + " % " + (cambio > 0 ? "más" : "menos") + " que " + referencia;
+    }
+
+    private static String variacion(Double cambio) {
+        if (cambio == null) {
+            return "";
+        }
+        long redondo = Math.round(Math.abs(cambio));
+        return redondo == 0 ? " (casi igual)" : " (" + (cambio > 0 ? "subida" : "bajada") + " de " + redondo + " %)";
+    }
+
+    /** Número entero con espacio fino entre miles desde 10 000, como recomienda la RAE ("45 210"). */
+    public static String entero(double x) {
+        long n = Math.round(x);
+        String s = Long.toString(Math.abs(n));
+        if (s.length() >= 5) {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < s.length(); i++) {
+                if (i > 0 && (s.length() - i) % 3 == 0) {
+                    sb.append((char) 0x00A0);
+                }
+                sb.append(s.charAt(i));
+            }
+            s = sb.toString();
+        }
+        return (n < 0 ? "−" : "") + s;
+    }
+
+    public static String nombre(String enfermedad) {
+        return NOMBRE.getOrDefault(enfermedad, enfermedad);
     }
 }
