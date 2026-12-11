@@ -228,7 +228,10 @@ public final class BoletinPdf implements GeneradorPdf {
             float bx = x + i * paso + (paso - barra) / 2;
             float h = (float) (valor(p.casos()) / maximo * alto);
             boolean ultima = i == serie.size() - 1;
-            Color color = p.brote() != null && p.brote() == 1 ? NIVELES.get("alto") : ultima ? PRINCIPAL : new Color(0x9C, 0xA3, 0xAF);
+            // la serie nacional no trae la marca de brote: se compara con el canal endémico sumado
+            boolean enBrote = p.brote() != null ? p.brote() == 1
+                    : p.casos() != null && p.umbral() != null && p.casos() > p.umbral();
+            Color color = enBrote ? NIVELES.get("alto") : ultima ? PRINCIPAL : new Color(0x9C, 0xA3, 0xAF);
             if (p.casos() != null) {
                 l.rect(bx, y, barra, Math.max(h, 0.8f), color);
                 l.textoCentrado(bx + barra / 2, y + h + 3, ultima ? l.f.negrita : l.f.normal, 7, TEXTO,

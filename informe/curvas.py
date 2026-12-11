@@ -22,6 +22,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
+from matplotlib.lines import Line2D  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
 SALIDA = RAIZ / "docs" / "informe" / "figuras"
@@ -29,6 +30,7 @@ NEGRO = "#0B0B0B"
 GRIS = "#9CA3AF"
 ROJO = "#C62828"
 HORIZONTES = (2, 3, 4)
+SALTO = chr(10)
 ENFERMEDADES = {"dengue": "Dengue", "leptospirosis": "Leptospirosis"}
 
 
@@ -88,10 +90,11 @@ def main() -> None:
 
     resumen = []
     for enf, nombre in ENFERMEDADES.items():
-        figura, ejes = plt.subplots(2, 3, figsize=(10, 6.4), constrained_layout=True)
+        figura, ejes = plt.subplots(2, 3, figsize=(10, 6.8), layout="constrained")
         for j, h in enumerate(HORIZONTES):
             datos = [f for f in filas if f["enfermedad"] == enf and int(f["horizonte"]) == h]
             roc, pr = ejes[0][j], ejes[1][j]
+            aucs_roc, aucs_pr = [], []
             for conjunto, desde, hasta, estilo, color in (("validación 2022-2024", 2022, 2024, "--", GRIS),
                                                            ("prueba 2025-2026", 2025, 9999, "-", NEGRO)):
                 parte = [f for f in datos if desde <= int(f["anio"]) <= hasta]
@@ -100,26 +103,39 @@ def main() -> None:
                 y = np.array([1 if float(f["brote_real"]) >= 0.5 else 0 for f in parte])
                 p = np.array([float(f["probabilidad"]) for f in parte])
                 fpr, tpr, rec, prec, a_roc, a_pr = curvas(y, p)
-                roc.plot(fpr, tpr, estilo, color=color, lw=1.4, label=f"{conjunto} (AUC {a_roc:.3f})")
-                pr.plot(rec, prec, estilo, color=color, lw=1.4, label=f"{conjunto} (AUC {a_pr:.3f})")
+                roc.plot(fpr, tpr, estilo, color=color, lw=1.4)
+                pr.plot(rec, prec, estilo, color=color, lw=1.4)
+                nombre_corto = conjunto.split(" ")[0]
+                aucs_roc.append(f"AUC {nombre_corto} {a_roc:.3f}")
+                aucs_pr.append(f"AUC {nombre_corto} {a_pr:.3f}")
                 if desde == 2025:
                     u = umbral.get((enf, h))
                     if u is not None:
                         r_u, p_u, f_u = punto(y, p, u)
-                        roc.plot(f_u, r_u, "o", color=ROJO, ms=6, label=f"umbral {u:.2f}")
-                        pr.plot(r_u, p_u, "o", color=ROJO, ms=6, label=f"umbral {u:.2f}")
+                        roc.plot(f_u, r_u, "o", color=ROJO, ms=6)
+                        pr.plot(r_u, p_u, "o", color=ROJO, ms=6)
+                        aucs_pr.append(f"umbral {u:.2f}")
                     prevalencia = float(np.mean(y))
-                    pr.axhline(prevalencia, color=GRIS, lw=0.8, ls=":", label=f"azar ({prevalencia:.2f})")
+                    pr.axhline(prevalencia, color=GRIS, lw=0.8, ls=":")
                     resumen.append((nombre, h, ganador.get((enf, h), "?"), a_roc, a_pr, prevalencia))
             if (enf, h) in persistencia:
                 r_b, p_b = persistencia[(enf, h)]
-                pr.plot(r_b, p_b, "s", mfc="white", mec=NEGRO, ms=6, label="persistencia")
+                pr.plot(r_b, p_b, "s", mfc="white", mec=NEGRO, ms=6)
             roc.plot([0, 1], [0, 1], ":", color=GRIS, lw=0.8)
             roc.set(title=f"Horizonte {h} semanas", xlabel="Tasa de falsos positivos", ylabel="Recall (sensibilidad)",
                     xlim=(0, 1), ylim=(0, 1.02))
             pr.set(xlabel="Recall", ylabel="Precisión", xlim=(0, 1), ylim=(0, 1.02))
-            roc.legend(fontsize=7, frameon=False, loc="lower right")
-            pr.legend(fontsize=7, frameon=False, loc="upper right")
+            # los AUC van en la esquina que las curvas dejan libre
+            roc.text(0.97, 0.04, SALTO.join(aucs_roc), transform=roc.transAxes, ha="right", va="bottom", fontsize=7.5)
+            pr.text(0.97, 0.97, SALTO.join(aucs_pr), transform=pr.transAxes, ha="right", va="top", fontsize=7.5)
+        leyenda = [
+            Line2D([], [], color=GRIS, ls="--", lw=1.4, label="validación walk-forward 2022-2024"),
+            Line2D([], [], color=NEGRO, lw=1.4, label="prueba fuera de muestra 2025-2026"),
+            Line2D([], [], color=ROJO, marker="o", ls="", ms=6, label="umbral de alerta (prueba)"),
+            Line2D([], [], color=NEGRO, marker="s", mfc="white", ls="", ms=6, label="persistencia (línea base)"),
+            Line2D([], [], color=GRIS, ls=":", lw=0.8, label="azar (proporción de brotes)"),
+        ]
+        figura.legend(handles=leyenda, loc="outside lower center", ncol=3, fontsize=8, frameon=False)
         figura.suptitle(f"{nombre}: curvas ROC (arriba) y precisión-recall (abajo) del modelo ganador",
                         fontsize=11, color=NEGRO)
         destino = SALIDA / f"curvas-{enf}.png"
