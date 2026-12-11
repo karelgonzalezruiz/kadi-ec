@@ -70,6 +70,13 @@ def lluvia_semana(provs, ini: date, fin: date, anio: int, semana: int) -> ee.Fea
         lambda f: f.set({"anio": anio, "semana": semana}).setGeometry(None))
 
 
+def ultimo_dia_chirps() -> date:
+    """Último día que CHIRPS tiene publicado en Earth Engine."""
+    reciente = ee.ImageCollection("UCSB-CHG/CHIRPS/DAILY").filterDate(
+        (date.today() - timedelta(days=365)).isoformat(), date.today().isoformat())
+    return date.fromisoformat(ee.Date(reciente.aggregate_max("system:time_start")).format("YYYY-MM-dd").getInfo())
+
+
 def mascara_valida() -> ee.Image:
     permanente = ee.Image("JRC/GSW1_4/GlobalSurfaceWater").select("occurrence").unmask(0).gt(80)
     pendiente = ee.Terrain.slope(ee.Image("USGS/SRTMGL1_003")).gt(5)
@@ -106,6 +113,9 @@ def main():
     semanas = [s for s in calendario(args.desde, args.hasta) if date.fromisoformat(s["fin"]) < hoy]
 
     if args.fuente == "chirps":
+        # una semana sin imágenes hace fallar el lote entero, y una incompleta daría menos lluvia de la real
+        hasta = ultimo_dia_chirps()
+        semanas = [s for s in semanas if date.fromisoformat(s["fin"]) <= hasta]
         destino, campos = Path("data/raw/chirps/lluvia_semanal.csv"), ["cod_provincia", "anio", "semana", "lluvia_mm"]
     else:
         destino = Path("data/raw/sentinel1/agua_semanal.csv")
