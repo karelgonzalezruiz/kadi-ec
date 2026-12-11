@@ -1,5 +1,6 @@
 package ec.kadi.api.adaptadores.salida.telegram;
 
+import ec.kadi.api.dominio.ChatNoDisponible;
 import ec.kadi.api.dominio.MensajeEntrante;
 import ec.kadi.api.dominio.puertos.salida.Mensajeria;
 import java.time.Duration;
@@ -41,6 +42,7 @@ public final class MensajeriaTelegram implements Mensajeria {
         return cliente.post().uri("/sendMessage")
                 .bodyValue(Map.of("chat_id", chat, "text", texto, "disable_web_page_preview", true))
                 .retrieve()
+                .onStatus(estado -> estado.value() == 403, r -> r.releaseBody().then(Mono.error(new ChatNoDisponible())))
                 .bodyToMono(JsonNode.class)
                 .timeout(Duration.ofSeconds(20))
                 .then();

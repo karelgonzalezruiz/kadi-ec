@@ -1,6 +1,7 @@
 package ec.kadi.api.aplicacion;
 
 import ec.kadi.api.dominio.Alerta;
+import ec.kadi.api.dominio.ChatNoDisponible;
 import ec.kadi.api.dominio.Enfermedades;
 import ec.kadi.api.dominio.RiesgoProvincia;
 import ec.kadi.api.dominio.Semana;
@@ -11,6 +12,7 @@ import ec.kadi.api.dominio.puertos.entrada.ExplicarRiesgo;
 import ec.kadi.api.dominio.puertos.entrada.RedactarExplicacion;
 import ec.kadi.api.dominio.puertos.entrada.SeguirAlertas;
 import ec.kadi.api.dominio.puertos.salida.Mensajeria;
+import ec.kadi.api.dominio.puertos.salida.Suscriptores;
 import java.text.Normalizer;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -31,8 +33,9 @@ import reactor.core.publisher.Mono;
  * lleva la explicación redactada; si no hay explicación, sale un texto fijo con los mismos datos.
  *
  * <p>Comandos: {@code /riesgo} (las dos enfermedades), {@code /riesgo d} (dengue),
- * {@code /riesgo l} (leptospirosis), {@code /explica <provincia> [d|l]}, {@code /alertas} y
- * {@code /ayuda}.
+ * {@code /riesgo l} (leptospirosis), {@code /explica <provincia> [d|l]}, {@code /alertas},
+ * {@code /suscribir}, {@code /cancelar} y {@code /ayuda}. Los avisos van al chat de vigilancia
+ * (configuración) y a quienes se suscriban.
  */
 public final class ServicioAvisos implements AvisarAlertas {
 
@@ -42,13 +45,24 @@ public final class ServicioAvisos implements AvisarAlertas {
             Hola, soy KADI. Aviso con unas semanas de anticipación en qué provincias del Ecuador es \
             probable un brote de dengue o de leptospirosis, para actuar antes de que suban los casos.
 
-            Escribo por mi cuenta cuando una provincia pasa a riesgo alto. También puede preguntarme:
+            Con /suscribir le aviso por mi cuenta cuando una provincia pase a riesgo alto. También puede \
+            preguntarme:
             /riesgo: las provincias con más riesgo de dengue y de leptospirosis
             /riesgo d: solo dengue
             /riesgo l: solo leptospirosis
             /explica Guayas: por qué esa provincia tiene ese riesgo (agregue d o l para una sola enfermedad)
             /alertas: las provincias que están en riesgo alto y por qué
+            /suscribir: recibir los avisos en este chat
+            /cancelar: dejar de recibirlos
             /ayuda: este mensaje""";
+
+    static final String SUSCRITO = "Listo. Desde ahora le aviso en este chat cuando una provincia pase a riesgo alto. "
+            + "Para dejar de recibir los avisos, escriba /cancelar.";
+    static final String YA_SUSCRITO = "Este chat ya recibe los avisos. Para dejar de recibirlos, escriba /cancelar.";
+    static final String CANCELADO = "Listo. Este chat ya no recibirá avisos. Puede seguir consultando cuando quiera "
+            + "y volver con /suscribir.";
+    static final String NO_SUSCRITO = "Este chat no estaba recibiendo avisos. Para recibirlos, escriba /suscribir.";
+    static final String CHAT_VIGILANCIA = "Este es el chat principal de KADI y siempre recibe los avisos.";
 
     /** Texto que Telegram muestra al abrir el bot por primera vez (hasta 512 caracteres). */
     static final String DESCRIPCION = """
@@ -73,19 +87,21 @@ public final class ServicioAvisos implements AvisarAlertas {
     private final ExplicarRiesgo explicaciones;
     private final RedactarExplicacion redaccion;
     private final Mensajeria mensajeria;
+    private final Suscriptores suscriptores;
     private final String chatAvisos;
     private final int horizonte;
     private final Duration pausa;
     private final Map<String, String> niveles = new ConcurrentHashMap<>();
 
     public ServicioAvisos(SeguirAlertas alertas, ConsultarVigilancia consultas, ExplicarRiesgo explicaciones,
-                          RedactarExplicacion redaccion, Mensajeria mensajeria, String chatAvisos, int horizonte,
-                          Duration pausa) {
+                          RedactarExplicacion redaccion, Mensajeria mensajeria, Suscriptores suscriptores,
+                          String chatAvisos, int horizonte, Duration pausa) {
         this.alertas = alertas;
         this.consultas = consultas;
         this.explicaciones = explicaciones;
         this.redaccion = redaccion;
         this.mensajeria = mensajeria;
+        this.suscriptores = suscriptores;
         this.chatAvisos = chatAvisos;
         this.horizonte = horizonte;
         this.pausa = pausa;
@@ -96,6 +112,8 @@ public final class ServicioAvisos implements AvisarAlertas {
         m.put("riesgo", "Provincias con más riesgo (agregue d: dengue, l: leptospirosis)");
         m.put("explica", "Por qué una provincia tiene ese riesgo, por ejemplo /explica Guayas");
         m.put("alertas", "Provincias en riesgo alto y por qué");
+        m.put("suscribir", "Recibir los avisos en este chat");
+        m.put("cancelar", "Dejar de recibir los avisos");
         m.put("ayuda", "Qué puede hacer KADI");
         return m;
     }
@@ -115,9 +133,10 @@ public final class ServicioAvisos implements AvisarAlertas {
                 .filter(a -> a.horizonteSemanas() == horizonte)
                 .filter(this::subeAAlto)
                 .concatMap(a -> mensajeAlerta(a)
-                        .flatMap(texto -> mensajeria.enviar(chatAvisos, texto))
-                        .doOnSuccess(v -> LOG.info("Aviso de riesgo alto enviado: " + a.enfermedad() + " en "
-                                + a.provincia() + ", semana " + a.semanaEpi() + " de " + a.anio()))
+                        .flatMap(this::difundir)
+                        .doOnNext(n -> LOG.info("Aviso de riesgo alto enviado a " + n + " chats: " + a.enfermedad()
+                                + " en " + a.provincia() + ", semana " + a.semanaEpi() + " de " + a.anio()))
+                        .then()
                         .onErrorResume(e -> {
                             LOG.warning("No se pudo enviar el aviso de " + a.provincia() + ": " + e.getClass().getSimpleName());
                             return Mono.empty();
@@ -126,10 +145,38 @@ public final class ServicioAvisos implements AvisarAlertas {
                         .then());
     }
 
+    /** Envía el texto al chat de vigilancia y a los suscriptores; dice a cuántos llegó. */
+    private Mono<Long> difundir(String texto) {
+        Flux<String> principal = chatAvisos == null || chatAvisos.isBlank() ? Flux.empty() : Flux.just(chatAvisos);
+        Flux<String> suscritos = suscriptores.todos().onErrorResume(e -> {
+            LOG.warning("No se pudo leer la lista de suscriptores: " + e.getClass().getSimpleName());
+            return Flux.empty();
+        });
+        return Flux.concat(principal, suscritos).distinct()
+                .concatMap(chat -> mensajeria.enviar(chat, texto).thenReturn(chat)
+                        // que un chat falle no deja sin aviso a los demás; quien bloqueó el bot sale de la lista
+                        .onErrorResume(ChatNoDisponible.class, e -> suscriptores.quitar(chat).then(Mono.empty()))
+                        .onErrorResume(e -> {
+                            LOG.warning("No se pudo enviar un aviso: " + e.getClass().getSimpleName());
+                            return Mono.empty();
+                        }))
+                .count();
+    }
+
+    private Mono<String> suscribir(String chat) {
+        return chat.equals(chatAvisos) ? Mono.just(CHAT_VIGILANCIA)
+                : suscriptores.agregar(chat).map(nuevo -> nuevo ? SUSCRITO : YA_SUSCRITO);
+    }
+
+    private Mono<String> cancelar(String chat) {
+        return chat.equals(chatAvisos) ? Mono.just(CHAT_VIGILANCIA)
+                : suscriptores.quitar(chat).map(estaba -> estaba ? CANCELADO : NO_SUSCRITO);
+    }
+
     @Override
     public Flux<Void> conversacion() {
         return mensajeria.recibir()
-                .concatMap(m -> responder(m.texto())
+                .concatMap(m -> responder(m.chat(), m.texto())
                         .flatMap(texto -> mensajeria.enviar(m.chat(), texto))
                         .onErrorResume(e -> {
                             LOG.warning("No se pudo responder un comando: " + e.getClass().getSimpleName());
@@ -168,7 +215,7 @@ public final class ServicioAvisos implements AvisarAlertas {
                 .map(texto -> titulo + "\n\n" + texto + datos);
     }
 
-    Mono<String> responder(String texto) {
+    Mono<String> responder(String chat, String texto) {
         List<String> partes = new ArrayList<>(Arrays.asList(texto == null ? new String[0] : texto.strip().split("\\s+")));
         if (partes.isEmpty() || partes.get(0).isBlank()) {
             return Mono.just(AYUDA);
@@ -184,6 +231,8 @@ public final class ServicioAvisos implements AvisarAlertas {
                     : Mono.just("Para elegir la enfermedad use /riesgo d (dengue) o /riesgo l (leptospirosis).");
             case "/alertas" -> alertasAltas();
             case "/explica" -> explica(String.join(" ", partes), enfermedades);
+            case "/suscribir" -> suscribir(chat);
+            case "/cancelar" -> cancelar(chat);
             case "/start", "/ayuda", "/help" -> Mono.just(AYUDA);
             default -> Mono.just("No entendí ese mensaje. Esto es lo que puedo hacer:\n\n" + AYUDA);
         };

@@ -4,12 +4,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import ec.kadi.api.dominio.Alerta;
+import ec.kadi.api.dominio.ChatNoDisponible;
 import ec.kadi.api.dominio.MensajeEntrante;
 import ec.kadi.api.dominio.puertos.entrada.RedactarExplicacion;
 import ec.kadi.api.dominio.puertos.entrada.SeguirAlertas;
 import ec.kadi.api.dominio.puertos.salida.Mensajeria;
+import ec.kadi.api.dominio.puertos.salida.Suscriptores;
 import java.time.Duration;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentSkipListSet;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
 import reactor.core.publisher.Flux;
@@ -32,12 +36,32 @@ class ServicioAvisosTest {
 
         @Override
         public Mono<Void> enviar(String chat, String texto) {
-            return Mono.fromRunnable(() -> enviados.add(chat + ": " + texto));
+            return "bloqueado".equals(chat) ? Mono.error(new ChatNoDisponible())
+                    : Mono.fromRunnable(() -> enviados.add(chat + ": " + texto));
         }
 
         @Override
         public Flux<MensajeEntrante> recibir() {
             return Flux.empty();
+        }
+    };
+
+    private final Set<String> lista = new ConcurrentSkipListSet<>();
+
+    private final Suscriptores suscriptores = new Suscriptores() {
+        @Override
+        public Mono<Boolean> agregar(String chat) {
+            return Mono.fromCallable(() -> lista.add(chat));
+        }
+
+        @Override
+        public Mono<Boolean> quitar(String chat) {
+            return Mono.fromCallable(() -> lista.remove(chat));
+        }
+
+        @Override
+        public Flux<String> todos() {
+            return Flux.defer(() -> Flux.fromIterable(List.copyOf(lista)));
         }
     };
 
@@ -54,7 +78,7 @@ class ServicioAvisosTest {
             }
         };
         RedactarExplicacion sinExplicacion = (e, h, p, a, s) -> Mono.empty();
-        return new ServicioAvisos(alertas, null, null, sinExplicacion, mensajeria, "123", 3, Duration.ZERO);
+        return new ServicioAvisos(alertas, null, null, sinExplicacion, mensajeria, suscriptores, "123", 3, Duration.ZERO);
     }
 
     @Test
@@ -82,12 +106,35 @@ class ServicioAvisosTest {
     @Test
     void respondeLaAyudaYLosComandosDesconocidos() {
         ServicioAvisos s = servicio(Flux.empty());
-        assertEquals(ServicioAvisos.AYUDA, s.responder("/start").block());
-        assertEquals(ServicioAvisos.AYUDA, s.responder("/ayuda@kadi_alertas_bot").block());
-        assertTrue(s.responder("hola").block().startsWith("No entendí"));
+        assertEquals(ServicioAvisos.AYUDA, s.responder("123", "/start").block());
+        assertEquals(ServicioAvisos.AYUDA, s.responder("123", "/ayuda@kadi_alertas_bot").block());
+        assertTrue(s.responder("123", "hola").block().startsWith("No entendí"));
         assertEquals("Dígame la provincia, por ejemplo: /explica Guayas (o /explica Guayas d para solo dengue)",
-                s.responder("/explica d").block());
-        assertTrue(s.responder("/riesgo dengue").block().startsWith("Para elegir la enfermedad use /riesgo d"));
+                s.responder("123", "/explica d").block());
+        assertTrue(s.responder("123", "/riesgo dengue").block().startsWith("Para elegir la enfermedad use /riesgo d"));
         assertEquals("santo domingo de los tsachilas", ServicioAvisos.normalizar(" Santo Domingo de los Tsáchilas"));
+    }
+
+    @Test
+    void cualquieraPuedeSuscribirseYCancelar() {
+        ServicioAvisos s = servicio(Flux.empty());
+        assertEquals(ServicioAvisos.SUSCRITO, s.responder("77", "/suscribir").block());
+        assertEquals(ServicioAvisos.YA_SUSCRITO, s.responder("77", "/suscribir@kadi_alertas_bot").block());
+        assertEquals(Set.of("77"), lista);
+        assertEquals(ServicioAvisos.CANCELADO, s.responder("77", "/cancelar").block());
+        assertEquals(ServicioAvisos.NO_SUSCRITO, s.responder("77", "/cancelar").block());
+        // el chat de vigilancia los recibe siempre, por configuración
+        assertEquals(ServicioAvisos.CHAT_VIGILANCIA, s.responder("123", "/cancelar").block());
+        assertTrue(lista.isEmpty());
+        assertTrue(ServicioAvisos.COMANDOS.keySet().containsAll(List.of("suscribir", "cancelar")));
+    }
+
+    @Test
+    void elAvisoLlegaUnaVezACadaChatYQuienBloqueoElBotSaleDeLaLista() {
+        lista.addAll(List.of("123", "77", "88", "bloqueado"));
+        servicio(Flux.just(alerta("09", 40, 3, "bajo"), alerta("09", 41, 3, "alto"))).avisos().blockLast();
+
+        assertEquals(List.of("123", "77", "88"), enviados.stream().map(e -> e.substring(0, e.indexOf(':'))).toList());
+        assertEquals(Set.of("123", "77", "88"), lista);
     }
 }

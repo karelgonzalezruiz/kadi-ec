@@ -10,6 +10,7 @@ public interface Mensajeria {
     /** Falso si el canal no está configurado (sin token): el bot no arranca. */
     boolean activa();
 
+    /** Falla con {@link ec.kadi.api.dominio.ChatNoDisponible} si la persona bloqueó el bot. */
     Mono<Void> enviar(String chat, String texto);
 
     /** Menú de comandos (nombre sin barra y descripción) y textos del perfil del bot. */

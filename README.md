@@ -234,6 +234,7 @@ Ningún texto puede traer cifras inventadas: la API compara cada número que esc
 | `/riesgo d`, `/riesgo l` | Solo dengue o solo leptospirosis |
 | `/explica Guayas` | Por qué la provincia tiene ese riesgo, redactado por Qwen (`/explica Guayas d` para una sola enfermedad); sirve para las 24 provincias, con o sin tildes |
 | `/alertas` | Provincias en riesgo alto según las últimas alertas, con el porcentaje y las dos razones que más pesan |
+| `/suscribir`, `/cancelar` | Recibir los avisos en ese chat o dejar de recibirlos. Cualquiera puede suscribirse; el chat de `TELEGRAM_CHAT_ID` los recibe siempre. Solo se guarda el id del chat, y se borra al cancelar |
 | `/ayuda` | Qué puede hacer el bot |
 
 El bot avisa cuando una provincia **pasa** a riesgo alto de brote (no repite mientras siga en alto, y la primera semana que recibe de cada provincia solo le sirve de referencia). Los mensajes los redacta Qwen en lenguaje simple, con fechas en vez de números de semana y sin detalles internos del modelo; cada cifra se verifica contra los datos, con la explicación redactada, y responde `/riesgo`, `/alertas`, `/explica <provincia>` y `/ayuda`. Usa *long polling*, así que no necesita una URL pública. El token vive solo en `.env`, que no se sube a git.

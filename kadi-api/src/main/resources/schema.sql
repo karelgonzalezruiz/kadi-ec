@@ -34,3 +34,9 @@ CREATE TABLE IF NOT EXISTS ingesta_error (
     motivo     TEXT NOT NULL,
     mensaje    TEXT
 );
+
+-- Chats de Telegram que pidieron los avisos con /suscribir; /cancelar borra la fila.
+CREATE TABLE IF NOT EXISTS suscriptor (
+    chat  TEXT PRIMARY KEY,
+    desde TIMESTAMPTZ NOT NULL DEFAULT now()
+);

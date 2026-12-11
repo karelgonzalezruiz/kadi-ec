@@ -24,6 +24,7 @@ import ec.kadi.api.dominio.puertos.salida.RegistroErrores;
 import ec.kadi.api.dominio.puertos.salida.HistorialAlertas;
 import ec.kadi.api.dominio.puertos.salida.Mensajeria;
 import ec.kadi.api.dominio.puertos.salida.ModeloLenguaje;
+import ec.kadi.api.dominio.puertos.salida.Suscriptores;
 import ec.kadi.api.dominio.puertos.salida.VistasBatch;
 import java.time.Clock;
 import java.time.Duration;
@@ -90,10 +91,10 @@ public class Configuracion implements WebFluxConfigurer {
 
     @Bean
     ServicioAvisos servicioAvisos(SeguirAlertas alertas, ConsultarVigilancia consultas, ExplicarRiesgo explicaciones,
-                                  RedactarExplicacion redaccion, Mensajeria mensajeria,
+                                  RedactarExplicacion redaccion, Mensajeria mensajeria, Suscriptores suscriptores,
                                   @Value("${kadi.telegram.chat}") String chat,
                                   @Value("${kadi.telegram.horizonte}") int horizonte) {
-        return new ServicioAvisos(alertas, consultas, explicaciones, redaccion, mensajeria, chat, horizonte,
+        return new ServicioAvisos(alertas, consultas, explicaciones, redaccion, mensajeria, suscriptores, chat, horizonte,
                 Duration.ofSeconds(1));
     }
 
