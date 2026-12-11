@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Barra } from '../componentes/Barra'
 import { registrarLenis } from '../componentes/desplazamiento'
 import { Carga, debeMostrarCarga } from './Carga'
+import { EstaSemana } from './EstaSemana'
 import { Hero } from './Hero'
 
 export default function Landing() {
@@ -24,6 +25,7 @@ export default function Landing() {
       <Barra />
       <main className="puntos">
         <Hero retraso={conCarga ? 1.25 : 0.1} />
+        <EstaSemana />
       </main>
     </>
   )
