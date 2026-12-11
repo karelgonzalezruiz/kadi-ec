@@ -498,19 +498,15 @@ public final class BoletinPdf implements GeneradorPdf {
                 + "de que haya brote " + b.horizonte() + " semanas después, a partir de los casos recientes, la época del año, "
                 + "la lluvia, la temperatura, la humedad, el agua estancada detectada por radar y la situación de las "
                 + "provincias vecinas. El modelo se eligió con validación walk-forward (2022 a 2024) y se evaluó con 2025 y "
-                + "2026, semanas que no usó para aprender."});
+                + "2026, semanas que no usó para aprender a distinguir un brote."});
         notas.add(new String[] {"Brote", "Una provincia está en brote cuando sus casos de la semana superan el canal "
                 + "endémico: el promedio más dos desviaciones estándar de los casos de esa época en la misma provincia, "
-                + "de 2020 a 2024."});
-        List<String> umbrales = new ArrayList<>();
+                + "de 2020 a 2024. Además, hacen falta al menos 2 casos en la semana."});
         List<String> metricas = new ArrayList<>();
         for (Boletin.Seccion s : b.secciones()) {
             Metrica m = s.desempeno();
             if (m == null) {
                 continue;
-            }
-            if (m.umbral() != null) {
-                umbrales.add(s.enfermedad() + " " + TextoExplicacion.porcentaje(m.umbral()));
             }
             metricas.add(capital(s.enfermedad()) + ": " + MODELOS.getOrDefault(m.modelo(), m.modelo().replace('_', ' '))
                     + ", AUC ROC " + decimal(m.aucRoc()) + ", AUC PR " + decimal(m.aucPr()) + ", sensibilidad "
@@ -518,10 +514,9 @@ public final class BoletinPdf implements GeneradorPdf {
                     + (m.detectados() == null ? "" : m.detectados() + " de " + m.episodios() + " episodios de brote detectados, ")
                     + "alerta en el " + porcentaje(m.tasaAlertas()) + " de las semanas");
         }
-        notas.add(new String[] {"Niveles de riesgo", "Riesgo alto: la probabilidad alcanza el umbral de alerta"
-                + (umbrales.isEmpty() ? "" : " (" + unir(umbrales) + ")")
-                + ", elegido con la medida F2 para que se escapen pocos brotes aunque haya más falsas alarmas; riesgo medio: "
-                + "desde la mitad de ese umbral; riesgo bajo: por debajo."});
+        notas.add(new String[] {"Niveles de riesgo", "Riesgo alto: es más probable que haya brote a que no "
+                + "(probabilidad de 50 % o más); riesgo medio: entre 25 % y 50 %; riesgo bajo: menos de 25 %. Las "
+                + "probabilidades se ajustaron con 2025 y 2026 para que se parezcan a la frecuencia real de los brotes."});
         if (!metricas.isEmpty()) {
             notas.add(new String[] {"Desempeño en la prueba (2025 y 2026)", String.join(". ", metricas) + "."});
         }

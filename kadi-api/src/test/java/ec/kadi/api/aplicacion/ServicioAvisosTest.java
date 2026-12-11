@@ -104,6 +104,23 @@ class ServicioAvisosTest {
     }
 
     @Test
+    void avisaConCalmaCuandoElRiesgoSubeAMedio() {
+        servicio(Flux.just(
+                alerta("09", 40, 3, "bajo"),
+                alerta("09", 41, 3, "medio"),  // sube: aviso suave
+                alerta("09", 42, 3, "medio"),  // sigue igual: nada
+                alerta("09", 43, 3, "alto"),   // sube: alerta
+                alerta("09", 44, 3, "medio"))) // baja: nada
+                .avisos().blockLast();
+
+        assertEquals(2, enviados.size());
+        assertTrue(enviados.get(0).startsWith("123: 🟠 Guayas: riesgo medio de dengue"));
+        assertTrue(enviados.get(0).contains("Todavía no es una alerta"));
+        assertTrue(enviados.get(0).endsWith("/explica Guayas d"));
+        assertTrue(enviados.get(1).startsWith("123: 🔴 Alerta de dengue en Guayas"));
+    }
+
+    @Test
     void respondeLaAyudaYLosComandosDesconocidos() {
         ServicioAvisos s = servicio(Flux.empty());
         assertEquals(ServicioAvisos.AYUDA, s.responder("123", "/start").block());

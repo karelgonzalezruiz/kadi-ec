@@ -40,7 +40,7 @@ import org.apache.spark.sql.types.StructType;
  * <ol>
  *   <li>validación walk-forward dentro de 2020–2024: entrenar hasta el año anterior y
  *       validar en 2022, 2023 y 2024;</li>
- *   <li>umbral de decisión que maximiza F2 en esas predicciones de validación;</li>
+ *   <li>probabilidades calibradas (ver {@link Calibracion}); riesgo alto desde el 50 %;</li>
  *   <li>el ganador es el candidato con mayor AUC PR en validación; la persistencia ("si hay
  *       brote ahora, habrá brote") es la línea base;</li>
  *   <li>cada candidato se reentrena con 2020–2024 y se prueba en 2025–2026.</li>
@@ -92,7 +92,9 @@ public final class MlApp {
             .add("umbral", DataTypes.DoubleType)
             .add("ruta", DataTypes.StringType)
             .add("importancias", DataTypes.StringType)
-            .add("componentes", DataTypes.StringType);
+            .add("componentes", DataTypes.StringType)
+            .add("calibracion_a", DataTypes.DoubleType)
+            .add("calibracion_b", DataTypes.DoubleType);
 
     private static final StructType ESQUEMA_AJUSTES = new StructType()
             .add("enfermedad", DataTypes.StringType)
@@ -183,27 +185,41 @@ public final class MlApp {
                 enValidacion.put(ENSAMBLE, reunir(Entrenamiento.promedio(validacionFamilias).cache()));
                 enPrueba.put(ENSAMBLE, reunir(Entrenamiento.promedio(pruebaFamilias).cache()));
 
-                // umbral F2 y ganador por AUC PR en validación
-                Map<String, Double> umbrales = new HashMap<>();
+                // ganador por AUC PR en validación
                 String ganador = null;
                 double mejorPr = -1;
                 for (Map.Entry<String, Predicciones> e : enValidacion.entrySet()) {
-                    boolean base = e.getKey().equals(PERSISTENCIA);
-                    umbrales.put(e.getKey(), base ? 0.5 : Metricas.mejorUmbralF2(e.getValue().puntos()));
                     double pr = auc(evaluador, e.getValue().datos(), "areaUnderPR");
-                    if (!base && pr > mejorPr) {
+                    if (!e.getKey().equals(PERSISTENCIA) && pr > mejorPr) {
                         mejorPr = pr;
                         ganador = e.getKey();
                     }
                 }
 
+                // Las probabilidades se calibran con las semanas desde 2025: en las de validación los
+                // brotes salen más raros de lo real, porque el canal endémico se calcula con esos años.
+                Map<String, Calibracion> calibraciones = new HashMap<>();
                 for (String modelo : enValidacion.keySet()) {
-                    double u = umbrales.get(modelo);
+                    if (modelo.equals(PERSISTENCIA)) {
+                        continue;
+                    }
+                    Predicciones sinCalibrar = enPrueba.get(modelo);
+                    Calibracion c = Calibracion.ajustar(sinCalibrar.puntos());
+                    calibraciones.put(modelo, c);
+                    if (modelo.equals(ganador)) {
+                        comprobarCalibracion(enfermedad, h, sinCalibrar.datos());
+                    }
+                    enValidacion.put(modelo, reunir(calibrar(enValidacion.get(modelo).datos(), c)));
+                    enPrueba.put(modelo, reunir(calibrar(sinCalibrar.datos(), c)));
+                }
+
+                double umbral = Calibracion.CORTE;
+                for (String modelo : enValidacion.keySet()) {
                     boolean esGanador = modelo.equals(ganador);
                     String config = describir(modelo, configuracion);
-                    metricas.add(fila(enfermedad, h, modelo, "validacion", esGanador, u, enValidacion.get(modelo),
+                    metricas.add(fila(enfermedad, h, modelo, "validacion", esGanador, umbral, enValidacion.get(modelo),
                             evaluador, brotes, validacion, config));
-                    metricas.add(fila(enfermedad, h, modelo, "prueba", esGanador, u, enPrueba.get(modelo),
+                    metricas.add(fila(enfermedad, h, modelo, "prueba", esGanador, umbral, enPrueba.get(modelo),
                             evaluador, brotes, prueba, config));
                 }
 
@@ -220,13 +236,14 @@ public final class MlApp {
                 for (String familia : componentes) {
                     guardar(produccion.get(familia), ruta + "/" + familia);
                 }
-                double umbral = umbrales.get(ganador);
+                Calibracion calibracion = calibraciones.get(ganador);
                 PipelineModel paraImportancias = produccion.get(ganador.equals(ENSAMBLE) ? LINEAL : ganador);
                 elegidos.add(RowFactory.create(enfermedad, h, ganador, umbral, ruta,
-                        Entrenamiento.importancias(paraImportancias, datos), String.join(",", componentes)));
+                        Entrenamiento.importancias(paraImportancias, datos), String.join(",", componentes),
+                        calibracion.a(), calibracion.b()));
 
                 // la regresión logística de producción se exporta siempre: explica cada predicción y alimenta el simulador
-                lineales.add(Lineal.exportar(enfermedad, h, umbrales.get(LINEAL), produccion.get(LINEAL), datos));
+                lineales.add(Lineal.exportar(enfermedad, h, umbral, calibraciones.get(LINEAL), produccion.get(LINEAL), datos));
 
                 // semanas recientes cuya etiqueta todavía no se conoce: son el "riesgo de hoy" del dashboard
                 Dataset<Row> recientes = Datos.paraPrediccion(features, enfermedad)
@@ -236,7 +253,8 @@ public final class MlApp {
                 for (String familia : componentes) {
                     delGanadorEnProduccion.add(produccion.get(familia));
                 }
-                Dataset<Row> sinEtiqueta = Entrenamiento.puntuarPromedio(delGanadorEnProduccion, recientes);
+                Dataset<Row> sinEtiqueta = calibrar(
+                        Entrenamiento.puntuarPromedio(delGanadorEnProduccion, recientes), calibracion);
 
                 Dataset<Row> delGanador = enValidacion.get(ganador).datos().union(enPrueba.get(ganador).datos())
                         .union(sinEtiqueta)
@@ -250,8 +268,8 @@ public final class MlApp {
                         .drop("score");
                 predicciones = predicciones == null ? delGanador : predicciones.union(delGanador);
 
-                System.out.printf("[kadi-ml] %s h%d: ganador %s (AUC PR validación %.3f, umbral %.2f) en %.0f s%n",
-                        enfermedad, h, ganador, mejorPr, umbral, (System.currentTimeMillis() - inicio) / 1000.0);
+                System.out.printf("[kadi-ml] %s h%d: ganador %s (AUC PR validación %.3f) en %.0f s%n",
+                        enfermedad, h, ganador, mejorPr, (System.currentTimeMillis() - inicio) / 1000.0);
             }
         }
 
@@ -335,6 +353,20 @@ public final class MlApp {
             fuera = fuera == null ? p : fuera.union(p);
         }
         return fuera;
+    }
+
+    private static Dataset<Row> calibrar(Dataset<Row> predicciones, Calibracion c) {
+        return predicciones.withColumn("score", c.columna(col("score")));
+    }
+
+    /** Comprueba la calibración a ciegas: se ajusta con el primer año de prueba y se mide en los siguientes. */
+    private static void comprobarCalibracion(String enfermedad, int h, Dataset<Row> prueba) {
+        int primero = ENTRENAMIENTO_HASTA + 1;
+        Calibracion c = Calibracion.ajustar(reunir(prueba.filter(col("anio").equalTo(primero))).puntos());
+        Metricas.Resumen r = Metricas.evaluar(
+                reunir(calibrar(prueba.filter(col("anio").gt(primero)), c)).puntos(), Calibracion.CORTE);
+        System.out.printf("[kadi-ml] %s h%d: calibrado con %d y medido después, alto acierta %.0f %% y detecta %.0f %% de los brotes (%d alertas)%n",
+                enfermedad, h, primero, 100 * r.precision(), 100 * r.recall(), r.vp() + r.fp());
     }
 
     private static String describir(String modelo, Map<String, Candidato> configuracion) {

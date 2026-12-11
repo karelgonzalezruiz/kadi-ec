@@ -28,9 +28,10 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 /**
- * Bot de avisos. Una provincia genera aviso solo cuando <em>pasa</em> a riesgo alto (no mientras
- * sigue en alto), para un solo horizonte, así el chat no se llena durante una ola. Cada aviso
- * lleva la explicación redactada; si no hay explicación, sale un texto fijo con los mismos datos.
+ * Bot de avisos. Una provincia genera aviso solo cuando <em>sube</em> a riesgo alto o de bajo a
+ * medio (no mientras sigue igual), para un solo horizonte, así el chat no se llena durante una
+ * ola. El de riesgo alto lleva la explicación redactada; si no hay, un texto fijo con los mismos
+ * datos. El de riesgo medio es un mensaje corto y sereno.
  *
  * <p>Comandos: {@code /riesgo} (las dos enfermedades), {@code /riesgo d} (dengue),
  * {@code /riesgo l} (leptospirosis), {@code /explica <provincia> [d|l]}, {@code /alertas},
@@ -45,7 +46,7 @@ public final class ServicioAvisos implements AvisarAlertas {
             Hola, soy KADI. Aviso con unas semanas de anticipación en qué provincias del Ecuador es \
             probable un brote de dengue o de leptospirosis, para actuar antes de que suban los casos.
 
-            Con /suscribir le aviso por mi cuenta cuando una provincia pase a riesgo alto. También puede \
+            Con /suscribir le aviso por mi cuenta cuando el riesgo suba en una provincia. También puede \
             preguntarme:
             /riesgo: las provincias con más riesgo de dengue y de leptospirosis
             /riesgo d: solo dengue
@@ -56,7 +57,7 @@ public final class ServicioAvisos implements AvisarAlertas {
             /cancelar: dejar de recibirlos
             /ayuda: este mensaje""";
 
-    static final String SUSCRITO = "Listo. Desde ahora le aviso en este chat cuando una provincia pase a riesgo alto. "
+    static final String SUSCRITO = "Listo. Desde ahora le aviso en este chat cuando el riesgo suba en una provincia. "
             + "Para dejar de recibir los avisos, escriba /cancelar.";
     static final String YA_SUSCRITO = "Este chat ya recibe los avisos. Para dejar de recibirlos, escriba /cancelar.";
     static final String CANCELADO = "Listo. Este chat ya no recibirá avisos. Puede seguir consultando cuando quiera "
@@ -131,10 +132,10 @@ public final class ServicioAvisos implements AvisarAlertas {
     public Flux<Void> avisos() {
         return alertas.enVivo()
                 .filter(a -> a.horizonteSemanas() == horizonte)
-                .filter(this::subeAAlto)
+                .filter(this::sube)
                 .concatMap(a -> mensajeAlerta(a)
                         .flatMap(this::difundir)
-                        .doOnNext(n -> LOG.info("Aviso de riesgo alto enviado a " + n + " chats: " + a.enfermedad()
+                        .doOnNext(n -> LOG.info("Aviso de riesgo " + a.nivel() + " enviado a " + n + " chats: " + a.enfermedad()
                                 + " en " + a.provincia() + ", semana " + a.semanaEpi() + " de " + a.anio()))
                         .then()
                         .onErrorResume(e -> {
@@ -185,21 +186,33 @@ public final class ServicioAvisos implements AvisarAlertas {
     }
 
     /**
-     * Recuerda el último nivel de cada provincia y dice si acaba de pasar a alto. La primera
+     * Recuerda el último nivel de cada provincia y dice si acaba de subir a medio o a alto. La primera
      * alerta de cada provincia solo sirve de referencia: sin ella, al arrancar el streaming
      * llegaría un aviso por cada provincia que ya estaba en alto.
      */
-    boolean subeAAlto(Alerta a) {
+    boolean sube(Alerta a) {
         String anterior = niveles.put(a.enfermedad() + "|" + a.codProv() + "|" + a.horizonteSemanas(), a.nivel());
-        return "alto".equals(a.nivel()) && anterior != null && !"alto".equals(anterior);
+        return anterior != null && ("alto".equals(a.nivel()) && !"alto".equals(anterior)
+                || "medio".equals(a.nivel()) && "bajo".equals(anterior));
+    }
+
+    private static String mensajeRiesgoMedio(Alerta a, LocalDate inicio) {
+        return "🟠 " + a.provincia() + ": riesgo medio de " + a.enfermedad() + "\n\nEl riesgo de un brote subió de bajo a medio "
+                + "para la semana " + TextoExplicacion.rango(inicio.plusWeeks(a.horizonteSemanas()))
+                + ". Todavía no es una alerta, pero es un buen momento para "
+                + TextoExplicacion.prevencion(a.enfermedad()) + ".\n\nPara saber por qué: /explica " + a.provincia()
+                + " " + a.enfermedad().charAt(0);
     }
 
     /**
-     * Aviso de riesgo alto: una línea de título y el párrafo que redacta el modelo de lenguaje
+     * Mensaje del aviso. Riesgo alto: una línea de título y el párrafo que redacta el modelo de lenguaje
      * (verificado cifra por cifra). Si no hay redacción, un texto fijo con los mismos datos.
      */
     Mono<String> mensajeAlerta(Alerta a) {
         LocalDate inicio = Semana.inicioDe(a.anio(), a.semanaEpi());
+        if ("medio".equals(a.nivel())) {
+            return Mono.just(mensajeRiesgoMedio(a, inicio));
+        }
         String titulo = "🔴 Alerta de " + a.enfermedad() + " en " + a.provincia();
         String datos = a.casosSemana() == null ? ""
                 : "\n\nCasos notificados " + TextoExplicacion.rango(inicio) + ": "

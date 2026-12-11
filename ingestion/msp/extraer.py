@@ -18,6 +18,10 @@ from ingestion.msp.parsers import extraer, leer_pdf
 
 RAIZ = Path("data/raw/msp")
 
+# En la SE 51 de 2020 el MSP cambió los casos confirmados de leptospirosis (74 en la SE 50) por los
+# notificados (240): no son comparables y parecerían un brote de 166 casos en una semana.
+OTRA_DEFINICION = {("leptospirosis", 2020, semana) for semana in (51, 52, 53)}
+
 
 def semana_desde_archivo(nombre: str) -> int | None:
     n = nombre.upper()
@@ -57,7 +61,7 @@ def procesar(fila: dict) -> tuple[dict, list[dict]]:
     archivo = fila["archivo"]
     reporte = {"archivo": archivo, "url": fila["url"], "enfermedad": fila["enfermedad"], "anio": fila["anio_pagina"]}
     try:
-        r = extraer(fila["enfermedad"], leer_pdf(archivo))
+        r = extraer(fila["enfermedad"], leer_pdf(archivo), int(fila["anio_pagina"]))
     except Exception as exc:  # PDF dañado o ilegible
         reporte.update(estado="error", observaciones=f"no se pudo leer: {exc}")
         return reporte, []
@@ -76,6 +80,9 @@ def procesar(fila: dict) -> tuple[dict, list[dict]]:
     if semana is None or not 1 <= semana <= 53 or (sem_archivo and abs(semana - sem_archivo) > 2):
         semana = sem_archivo or r.semana_gaceta
     anio = int(fila["anio_pagina"])
+    if (fila["enfermedad"], anio, semana) in OTRA_DEFINICION:
+        reporte.update(semana=semana, estado="descartada", observaciones="cuenta casos notificados, no confirmados")
+        return reporte, []
     obs = []
     if r.anio and r.anio != anio:
         obs.append(f"el texto menciona {r.anio}")

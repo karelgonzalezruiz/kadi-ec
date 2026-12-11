@@ -18,11 +18,13 @@ from dataclasses import dataclass, field
 
 import pdfplumber
 
-from ingestion.comun.provincias import buscar_al_inicio, normalizar
+from ingestion.comun.provincias import NOMBRE, buscar_al_inicio, normalizar
 
 ENTERO = re.compile(r"^\d{1,3}(?:\.\d{3})*$")
 DECIMAL = re.compile(r"^\d{1,3}(?:\.\d{3})*,\d+$")
 TITULO_TABLA = re.compile(r"PROVINCIA")
+NOMBRE_NORMAL = {cod: normalizar(nombre) for cod, nombre in NOMBRE.items()}
+VERIFICADA = "= "  # marca de las filas cuya suma coincide con el total impreso
 
 
 @dataclass
@@ -88,6 +90,14 @@ def leer_fila(linea: str) -> Fila | None:
         return None
     total, partes = res
     return Fila(cod, total, partes)
+
+
+def leer_fila_verificada(linea: str) -> Fila | None:
+    """Fila de una tabla ya comprobada contra su total (ver filas_verificadas)."""
+    if not linea.startswith(VERIFICADA):
+        return None
+    cod, resto = buscar_al_inicio(linea[len(VERIFICADA):])
+    return Fila(cod, a_entero(resto), [a_entero(resto)])
 
 
 def a_decimal(token: str) -> float:
@@ -205,6 +215,20 @@ class DengueTablaTasas(DengueTablaCasos):
         return propias or super().paginas_candidatas(texto_paginas)
 
 
+class LeptospirosisTablaVerificada(Estrategia):
+    """Gacetas de 2020 y 2021 con una sola columna de casos: en la fila no hay una suma que
+    comprobar, así que la tabla solo vale si sus provincias suman el total impreso."""
+    nombre = "leptospirosis_tabla_verificada"
+    enfermedad = "leptospirosis"
+    lector = staticmethod(leer_fila_verificada)
+
+    def aplica(self, texto_paginas):
+        return any("LEPTOSPIROSIS" in t and VERIFICADA in t for t in texto_paginas)
+
+    def paginas_candidatas(self, texto_paginas):
+        return [i for i, t in enumerate(texto_paginas) if "LEPTOSPIROSIS" in t]
+
+
 class LeptospirosisTablaCasos(Estrategia):
     """Gacetas zoonóticas: tabla 'casos de leptospirosis por provincia'."""
     nombre = "leptospirosis_tabla_casos"
@@ -217,14 +241,18 @@ class LeptospirosisTablaCasos(Estrategia):
         return [i for i, t in enumerate(texto_paginas) if "LEPTOSPIROSIS" in t] or list(range(len(texto_paginas)))
 
 
+def suma(r: Resultado) -> float:
+    return sum(f.total for f in r.filas.values())
+
+
 ESTRATEGIAS = {
     "dengue": [DengueTablaCasos(), DengueTablaTasas()],
-    "leptospirosis": [LeptospirosisTablaCasos()],
+    "leptospirosis": [LeptospirosisTablaCasos(), LeptospirosisTablaVerificada()],
 }
 TABLA_COMPLETA = 22
 
 
-def extraer(enfermedad: str, texto_paginas: list[str]) -> Resultado | None:
+def extraer(enfermedad: str, texto_paginas: list[str], anio: int | None = None) -> Resultado | None:
     """Fábrica: aplica las estrategias que reconocen el documento y se queda con la
     que lee más provincias. Una tabla de casos casi completa gana de inmediato."""
     resultados = []
@@ -235,7 +263,14 @@ def extraer(enfermedad: str, texto_paginas: list[str]) -> Resultado | None:
         if e.lector is leer_fila and len(r.filas) >= TABLA_COMPLETA:
             return r
         resultados.append(r)
-    return max(resultados, key=lambda r: len(r.filas), default=None)
+    verificada = next((r for r in resultados if r.filas and r.estrategia == LeptospirosisTablaVerificada.nombre), None)
+    otras = [r for r in resultados if r.estrategia != LeptospirosisTablaVerificada.nombre]
+    mejor = max(otras, key=lambda r: len(r.filas), default=None)
+    # La comprobada gana si no baja el total: en las gacetas con varias columnas puede cuadrar
+    # la de la semana y no la del acumulado. Las de una sola columna son de 2020 a 2022.
+    if verificada and (suma(verificada) >= suma(mejor) if mejor and mejor.filas else anio is not None and anio <= 2022):
+        return verificada
+    return mejor
 
 
 # ---------- Metadatos de la gaceta ----------
@@ -337,6 +372,45 @@ def lineas_por_caracteres(chars: list[dict], x_min: float, x_max: float, y_min: 
     return lineas
 
 
+def filas_verificadas(palabras: list[dict]) -> list[str]:
+    """Filas 'PROVINCIA casos' de las tablas cuya suma coincide con su fila TOTAL.
+
+    Se ubican por coordenadas (nombres en la columna de TOTAL, números en la columna de cada
+    total) para no confundirlas con las etiquetas del mapa. Vale la última columna que cuadra.
+    """
+    for tot in (w for w in palabras if w["text"] == "TOTAL"):
+        fila_total = [w for w in palabras if ENTERO.match(w["text"]) and abs(w["top"] - tot["top"]) < 4
+                      and tot["x1"] < w["x0"] < tot["x1"] + 260]
+        nombres = []
+        for w in palabras:
+            if w["top"] >= tot["top"] or not -45 < w["x0"] - tot["x0"] < 12:  # TOTAL a veces va centrado
+                continue
+            linea = " ".join(o["text"] for o in sorted(
+                (o for o in palabras if abs(o["top"] - w["top"]) < 3 and w["x0"] <= o["x0"] < w["x0"] + 170),
+                key=lambda o: o["x0"]))
+            encontrado = buscar_al_inicio(linea)
+            if encontrado:
+                nombres.append((w["top"], encontrado[0]))
+        # solo la tabla de este total: las filas seguidas hacia arriba
+        propias: dict[str, float] = {}
+        limite = tot["top"]
+        for top, cod in sorted(nombres, reverse=True):
+            if limite - top > 45 or cod in propias:
+                break
+            propias[cod], limite = top, top
+        for celda in sorted(fila_total, key=lambda w: -w["x0"]):
+            centro = (celda["x0"] + celda["x1"]) / 2
+            columna = [w for w in palabras if ENTERO.match(w["text"]) and abs((w["x0"] + w["x1"]) / 2 - centro) < 9]
+            valores = {}
+            for cod, top in propias.items():
+                cerca = min((w for w in columna if abs(w["top"] - top) < 9), key=lambda w: abs(w["top"] - top), default=None)
+                if cerca:
+                    valores[cod] = a_entero(cerca["text"])
+            if len(valores) >= 2 and sum(valores.values()) == a_entero(celda["text"]):
+                return [f"{VERIFICADA}{NOMBRE_NORMAL[cod]} {v}" for cod, v in valores.items()]
+    return []
+
+
 def texto_de_pagina(pagina) -> str:
     """Texto normal de la página más, si hay tabla por provincia, sus filas sin el ruido del mapa."""
     texto = normalizar(pagina.extract_text() or "")
@@ -350,6 +424,8 @@ def texto_de_pagina(pagina) -> str:
         x_min = cab["x0"] - 6 if cab else 0
         y_min = min(tot["top"], cab["top"] if cab else tot["top"]) - 2
         extra.extend(lineas_por_caracteres(pagina.chars, x_min, tot["x1"] + 6, y_min))
+    if "LEPTOSPIROSIS" in texto:
+        extra.extend(filas_verificadas(palabras))
     if extra:
         texto = "\n".join(extra) + "\n" + texto
     return texto

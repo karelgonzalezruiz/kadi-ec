@@ -18,6 +18,7 @@ import static org.apache.spark.sql.functions.when;
 
 import ec.kadi.batch.Contexto;
 import ec.kadi.batch.fuentes.Poblacion;
+import ec.kadi.common.Brotes;
 import org.apache.spark.sql.Column;
 import org.apache.spark.sql.Dataset;
 import org.apache.spark.sql.Row;
@@ -79,7 +80,7 @@ public final class Variables extends Etapa {
                 .withColumn("agua_imputada", col("agua_confiable").isNull().and(col("agua_estancada_pct").isNotNull()))
                 .drop("agua_confiable", "agua_pct")
                 .withColumn("brote", when(col("casos").isNull().or(col("umbral").isNull()), lit(null))
-                        .when(col("casos").gt(col("umbral")).and(col("casos").geq(1)), lit(1))
+                        .when(col("casos").gt(col("umbral")).and(col("casos").geq(Brotes.MINIMO_CASOS)), lit(1))
                         .otherwise(lit(0)));
 
         for (int k = 1; k <= 4; k++) {

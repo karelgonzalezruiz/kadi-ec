@@ -118,7 +118,7 @@ El script compila `kadi-core`, copia el jar a `dist/` y lo ejecuta en Spark con 
 |---|---|
 | `casos_semanales` | Casos de dengue y leptospirosis por provincia y semana (particionado por `anio` y `semana`) |
 | `ambiente_semanal` | Temperatura, humedad, lluvia y agua estancada por provincia y semana (particionado por `anio` y `semana`) |
-| `canal_endemico` | Umbral de brote (media + 2 desviaciones estándar) por enfermedad, provincia y semana |
+| `canal_endemico` | Umbral de brote (media + 2 desviaciones estándar) por enfermedad, provincia y semana; además, hacen falta al menos 2 casos |
 | `features` | Tabla de variables del modelo (particionada por `anio` y `semana`) |
 | `validacion_opendengue` | Total anual de dengue frente a OpenDengue |
 
@@ -150,7 +150,7 @@ Deja en HDFS:
 | Carpeta | Contenido |
 |---|---|
 | `/models/<enfermedad>/h<horizonte>/<modelo>` | `PipelineModel` de producción (uno, o tres si gana el ensamble) |
-| `/models/elegidos` | Modelo, umbral, componentes y variables más importantes de cada combinación (JSON) |
+| `/models/elegidos` | Modelo, umbral, calibración, componentes y variables más importantes de cada combinación (JSON) |
 | `/models/lineal` | Regresión logística de producción como datos, para explicar predicciones y simular escenarios |
 | `/models/metricas`, `/models/metricas_csv` | Recall, precisión, F1, F2, AUC ROC, AUC PR, tasa de alertas y anticipación de todos los modelos |
 | `/models/ajustes_csv` | AUC PR de validación de cada configuración probada |
@@ -237,7 +237,7 @@ Ningún texto puede traer cifras inventadas: la API compara cada número que esc
 | `/suscribir`, `/cancelar` | Recibir los avisos en ese chat o dejar de recibirlos. Cualquiera puede suscribirse; el chat de `TELEGRAM_CHAT_ID` los recibe siempre. Solo se guarda el id del chat, y se borra al cancelar |
 | `/ayuda` | Qué puede hacer el bot |
 
-El bot avisa cuando una provincia **pasa** a riesgo alto de brote (no repite mientras siga en alto, y la primera semana que recibe de cada provincia solo le sirve de referencia). Los mensajes los redacta Qwen en lenguaje simple, con fechas en vez de números de semana y sin detalles internos del modelo; cada cifra se verifica contra los datos, con la explicación redactada, y responde `/riesgo`, `/alertas`, `/explica <provincia>` y `/ayuda`. Usa *long polling*, así que no necesita una URL pública. El token vive solo en `.env`, que no se sube a git.
+El bot avisa cuando una provincia **pasa** a riesgo alto de brote y, con un mensaje más suave, cuando sube de bajo a medio (no repite mientras siga igual, y la primera semana que recibe de cada provincia solo le sirve de referencia). Los mensajes los redacta Qwen en lenguaje simple, con fechas en vez de números de semana y sin detalles internos del modelo; cada cifra se verifica contra los datos, con la explicación redactada, y responde `/riesgo`, `/alertas`, `/explica <provincia>` y `/ayuda`. Usa *long polling*, así que no necesita una URL pública. El token vive solo en `.env`, que no se sube a git.
 
 ## 10. Integración continua
 

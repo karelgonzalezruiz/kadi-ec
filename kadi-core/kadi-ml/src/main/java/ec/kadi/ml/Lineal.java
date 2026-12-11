@@ -46,8 +46,8 @@ final class Lineal {
     private Lineal() {
     }
 
-    static Row exportar(String enfermedad, int horizonte, double umbral, PipelineModel modelo,
-                        Dataset<Row> entrenamiento) {
+    static Row exportar(String enfermedad, int horizonte, double umbral, Calibracion calibracion,
+                        PipelineModel modelo, Dataset<Row> entrenamiento) {
         Transformer[] etapas = modelo.stages();
         ImputerModel imputer = (ImputerModel) etapas[0];
         StringIndexerModel indexador = (StringIndexerModel) etapas[1];
@@ -55,7 +55,9 @@ final class Lineal {
 
         String[] numericas = Datos.NUMERICAS;
         String[] regiones = indexador.labelsArray()[0];
-        double[] coef = lr.coefficients().toArray();
+        // calibrar es z' = a + b·z, así que basta con corregir el intercepto y los coeficientes
+        double[] coef = Arrays.stream(lr.coefficients().toArray()).map(c -> calibracion.b() * c).toArray();
+        double intercepto = calibracion.a() + calibracion.b() * lr.intercept();
         // OneHotEncoder descarta la última categoría (la de valores desconocidos de handleInvalid=keep)
         if (coef.length != numericas.length + regiones.length) {
             throw new IllegalStateException("Coeficientes inesperados: " + coef.length + " para "
@@ -78,6 +80,6 @@ final class Lineal {
         for (int j = 0; j < regiones.length; j++) {
             porRegion.add(RowFactory.create(regiones[j], coef[numericas.length + j]));
         }
-        return RowFactory.create(enfermedad, horizonte, umbral, lr.intercept(), variables, porRegion);
+        return RowFactory.create(enfermedad, horizonte, umbral, intercepto, variables, porRegion);
     }
 }

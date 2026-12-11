@@ -1,5 +1,6 @@
 package ec.kadi.streaming;
 
+import ec.kadi.ml.Calibracion;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -54,7 +55,10 @@ public final class StreamingApp {
             }
             ModeloCargado m = new ModeloCargado(
                     r.getAs("enfermedad"), ((Number) r.getAs("horizonte")).intValue(), r.getAs("modelo"),
-                    ((Number) r.getAs("umbral")).doubleValue(), componentes,
+                    ((Number) r.getAs("umbral")).doubleValue(),
+                    new Calibracion(((Number) r.getAs("calibracion_a")).doubleValue(),
+                            ((Number) r.getAs("calibracion_b")).doubleValue()),
+                    componentes,
                     ModeloCargado.factores(r.getAs("importancias")));
             modelos.add(m);
             System.out.printf("[kadi-streaming] modelo %s h%d: %s, umbral %.2f%n",

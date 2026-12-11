@@ -9,6 +9,7 @@ import static org.apache.spark.sql.functions.struct;
 import static org.apache.spark.sql.functions.to_json;
 import static org.apache.spark.sql.functions.when;
 
+import ec.kadi.common.Brotes;
 import ec.kadi.common.Provincias;
 import ec.kadi.ml.Datos;
 import ec.kadi.ml.Entrenamiento;
@@ -198,7 +199,7 @@ final class ProcesadorLote implements VoidFunction2<Dataset<Row>, Long> {
                 String cod = p.getString(0);
                 int anio = p.getInt(1);
                 int se = p.getInt(2);
-                double prob = Math.round(p.getDouble(3) * 10_000) / 10_000.0;
+                double prob = Math.round(m.calibracion().aplicar(p.getDouble(3)) * 10_000) / 10_000.0;
                 Map<String, Double> deLaSemana = probabilidadesPorSemana.computeIfAbsent(
                         m.enfermedad() + "|" + m.horizonte() + "|" + anio + "|" + se, k -> new HashMap<>());
                 deLaSemana.put(cod, prob);
@@ -255,7 +256,7 @@ final class ProcesadorLote implements VoidFunction2<Dataset<Row>, Long> {
                 .withColumn("agua_estancada_pct", coalesce(col("agua_k"), col("agua_estancada_pct")))
                 .withColumn("tasa_100k", round(col("casos").divide(col("poblacion")).multiply(100_000), 4))
                 .withColumn("brote", when(col("umbral").isNull(), lit(null))
-                        .when(col("casos").gt(col("umbral")).and(col("casos").geq(1)), lit(1))
+                        .when(col("casos").gt(col("umbral")).and(col("casos").geq(Brotes.MINIMO_CASOS)), lit(1))
                         .otherwise(lit(0)))
                 .drop("casos_k", "temp_k", "humedad_k", "lluvia_k", "agua_k");
     }
