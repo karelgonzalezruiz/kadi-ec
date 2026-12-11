@@ -6,6 +6,7 @@ import static org.apache.spark.sql.functions.count;
 import static org.apache.spark.sql.functions.first;
 import static org.apache.spark.sql.functions.lag;
 import static org.apache.spark.sql.functions.last;
+import static org.apache.spark.sql.functions.least;
 import static org.apache.spark.sql.functions.lit;
 import static org.apache.spark.sql.functions.max;
 import static org.apache.spark.sql.functions.percentile_approx;
@@ -31,10 +32,12 @@ import org.apache.spark.sql.expressions.WindowSpec;
  *   <li>si hay varias gacetas para la misma semana, se queda con una: primero las de
  *       conteos sobre las de tasas, luego la de fecha de corte más reciente y luego la de
  *       mayor acumulado;</li>
- *   <li>las tasas por 100 mil habitantes (dengue 2025) se convierten a casos con la
- *       población y el año se marca como estimado;</li>
+ *   <li>las tasas por 100 mil habitantes (dengue en 2025 e inicio de 2026) se convierten a
+ *       casos con la población y el año se marca como estimado;</li>
  *   <li>una provincia ausente en una gaceta que sí existe tiene acumulado 0 (las tablas
  *       solo listan provincias con casos);</li>
+ *   <li>un valor de una provincia que contradice al resto de su año se trata como semana sin
+ *       dato (ver {@link #sinValoresErrados});</li>
  *   <li>el acumulado no puede bajar dentro del año: si el MSP revisa a la baja, se conserva
  *       el máximo anterior y la semana se marca como revisión;</li>
  *   <li>las semanas sin gaceta se interpolan linealmente entre acumulados conocidos (la
@@ -45,6 +48,19 @@ import org.apache.spark.sql.expressions.WindowSpec;
 public final class CasosMsp implements FuenteSemanal {
 
     private static final int ANIO_INICIO = 2020;
+
+    /**
+     * Razón entre el total de casos que declara el MSP en el texto de la gaceta y el que resulta
+     * de aplicar sus tasas a la población de 2020. Es estable dentro de cada año (por ejemplo, 25 889
+     * frente a 24 408 en la SE 23 y 37 840 frente a 35 668 en la SE 53 de 2025): el MSP usa la
+     * población del año. Sin este ajuste, el paso de tasas a conteos en la SE 31 de 2026 se vería
+     * como un salto de unos 2 000 casos en una semana.
+     */
+    private static final double AJUSTE_2025 = 1.061;
+    private static final double AJUSTE_2026 = 1.072;
+
+    /** Acumulado mínimo para juzgar una caída: con pocos casos, una revisión normal parece grande. */
+    private static final int MINIMO_CAIDA = 10;
 
     @Override
     public String nombre() {
@@ -65,7 +81,8 @@ public final class CasosMsp implements FuenteSemanal {
                 // tasas por 100 mil habitantes convertidas a casos
                 .join(ctx.poblacion().select("cod_provincia", "poblacion"), "cod_provincia")
                 .withColumn("acum_gaceta", when(col("tipo_valor").equalTo("tasa_100k"),
-                        col("valor").multiply(col("poblacion")).divide(100_000)).otherwise(col("valor")));
+                        col("valor").multiply(col("poblacion")).multiply(ajustePoblacion()).divide(100_000))
+                        .otherwise(col("valor")));
 
         Dataset<Row> elegidas = elegirGaceta(sinGacetasIncoherentes(crudo));
 
@@ -87,7 +104,7 @@ public final class CasosMsp implements FuenteSemanal {
         WindowSpec hastaAqui = anio.rowsBetween(Window.unboundedPreceding(), Window.currentRow());
         WindowSpec desdeAqui = anio.rowsBetween(Window.currentRow(), Window.unboundedFollowing());
 
-        Dataset<Row> conocidos = malla
+        Dataset<Row> conocidos = sinValoresErrados(malla)
                 .withColumn("max_acum", max("acum_obs").over(hastaAqui))
                 .withColumn("conocido", when(col("acum_obs").isNotNull(), col("max_acum")))
                 .withColumn("revision", coalesce(
@@ -132,12 +149,28 @@ public final class CasosMsp implements FuenteSemanal {
      *   <li>queda más de un 10 % por debajo de la mediana de las tres anteriores (tablas
      *       leídas a medias o que solo listan algunas provincias).</li>
      * </ul>
-     * Las semanas descartadas se tratan como semanas sin gaceta y se interpolan.
+     * Las semanas descartadas se tratan como semanas sin gaceta y se interpolan. Si a una
+     * gaceta le falta una provincia, su total se completa con el menor de los valores vecinos de
+     * esa provincia: sin eso, una fila sin leer (Guayas en 2025) hacía descartar gacetas buenas.
      */
     private static Dataset<Row> sinGacetasIncoherentes(Dataset<Row> crudo) {
-        Dataset<Row> totales = crudo
+        WindowSpec provincia = Window.partitionBy("enfermedad", "anio", "cod_provincia").orderBy("semana", "archivo");
+        Column previo = last(col("acum_gaceta"), true).over(
+                provincia.rowsBetween(Window.unboundedPreceding(), -1));
+        Column siguiente = first(col("acum_gaceta"), true).over(
+                provincia.rowsBetween(1, Window.unboundedFollowing()));
+        Dataset<Row> totales = crudo.select("enfermedad", "anio", "semana", "archivo").distinct()
+                .crossJoin(crudo.select("cod_provincia").distinct())
+                .join(crudo.select("enfermedad", "anio", "semana", "archivo", "cod_provincia", "acum_gaceta"),
+                        new String[] {"enfermedad", "anio", "semana", "archivo", "cod_provincia"}, "left")
+                .withColumn("previo", previo)
+                .withColumn("siguiente", siguiente)
+                .withColumn("completo", coalesce(col("acum_gaceta"),
+                        when(col("previo").isNotNull().and(col("siguiente").isNotNull()),
+                                least(col("previo"), col("siguiente"))),
+                        lit(0.0)))
                 .groupBy("enfermedad", "anio", "semana", "archivo")
-                .agg(sum("acum_gaceta").as("total"));
+                .agg(sum("completo").as("total"));
         WindowSpec orden = Window.partitionBy("enfermedad", "anio").orderBy("semana", "total");
 
         Dataset<Row> sinAltas = totales
@@ -153,6 +186,45 @@ public final class CasosMsp implements FuenteSemanal {
         long descartadas = totales.count() - coherentes.count();
         System.out.println("[kadi-batch] gacetas descartadas por total incoherente: " + descartadas);
         return crudo.join(coherentes, new String[] {"enfermedad", "anio", "semana", "archivo"});
+    }
+
+    /**
+     * Borra los valores de una provincia que son errores de la gaceta y no revisiones, para que
+     * se interpolen:
+     * <ul>
+     *   <li><b>picos:</b> el acumulado supera por mucho al último del año (dengue en Carchi en
+     *       2023: 43 casos y después 1);</li>
+     *   <li><b>caídas pasajeras:</b> el acumulado baja a menos del 60 % y luego se recupera
+     *       (dengue en Galápagos en 2026: unos 300 casos, 1 caso en las SE 29 a 31 y 491 en la
+     *       32). Sin esto quedarían varias semanas en cero y un salto falso al final.</li>
+     * </ul>
+     */
+    private static Dataset<Row> sinValoresErrados(Dataset<Row> malla) {
+        WindowSpec anio = Window.partitionBy("enfermedad", "cod_provincia", "anio").orderBy("semana");
+        Dataset<Row> sinPicos = malla
+                .withColumn("ultimo", last(col("acum_obs"), true).over(
+                        anio.rowsBetween(Window.unboundedPreceding(), Window.unboundedFollowing())))
+                .withColumn("acum_obs", when(
+                        col("acum_obs").leq(col("ultimo").multiply(1.5).plus(5)), col("acum_obs")));
+        Column antes = coalesce(
+                max("acum_obs").over(anio.rowsBetween(Window.unboundedPreceding(), -1)), lit(0.0));
+        Column despues = coalesce(
+                max("acum_obs").over(anio.rowsBetween(1, Window.unboundedFollowing())), lit(0.0));
+        Dataset<Row> limpia = sinPicos
+                .withColumn("antes", antes)
+                .withColumn("despues", despues)
+                .withColumn("caida", col("antes").geq(MINIMO_CAIDA)
+                        .and(col("acum_obs").lt(col("antes").multiply(0.6)))
+                        .and(col("despues").geq(col("antes"))))
+                .withColumn("acum_obs", when(coalesce(col("caida"), lit(false)), lit(null))
+                        .otherwise(col("acum_obs")));
+        return limpia.drop("ultimo", "antes", "despues", "caida");
+    }
+
+    private static Column ajustePoblacion() {
+        return when(col("anio").equalTo(2025), AJUSTE_2025)
+                .when(col("anio").geq(2026), AJUSTE_2026)
+                .otherwise(1.0);
     }
 
     /** Una gaceta por enfermedad, año y semana. */

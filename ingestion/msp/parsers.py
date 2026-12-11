@@ -38,8 +38,9 @@ class Resultado:
     enfermedad: str
     anio: int | None
     semana_gaceta: int | None
-    semana_dato: int | None
+    semana_dato: int | None  # la del encabezado de la tabla
     fecha_corte: str | None
+    semana_portada: int | None
     estrategia: str
     pagina: int | None
     filas: dict[str, Fila] = field(default_factory=dict)
@@ -93,25 +94,41 @@ def a_decimal(token: str) -> float:
     return float(token.replace(".", "").replace(",", "."))
 
 
+def decimales(token: str) -> int:
+    return len(token.partition(",")[2])
+
+
 def leer_fila_tasas(linea: str) -> Fila | None:
-    """Fila con tasas por 100 mil habitantes (gacetas de 2025): el total es la suma de las tasas por tipo."""
+    """Fila con tasas por 100 mil habitantes (gacetas de 2025): el total es la suma de las tasas por tipo.
+
+    El total puede diferir de la suma por el redondeo de cada tasa, y en varias gacetas sale
+    cortado por el borde de la página ("1.979" por 1.979,34); ahí vale la suma de las partes.
+    """
     encontrado = buscar_al_inicio(linea)
     if not encontrado:
         return None
     cod, resto = encontrado
+    tokens = resto.split()
     valores = []
-    for tok in resto.split():
-        if DECIMAL.match(tok):
-            valores.append(a_decimal(tok))
-        elif ENTERO.match(tok):
-            break  # columnas de casos u otra tabla
-        else:
-            break
     acumulado = 0.0
-    for k, v in enumerate(valores):
-        if k >= 1 and v > 0 and abs(v - acumulado) <= 0.02 * max(1, k):
-            return Fila(cod, v, valores[:k], "tasa_100k")
+    for k, tok in enumerate(tokens):
+        if not DECIMAL.match(tok):
+            break  # columnas de casos, otra tabla o un total cortado
+        v = a_decimal(tok)
+        # cada tasa y el total vienen redondeados: el margen crece con el número de partes
+        margen = 0.02 if k < 2 else max(0.02 * k, 0.5 * (k + 1) / 10 ** decimales(tok) + 1e-6)
+        if k >= 1 and v > 0 and abs(v - acumulado) <= margen:
+            return Fila(cod, v, valores, "tasa_100k")
         acumulado += v
+        valores.append(v)
+    # total cortado por el borde: es el último texto de la fila y coincide con el inicio de la suma
+    cortado = tokens[-1].rstrip(",") if tokens else ""
+    partes = [a_decimal(t) for t in tokens[:-1] if DECIMAL.match(t)]
+    if partes and len(partes) == len(tokens) - 1 and (ENTERO.match(cortado) or DECIMAL.match(cortado)):
+        suma, total = sum(partes), a_decimal(cortado)
+        margen = 0.5 * len(partes) / 10 ** decimales(tokens[0]) + 1e-6
+        if decimales(cortado) < decimales(tokens[0]) and total - margen <= suma < total + 1 / 10 ** decimales(cortado) + margen:
+            return Fila(cod, round(suma, 2), partes, "tasa_100k")
     return None
 
 
@@ -134,6 +151,7 @@ class Estrategia(ABC):
             semana_gaceta=buscar_semana_gaceta(primera),
             semana_dato=None,
             fecha_corte=buscar_corte(primera),
+            semana_portada=buscar_semana_portada(primera),
             estrategia=self.nombre,
             pagina=None,
         )
@@ -149,7 +167,7 @@ class Estrategia(ABC):
         if mejor:
             res.pagina = mejor[0] + 1
             res.filas = mejor[1]
-            res.semana_dato = buscar_semana_tabla(texto_paginas[mejor[0]]) or res.semana_gaceta
+            res.semana_dato = buscar_semana_tabla(texto_paginas[mejor[0]])
         else:
             res.observaciones.append("sin tabla por provincia")
         res.total_nacional_texto = buscar_total_nacional(primera + "\n" + "\n".join(texto_paginas[1:3]), self.enfermedad)
@@ -180,6 +198,11 @@ class DengueTablaTasas(DengueTablaCasos):
     """Gacetas de 2025: la tabla por provincia solo trae tasas por 100 mil habitantes."""
     nombre = "dengue_tabla_tasas"
     lector = staticmethod(leer_fila_tasas)
+
+    def paginas_candidatas(self, texto_paginas):
+        # DCSA, DG y DSSA son las clases de dengue: hay tablas sin título, solo con ellas
+        propias = [i for i, t in enumerate(texto_paginas) if "DSSA" in t[:400] and "TASA" in t[:400]]
+        return propias or super().paginas_candidatas(texto_paginas)
 
 
 class LeptospirosisTablaCasos(Estrategia):
@@ -234,11 +257,25 @@ def buscar_semana_gaceta(texto: str) -> int | None:
     return None
 
 
+def buscar_semana_portada(texto: str) -> int | None:
+    """Semana que declara la portada. El MSP a veces publica la tabla con
+    el encabezado de la semana anterior, pero actualiza la portada."""
+    # solo la frase de la portada: el texto también menciona rangos y semanas de otros años
+    for patron in (r"CORRESPONDIENTE\s+A\s+LA\s+SEMANA\s+EPIDEMIOLOGICA\s*\(SE\)\s*(\d{1,2})", r"HASTA\s*LA\s*SEMANA\s*EPIDEMIOLOGICA\s*(\d{1,2})"):
+        m = re.search(patron, texto)
+        if m and 1 <= int(m.group(1)) <= 53:
+            return int(m.group(1))
+    return None
+
+
 def buscar_semana_tabla(texto: str) -> int | None:
-    """Última semana de la tabla: 'SE 01-51 SE 52' o 'SE 1 - 46 ... SE - 47'."""
-    m = re.search(r"SE\s*0?1\s*-\s*(\d{1,2})\s+SE\s*-?\s*(\d{1,2})", texto)
+    """Última semana de la tabla: 'SE 01-51 SE 52', 'SE 01-46 SE_47', 'SE 01-42 43 TOTAL'..."""
+    m = re.search(r"SE\s*0?1\s*-\s*(\d{1,2})\s+SE[\s_-]*(\d{1,2})", texto) or re.search(
+        r"SE\s*0?1\s*-\s*(\d{1,2})\s+(\d{1,2})\s+TOTAL", texto)
     if m:
-        return int(m.group(2))
+        previa, ultima = int(m.group(1)), int(m.group(2))
+        # si el PDF parte el número en dos ('SE 01-22 SE 2 3'), vale la que sigue a la anterior
+        return ultima if ultima > previa else previa + 1
     m = re.search(r"SE\s*0?1\s*-\s*(\d{1,2})", texto)
     if m:
         return int(m.group(1))
