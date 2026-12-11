@@ -14,9 +14,8 @@ import org.apache.spark.sql.Row;
 /**
  * Clima, lluvia y agua estancada por provincia y semana, desde 2020.
  *
- * <p>La lluvia sale de CHIRPS. La copia de CHIRPS en Earth Engine llega con meses de
- * retraso; para esas semanas se usa la precipitación de Open-Meteo reescalada a CHIRPS con
- * un factor por provincia, y se indica en {@code lluvia_fuente}.
+ * <p>La lluvia sale de CHIRPS. Si a una semana le falta, se usa la precipitación de Open-Meteo
+ * reescalada a CHIRPS con un factor por provincia, y se indica en {@code lluvia_fuente}.
  */
 public final class AmbienteSemanal extends Etapa {
 

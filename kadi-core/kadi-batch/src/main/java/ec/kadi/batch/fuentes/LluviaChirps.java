@@ -12,7 +12,8 @@ import org.apache.spark.sql.types.DataTypes;
 import org.apache.spark.sql.types.StructType;
 
 /**
- * Lluvia semanal de CHIRPS (Earth Engine), promediada sobre la provincia.
+ * Lluvia semanal de CHIRPS, promediada sobre la provincia. El histórico sale de Earth Engine y
+ * las semanas que todavía no tiene, de UCSB.
  *
  * <p>Si el archivo todavía no existe, devuelve una tabla vacía y la lluvia se toma de
  * Open-Meteo.
@@ -20,6 +21,7 @@ import org.apache.spark.sql.types.StructType;
 public final class LluviaChirps implements FuenteSemanal {
 
     static final String ARCHIVO = "chirps/lluvia_semanal.csv";
+    static final String RECIENTE = "chirps/lluvia_reciente.csv";
 
     @Override
     public String nombre() {
@@ -36,7 +38,17 @@ public final class LluviaChirps implements FuenteSemanal {
                     .add("semana", DataTypes.IntegerType)
                     .add("lluvia_chirps_mm", DataTypes.DoubleType));
         }
-        return ctx.csv(ARCHIVO)
+        Dataset<Row> historico = semanal(ctx, ARCHIVO);
+        if (!ctx.existeRaw(RECIENTE)) {
+            return historico;
+        }
+        Dataset<Row> nuevas = semanal(ctx, RECIENTE).join(historico,
+                new String[] {"cod_provincia", "anio", "semana"}, "left_anti");
+        return historico.unionByName(nuevas);
+    }
+
+    private static Dataset<Row> semanal(Contexto ctx, String archivo) {
+        return ctx.csv(archivo)
                 .select(
                         col("cod_provincia"),
                         col("anio").cast("int").as("anio"),

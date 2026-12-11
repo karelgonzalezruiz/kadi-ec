@@ -76,7 +76,7 @@ Opciones de la ingesta:
 
 ### Earth Engine
 
-La lluvia (CHIRPS) y el agua estancada (Sentinel-1) salen de Google Earth Engine, que pide una cuenta. Usamos el proyecto `kadi-sentinel`; para usar otro, cambia la variable `GEE_PROJECT`.
+El histórico de lluvia (CHIRPS) y el agua estancada (Sentinel-1) salen de Google Earth Engine, que pide una cuenta. Las últimas semanas de lluvia se bajan de UCSB, sin cuenta. Usamos el proyecto `kadi-sentinel`; para usar otro, cambia la variable `GEE_PROJECT`.
 
 ```bash
 .venv/Scripts/earthengine authenticate                      # en macOS y Linux: .venv/bin/
@@ -97,9 +97,9 @@ Descargamos las gacetas del MSP el 9 de diciembre de 2026. Son datos preliminare
 | Leptospirosis | 28 de noviembre de 2026 (semana 47) |
 | Agua estancada (Sentinel-1) | 5 de diciembre de 2026 (semana 48) |
 | Temperatura y humedad (Open-Meteo) | 2 de diciembre de 2026 |
-| Lluvia (CHIRPS) | 31 de octubre de 2026 (semana 43) |
+| Lluvia (CHIRPS) | 5 de diciembre de 2026 (semana 48) |
 
-CHIRPS tarda más de un mes en publicarse. Para noviembre usamos la lluvia de Open-Meteo, ajustada a la escala de CHIRPS en cada provincia.
+CHIRPS tarda más de un mes en publicar la versión definitiva. Hasta el 31 de octubre la tomamos de Earth Engine; desde ahí usamos los archivos preliminares de UCSB.
 
 ## Cómo funciona
 

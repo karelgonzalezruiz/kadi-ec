@@ -3,3 +3,5 @@ earthengine-api
 requests
 pandas
 pyarrow
+numpy
+pillow

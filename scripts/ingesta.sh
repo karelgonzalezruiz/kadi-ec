@@ -57,6 +57,8 @@ paso "Reporte de calidad de la extracción"
 if [ "$CON_GEE" = 1 ]; then
   paso "Lluvia CHIRPS (Earth Engine)"
   "$PY" -m ingestion.satelite.gee_semanal --fuente chirps
+  paso "Lluvia CHIRPS reciente (UCSB)"
+  "$PY" -m ingestion.satelite.chirps_ucsb
   paso "Agua estancada Sentinel-1 (Earth Engine)"
   "$PY" -m ingestion.satelite.gee_semanal --fuente sentinel1
 fi

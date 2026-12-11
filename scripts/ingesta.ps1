@@ -54,6 +54,8 @@ Ejecutar $py @("-m", "ingestion.validacion.reporte_msp")
 if ($ConEarthEngine) {
     Paso "Lluvia CHIRPS (Earth Engine)"
     Ejecutar $py @("-m", "ingestion.satelite.gee_semanal", "--fuente", "chirps")
+    Paso "Lluvia CHIRPS reciente (UCSB)"
+    Ejecutar $py @("-m", "ingestion.satelite.chirps_ucsb")
     Paso "Agua estancada Sentinel-1 (Earth Engine)"
     Ejecutar $py @("-m", "ingestion.satelite.gee_semanal", "--fuente", "sentinel1")
 }
