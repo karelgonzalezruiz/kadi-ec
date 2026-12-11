@@ -139,6 +139,22 @@ class ServicioAnalistaTest {
     }
 
     @Test
+    void noAceptaGeneralizacionesPorZona() {
+        modelo.respuestas.add(pide("riesgo_provincias", Map.of("enfermedad", "dengue")));
+        modelo.respuestas.add(MensajeChat.asistente("Todas las provincias del norte tienen riesgo alto o medio."));
+        modelo.respuestas.add(MensajeChat.asistente("El norte tiene riesgo alto."));
+
+        RespuestaAnalista r = analista.responder(List.of(MensajeChat.usuario("¿Qué provincia tiene más riesgo?"))).block();
+
+        assertFalse(r.verificada());
+        List<MensajeChat> tercero = modelo.recibidos.get(2);
+        assertEquals(ServicioAnalista.REESCRIBIR_GENERAL, tercero.get(tercero.size() - 1).contenido());
+        String datos = tercero.stream().filter(m -> "tool".equals(m.rol())).findFirst().orElseThrow().contenido();
+        assertTrue(datos.contains("En riesgo alto (1): Guayas.\nEn riesgo medio (1): Santo Domingo de los Tsáchilas.\n"
+                + "En riesgo bajo (0): ninguna."));
+    }
+
+    @Test
     void aceptaLaReescrituraCorrecta() {
         modelo.respuestas.add(MensajeChat.asistente("Hay 5 provincias en alerta."));
         modelo.respuestas.add(MensajeChat.asistente("No tengo ese dato sin consultar las herramientas."));

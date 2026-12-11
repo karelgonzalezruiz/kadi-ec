@@ -23,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -30,7 +31,7 @@ import reactor.core.publisher.Mono;
  * Chat analista: el modelo de lenguaje local responde preguntas sobre KADI consultando las
  * mismas vistas que el dashboard mediante herramientas de solo lectura (function calling).
  * Cada cifra de la respuesta se compara con los resultados de las herramientas y con la
- * pregunta; si alguna no aparece, se le pide reescribir una vez y, si insiste, la respuesta
+ * pregunta; si alguna no aparece o generaliza por zonas, se le pide reescribir una vez y, si insiste, la respuesta
  * sale marcada como no verificada.
  */
 public final class ServicioAnalista implements ConversarAnalista {
@@ -51,6 +52,8 @@ public final class ServicioAnalista implements ConversarAnalista {
             - Hay casos semanales por provincia desde 2020 hasta la última semana publicada por el MSP. Antes \
             de decir que no hay un dato, consulta una herramienta; solo si ella no lo trae, dilo.
             - Para totales de un año o comparar años usa casos_por_anio; para semanas recientes, serie_casos.
+            - No hables de zonas (norte, sur) ni generalices ("todas", "la mayoría"): nombra las provincias una por una.
+            - El pronóstico es a 2, 3 o 4 semanas: di siempre a cuántas, nunca "la próxima semana".
             - Si te preguntan algo ajeno a KADI, al dengue o a la leptospirosis en el Ecuador, explica que \
             solo puedes ayudar con eso.
             - Texto plano, sin tablas ni markdown; puedes usar guiones para listas.
@@ -59,6 +62,14 @@ public final class ServicioAnalista implements ConversarAnalista {
 
     static final String REESCRIBIR = "Tu respuesta tiene cifras que no aparecen en los resultados de las herramientas. "
             + "Reescríbela usando solo cifras que estén en esos resultados.";
+
+    static final String REESCRIBIR_GENERAL = "Tu respuesta generaliza sobre grupos de provincias (zonas, todas o la mayoría) o "
+            + "habla de la próxima semana, y los datos no dicen eso. Reescríbela nombrando solo provincias concretas con su "
+            + "nivel y diciendo a cuántas semanas es el pronóstico.";
+
+    /** Generalizaciones o plazos que los datos no respaldan y que revisar las cifras no detecta. */
+    private static final Pattern GENERALIZA = Pattern.compile(
+            "\\b(norte|sur|oriente|occidente|la mayoria|tod[oa]s? (?:las|el|los)|ninguna (?:otra )?provincia|proxima semana)\\b");
 
     static final String SIN_RESPUESTA = "No pude responder esa pregunta con los datos de KADI.";
 
@@ -163,10 +174,11 @@ public final class ServicioAnalista implements ConversarAnalista {
             if (texto.isBlank()) {
                 return Mono.just(new RespuestaAnalista(SIN_RESPUESTA, usadas, true, modelo.nombre()));
             }
-            boolean verificada = TextoExplicacion.soloCifrasDe(texto, datos.toString());
+            boolean generaliza = GENERALIZA.matcher(ServicioAvisos.normalizar(texto)).find();
+            boolean verificada = TextoExplicacion.soloCifrasDe(texto, datos.toString()) && !generaliza;
             if (!verificada && !reintento) {
                 mensajes.add(MensajeChat.asistente(texto));
-                mensajes.add(MensajeChat.usuario(REESCRIBIR));
+                mensajes.add(MensajeChat.usuario(generaliza ? REESCRIBIR_GENERAL : REESCRIBIR));
                 return turno(mensajes, datos, usadas, ronda, true);
             }
             return Mono.just(new RespuestaAnalista(texto, usadas, verificada, modelo.nombre()));
@@ -206,6 +218,12 @@ public final class ServicioAnalista implements ConversarAnalista {
             RiesgoProvincia p0 = lista.get(0);
             StringBuilder sb = new StringBuilder("Riesgo de brote de " + enf + " a " + h + " semanas, con datos de la semana "
                     + p0.semana() + " de " + p0.anio() + ":\n");
+            // el modelo de lenguaje agrupa mal las provincias: se le da el resumen por nivel ya hecho
+            for (String nivel : List.of("alto", "medio", "bajo")) {
+                List<String> enNivel = lista.stream().filter(p -> nivel.equals(p.nivel())).map(RiesgoProvincia::provincia).toList();
+                sb.append("En riesgo ").append(nivel).append(" (").append(enNivel.size()).append("): ")
+                        .append(enNivel.isEmpty() ? "ninguna" : String.join(", ", enNivel)).append(".\n");
+            }
             for (RiesgoProvincia p : lista) {
                 sb.append(p.ranking()).append(". ").append(p.provincia()).append(": riesgo ").append(p.nivel()).append(", ")
                         .append(TextoExplicacion.porcentaje(p.probabilidad()));
