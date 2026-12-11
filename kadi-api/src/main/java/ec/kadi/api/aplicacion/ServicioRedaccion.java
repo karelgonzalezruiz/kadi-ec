@@ -39,7 +39,8 @@ public final class ServicioRedaccion implements RedactarExplicacion {
         if (guardada != null) {
             return Mono.just(guardada);
         }
-        return redactor.redactar(TextoExplicacion.SISTEMA, TextoExplicacion.hechos(e), TextoExplicacion.plantilla(e))
+        return redactor.redactar(TextoExplicacion.SISTEMA, TextoExplicacion.hechos(e), TextoExplicacion.plantilla(e),
+                        texto -> TextoExplicacion.nivelCorrecto(texto, e.nivel()))
                 .map(t -> {
                     Redaccion r = new Redaccion(t.texto(), t.fuente(), t.modelo(), e);
                     if (Redaccion.OLLAMA.equals(t.fuente())) {

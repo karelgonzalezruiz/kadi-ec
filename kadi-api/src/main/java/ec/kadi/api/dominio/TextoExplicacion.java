@@ -34,6 +34,7 @@ public final class TextoExplicacion {
             - Un brote significa que la provincia tendrá más casos de lo normal para esa época del año; \
             no es el riesgo de que una persona se contagie.
             - Escribe un solo párrafo de 3 o 4 frases cortas, sin títulos, listas, emojis ni markdown.
+            - Si mencionas el nivel, escríbelo igual que en los hechos: riesgo alto, riesgo medio o riesgo bajo.
             - Empieza diciendo qué se espera y para qué fechas, con el porcentaje de probabilidad; \
             luego explica las razones principales; si hay algo que lo modera, dilo en una frase.
             - Cierra con la acción preventiva indicada en los hechos.
@@ -59,6 +60,15 @@ public final class TextoExplicacion {
     /** Acción preventiva general de la enfermedad. */
     public static String prevencion(String enfermedad) {
         return PREVENCION.getOrDefault(enfermedad, "reforzar la vigilancia");
+    }
+
+    private static final Pattern NIVEL = Pattern.compile(
+            "\\b(alto|medio|bajo)\\s+riesgo\\b|\\briesgo\\s+(?:es\\s+)?(alto|medio|bajo)\\b", Pattern.CASE_INSENSITIVE);
+
+    /** Falso si el texto le pone a la provincia un nivel de riesgo distinto del que tiene. */
+    public static boolean nivelCorrecto(String texto, String nivel) {
+        return NIVEL.matcher(texto).results()
+                .allMatch(m -> nivel.equalsIgnoreCase(m.group(1) != null ? m.group(1) : m.group(2)));
     }
 
     /** Hechos que recibe el modelo de lenguaje. */

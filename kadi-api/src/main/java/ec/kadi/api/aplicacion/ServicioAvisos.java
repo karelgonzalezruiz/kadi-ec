@@ -259,8 +259,7 @@ public final class ServicioAvisos implements AvisarAlertas {
                 .append("\n(con datos hasta el ").append(TextoExplicacion.fecha(inicio.plusDays(6))).append(")\n");
         for (RiesgoProvincia r : lista) {
             sb.append('\n').append(ICONOS.getOrDefault(r.nivel(), "")).append(' ').append(r.provincia())
-                    .append(": riesgo ").append(r.nivel()).append(" (")
-                    .append(TextoExplicacion.porcentaje(r.probabilidad())).append(')');
+                    .append(": riesgo ").append(r.nivel());
         }
         return sb.toString();
     }
@@ -313,7 +312,7 @@ public final class ServicioAvisos implements AvisarAlertas {
                         .next()
                         .flatMap(r -> redaccion.redactar(e, horizonte, r.codProvincia(), r.anio(), r.semana())
                                 .map(t -> ICONOS.getOrDefault(r.nivel(), "") + " " + mayuscula(e) + " en "
-                                        + r.provincia() + "\n" + t.texto())))
+                                        + r.provincia() + ": riesgo " + r.nivel() + "\n" + t.texto())))
                 .collectList()
                 .map(textos -> textos.isEmpty()
                         ? "No encontré la provincia \"" + provincia + "\". Revise cómo está escrita, por ejemplo: /explica Los Ríos"

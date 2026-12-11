@@ -230,7 +230,7 @@ Ningún texto puede traer cifras inventadas: la API compara cada número que esc
 
 | Comando | Respuesta |
 |---|---|
-| `/riesgo` | Las 5 provincias con más riesgo de dengue y las 5 de leptospirosis, con la semana del pronóstico |
+| `/riesgo` | Las 5 provincias con más riesgo de dengue y las 5 de leptospirosis, con su nivel (alto, medio o bajo) y la semana del pronóstico |
 | `/riesgo d`, `/riesgo l` | Solo dengue o solo leptospirosis |
 | `/explica Guayas` | Por qué la provincia tiene ese riesgo, redactado por Qwen (`/explica Guayas d` para una sola enfermedad); sirve para las 24 provincias, con o sin tildes |
 | `/alertas` | Provincias en riesgo alto según las últimas alertas, con el porcentaje y las dos razones que más pesan |

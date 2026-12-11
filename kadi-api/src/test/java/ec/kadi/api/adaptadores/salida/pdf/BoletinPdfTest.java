@@ -124,6 +124,8 @@ class BoletinPdfTest {
         assertTrue(plantilla.startsWith("Los casos de la semana son 1 % más que la semana anterior"), plantilla);
         assertTrue(TextoBoletin.comparaBien("889 casos, 32 % menos que a la misma fecha de 2025"));
         assertTrue(!TextoBoletin.comparaBien("889 casos, cifra inferior al 32% registrado"));
+        assertTrue(TextoExplicacion.nivelCorrecto("Guayas tiene riesgo medio de un brote", "medio"));
+        assertTrue(!TextoExplicacion.nivelCorrecto("Existe un alto riesgo de brote", "medio"));
         // los miles pueden venir con punto, espacio o espacio duro
         assertTrue(TextoExplicacion.soloCifrasDe("54.385 casos", "54" + (char) 0xA0 + "385 casos"));
         assertTrue(TextoExplicacion.soloCifrasDe("1.520 casos y 95,1 %", "1520 casos, 95,1 %"));
