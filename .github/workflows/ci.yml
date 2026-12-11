@@ -1,4 +1,4 @@
-# Integración continua: compila y prueba kadi-core y la API en cada push y pull request,
+# Integración continua: compila y prueba kadi-core, la API y la web en cada push y pull request,
 # valida el docker-compose y revisa la sintaxis de los scripts de ingesta.
 name: CI
 
@@ -60,6 +60,27 @@ jobs:
         with:
           name: pruebas-kadi-api
           path: kadi-api/build/reports/tests/
+
+  kadi-web:
+    name: kadi-web (React y Vite)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: kadi-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: kadi-web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Probar
+        run: npm test
+      - name: Compilar
+        run: npm run build
+      - name: Construir la imagen Docker
+        run: docker build -t kadi-web:ci .
 
   infraestructura:
     name: docker-compose e ingesta

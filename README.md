@@ -41,6 +41,7 @@ La primera vez descarga unos 3 GB de imágenes. Al arrancar se crean solas las c
 | Historial de Spark | http://localhost:18080 |
 | Kafka UI | http://localhost:8090 |
 | MLflow | http://localhost:5000 |
+| Web (landing y dashboard) | http://localhost:8082 |
 | API | http://localhost:8081 |
 | Kafka | `localhost:9094` |
 | PostgreSQL | `localhost:5432`, usuario y clave `kadi` |
@@ -205,6 +206,7 @@ kadi-ec/
 ├── scripts/                 # un script por etapa
 ├── kadi-core/               # batch, modelos, productores y streaming (Java)
 ├── kadi-api/                # API, bot de Telegram y boletín (Java)
+├── kadi-web/                # landing y dashboard (React, Vite y nginx)
 ├── informe/                 # figuras del informe
 └── docs/                    # logo y figuras
 ```

@@ -211,6 +211,16 @@ services:
       kafka:
         condition: service_healthy
 
+  # Landing y dashboard: nginx sirve la app y reenvía /api y /ws a la API.
+  web:
+    build: ./kadi-web
+    image: kadi-web:local
+    networks: [kadi]
+    ports:
+      - "8082:80"
+    depends_on:
+      - api
+
   # ---------- Extras (perfiles; ver COMPOSE_PROFILES en .env) ----------
   # Registro de experimentos del modelo (perfil "completo")
   mlflow:
