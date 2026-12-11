@@ -65,6 +65,11 @@ class ServicioAnalistaTest {
 
         @Override
         public Flux<RiesgoProvincia> riesgo(String enfermedad, int horizonte, Integer anio, Integer semana) {
+            if ("leptospirosis".equals(enfermedad)) {
+                // va una semana atrás del dengue
+                return Flux.just(new RiesgoProvincia("13", "Manabí", "costa", 2026, 44, horizonte, 0.3, "medio", 1, null,
+                        4.0, 0.2, 95.0, 80.0, 1.2));
+            }
             return Flux.just(
                     new RiesgoProvincia("09", "Guayas", "costa", 2026, 45, 3, 0.724, "alto", 1, null, 120.0, 2.6, 95.0, 80.0, 1.2),
                     new RiesgoProvincia("23", "Santo Domingo de los Tsáchilas", "costa", 2026, 45, 3, 0.41, "medio", 2, null,
@@ -121,7 +126,7 @@ class ServicioAnalistaTest {
         List<MensajeChat> segundo = modelo.recibidos.get(1);
         MensajeChat resultado = segundo.get(segundo.size() - 1);
         assertEquals("tool", resultado.rol());
-        assertTrue(resultado.contenido().startsWith("Riesgo de brote de dengue a 3 semanas, con datos de la semana 45 de 2026"));
+        assertTrue(resultado.contenido().startsWith("Riesgo de brote de dengue a 3 semanas, para la semana del 29 de noviembre al 5 de diciembre de 2026, con datos de la semana 45 de 2026"), resultado.contenido());
         assertTrue(resultado.contenido().contains("1. Guayas: riesgo alto, 72,4 %, 120 casos esa semana"));
     }
 
@@ -163,6 +168,18 @@ class ServicioAnalistaTest {
 
         assertTrue(r.verificada());
         assertEquals("No tengo ese dato sin consultar las herramientas.", r.respuesta());
+    }
+
+    @Test
+    void sinHorizontePedidoLlevaLasDosEnfermedadesALaMismaSemana() {
+        String lepto = analista.ejecutar(new LlamadaHerramienta("riesgo_provincias", Map.of("enfermedad", "leptospirosis")))
+                .block();
+        assertTrue(lepto.startsWith("Riesgo de brote de leptospirosis a 4 semanas, para la semana del 29 de noviembre al 5 de diciembre de 2026"), lepto);
+        String dengue = analista.ejecutar(new LlamadaHerramienta("riesgo_provincias", Map.of("enfermedad", "dengue"))).block();
+        assertTrue(dengue.startsWith("Riesgo de brote de dengue a 3 semanas, para la semana del 29 de noviembre al 5 de diciembre de 2026"), dengue);
+        String pedido = analista.ejecutar(new LlamadaHerramienta("riesgo_provincias",
+                Map.of("enfermedad", "leptospirosis", "horizonte", 2))).block();
+        assertTrue(pedido.startsWith("Riesgo de brote de leptospirosis a 2 semanas"), pedido);
     }
 
     @Test

@@ -7,7 +7,9 @@ import java.util.List;
 /**
  * Boletín epidemiológico semanal: una sección por enfermedad (dengue y leptospirosis), el mapa
  * de provincias y la fecha de emisión. La semana del boletín es la última con datos; cada
- * sección indica la suya, porque una enfermedad puede ir una semana atrasada.
+ * sección indica la suya, porque una enfermedad puede ir una semana atrasada. En ese caso su
+ * horizonte es una semana más largo, para que las dos pronostiquen la misma semana; {@code horizonte}
+ * es el de la enfermedad al día.
  */
 public record Boletin(int anio, int semana, int horizonte, List<Seccion> secciones, String geojson, Instant generado) {
 
@@ -24,6 +26,7 @@ public record Boletin(int anio, int semana, int horizonte, List<Seccion> seccion
             String enfermedad,
             int anio,
             int semana,
+            int horizonte,
             String resumen,
             String fuenteResumen,
             String modeloLenguaje,
@@ -41,7 +44,7 @@ public record Boletin(int anio, int semana, int horizonte, List<Seccion> seccion
         }
 
         /** Primer día de la semana del pronóstico. */
-        public LocalDate inicioPronostico(int horizonte) {
+        public LocalDate inicioPronostico() {
             return inicio().plusWeeks(horizonte);
         }
 
@@ -50,7 +53,7 @@ public record Boletin(int anio, int semana, int horizonte, List<Seccion> seccion
         }
 
         public Seccion conResumen(String texto, String fuente, String modelo) {
-            return new Seccion(enfermedad, anio, semana, texto, fuente, modelo, provincias, serie,
+            return new Seccion(enfermedad, anio, semana, horizonte, texto, fuente, modelo, provincias, serie,
                     comparacion, desempeno);
         }
     }

@@ -37,6 +37,10 @@ import reactor.core.publisher.Mono;
  * {@code /riesgo l} (leptospirosis), {@code /explica <provincia> [d|l]}, {@code /alertas},
  * {@code /suscribir}, {@code /cancelar} y {@code /ayuda}. Los avisos van al chat de vigilancia
  * (configuración) y a quienes se suscriban.
+ *
+ * <p>{@code /riesgo}, {@code /explica} y {@code /alertas} llevan las dos enfermedades a la misma semana de
+ * pronóstico ({@link Sincronia}). Los avisos automáticos, en cambio, siguen siempre el mismo horizonte:
+ * cada uno dice su semana, y cambiar de horizonte haría perder la comparación con el nivel anterior.
  */
 public final class ServicioAvisos implements AvisarAlertas {
 
@@ -253,15 +257,15 @@ public final class ServicioAvisos implements AvisarAlertas {
     }
 
     private Mono<String> riesgo(List<String> enfermedades) {
-        return Flux.fromIterable(enfermedades)
-                .concatMap(e -> consultas.riesgo(e, horizonte, null, null).take(PROVINCIAS_POR_ENFERMEDAD).collectList()
-                        .map(lista -> seccionRiesgo(e, lista)))
-                .collectList()
+        return Sincronia.horizontes(consultas, horizonte).flatMap(hs -> Flux.fromIterable(enfermedades)
+                .concatMap(e -> consultas.riesgo(e, hs.get(e), null, null).take(PROVINCIAS_POR_ENFERMEDAD).collectList()
+                        .map(lista -> seccionRiesgo(e, hs.get(e), lista)))
+                .collectList())
                 .map(secciones -> String.join("\n\n", secciones)
                         + "\n\nPara saber por qué: /explica y el nombre de la provincia.");
     }
 
-    private String seccionRiesgo(String enfermedad, List<RiesgoProvincia> lista) {
+    private String seccionRiesgo(String enfermedad, int h, List<RiesgoProvincia> lista) {
         String nombre = mayuscula(enfermedad);
         if (lista.isEmpty()) {
             return nombre + ": todavía no hay pronóstico.";
@@ -269,7 +273,7 @@ public final class ServicioAvisos implements AvisarAlertas {
         RiesgoProvincia primera = lista.get(0);
         LocalDate inicio = Semana.inicioDe(primera.anio(), primera.semana());
         StringBuilder sb = new StringBuilder(nombre).append(": riesgo de brote para la semana ")
-                .append(TextoExplicacion.rango(inicio.plusWeeks(horizonte))).append('\n');
+                .append(TextoExplicacion.rango(inicio.plusWeeks(h))).append('\n');
         for (RiesgoProvincia r : lista) {
             sb.append('\n').append(ICONOS.getOrDefault(r.nivel(), "")).append(' ').append(r.provincia())
                     .append(": riesgo ").append(r.nivel());
@@ -279,12 +283,13 @@ public final class ServicioAvisos implements AvisarAlertas {
 
     /**
      * Provincias que, según la última alerta del streaming de cada una, están en riesgo alto, cada una con
-     * su porcentaje, la semana del pronóstico y las dos razones que más pesan.
+     * su porcentaje, la semana del pronóstico y las dos razones que más pesan. Usa el mismo horizonte que
+     * {@code /riesgo}, para que las dos enfermedades hablen de la misma semana.
      */
     private Mono<String> alertasAltas() {
-        return alertas.recientes(null, null, ALERTAS_A_REVISAR)
-                .filter(a -> a.horizonteSemanas() == horizonte)
-                .collectList()
+        return Sincronia.horizontes(consultas, horizonte).flatMap(hs -> alertas.recientes(null, null, ALERTAS_A_REVISAR)
+                .filter(a -> a.horizonteSemanas() == hs.getOrDefault(a.enfermedad(), horizonte))
+                .collectList())
                 .flatMap(lista -> {
                     // la alerta más reciente de cada provincia y enfermedad, solo si sigue en alto
                     Map<String, Alerta> ultima = new LinkedHashMap<>();
@@ -329,14 +334,14 @@ public final class ServicioAvisos implements AvisarAlertas {
             return Mono.just("Dígame la provincia, por ejemplo: /explica Guayas (o /explica Guayas d para solo dengue)");
         }
         String buscada = normalizar(provincia);
-        return Flux.fromIterable(enfermedades)
-                .concatMap(e -> consultas.riesgo(e, horizonte, null, null)
+        return Sincronia.horizontes(consultas, horizonte).flatMap(hs -> Flux.fromIterable(enfermedades)
+                .concatMap(e -> consultas.riesgo(e, hs.get(e), null, null)
                         .filter(r -> r.codProvincia().equals(provincia) || normalizar(r.provincia()).contains(buscada))
                         .next()
-                        .flatMap(r -> redaccion.redactar(e, horizonte, r.codProvincia(), r.anio(), r.semana())
+                        .flatMap(r -> redaccion.redactar(e, hs.get(e), r.codProvincia(), r.anio(), r.semana())
                                 .map(t -> ICONOS.getOrDefault(r.nivel(), "") + " " + mayuscula(e) + " en "
                                         + r.provincia() + ": riesgo " + r.nivel() + "\n" + t.texto())))
-                .collectList()
+                .collectList())
                 .map(textos -> textos.isEmpty()
                         ? "No encontré la provincia \"" + provincia + "\". Revise cómo está escrita, por ejemplo: /explica Los Ríos"
                         : String.join("\n\n", textos));

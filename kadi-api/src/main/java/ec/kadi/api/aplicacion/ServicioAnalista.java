@@ -53,12 +53,13 @@ public final class ServicioAnalista implements ConversarAnalista {
             de decir que no hay un dato, consulta una herramienta; solo si ella no lo trae, dilo.
             - Para totales de un año o comparar años usa casos_por_anio; para semanas recientes, serie_casos.
             - No hables de zonas (norte, sur) ni generalices ("todas", "la mayoría"): nombra las provincias una por una.
-            - El pronóstico es a 2, 3 o 4 semanas: di siempre a cuántas, nunca "la próxima semana".
+            - El pronóstico es a 2, 3 o 4 semanas: di siempre para qué semana es (la que trae la herramienta), nunca "la próxima semana".
             - Si te preguntan algo ajeno a KADI, al dengue o a la leptospirosis en el Ecuador, explica que \
             solo puedes ayudar con eso.
             - Texto plano, sin tablas ni markdown; puedes usar guiones para listas.
             - No muestres detalles internos del modelo (umbral de alerta, coeficientes, nombres técnicos de variables) salvo que te los pregunten; explica con palabras simples.
-            - Si no te dicen la enfermedad, usa dengue; si no te dicen el horizonte, 3 semanas.""";
+            - Si no te dicen la enfermedad, usa dengue. Si no te dicen el horizonte, no lo pongas: el sistema elige \
+            el que lleva las dos enfermedades a la misma semana de pronóstico.""";
 
     static final String REESCRIBIR = "Tu respuesta tiene cifras que no aparecen en los resultados de las herramientas. "
             + "Reescríbela usando solo cifras que estén en esos resultados.";
@@ -190,8 +191,23 @@ public final class ServicioAnalista implements ConversarAnalista {
     Mono<String> ejecutar(LlamadaHerramienta llamada) {
         Map<String, Object> a = llamada.argumentos();
         String enf = enfermedad(a);
-        int h = entero(a, "horizonte", horizonte);
-        return switch (llamada.nombre()) {
+        return horizonte(llamada.nombre(), a, enf).flatMap(h -> ejecutar(llamada.nombre(), a, enf, h));
+    }
+
+    /**
+     * Horizonte de la consulta: el que se pidió o, si no se pidió ni se pidió una semana, el que lleva las
+     * dos enfermedades a la misma semana de pronóstico (como el bot y el boletín).
+     */
+    private Mono<Integer> horizonte(String herramienta, Map<String, Object> a, String enf) {
+        boolean usaPronostico = Set.of("riesgo_provincias", "explicar_riesgo", "simular_escenario").contains(herramienta);
+        if (!usaPronostico || a.get("horizonte") != null || a.get("anio") != null || a.get("semana") != null) {
+            return Mono.just(entero(a, "horizonte", horizonte));
+        }
+        return Sincronia.horizontes(consultas, horizonte).map(hs -> hs.getOrDefault(enf, horizonte));
+    }
+
+    private Mono<String> ejecutar(String nombre, Map<String, Object> a, String enf, int h) {
+        return switch (nombre) {
             case "riesgo_provincias" -> riesgo(enf, h, entero(a, "anio", null), entero(a, "semana", null));
             case "explicar_riesgo" -> provincia(enf, texto(a, "provincia"))
                     .flatMap(cod -> explicaciones.explicar(enf, h, cod, entero(a, "anio", null), entero(a, "semana", null)))
@@ -206,7 +222,7 @@ public final class ServicioAnalista implements ConversarAnalista {
                     .map(ServicioAnalista::simulacion);
             case "alertas_recientes" -> ultimasAlertas(a.containsKey("enfermedad") ? enf : null,
                     Math.min(30, Math.max(1, entero(a, "limite", 10))));
-            default -> Mono.error(new IllegalArgumentException("Herramienta desconocida: " + llamada.nombre()));
+            default -> Mono.error(new IllegalArgumentException("Herramienta desconocida: " + nombre));
         };
     }
 
@@ -216,7 +232,8 @@ public final class ServicioAnalista implements ConversarAnalista {
                 return "No hay predicciones de " + enf + " para esa semana.";
             }
             RiesgoProvincia p0 = lista.get(0);
-            StringBuilder sb = new StringBuilder("Riesgo de brote de " + enf + " a " + h + " semanas, con datos de la semana "
+            StringBuilder sb = new StringBuilder("Riesgo de brote de " + enf + " a " + h + " semanas, para la semana "
+                    + TextoExplicacion.rango(Semana.inicioDe(p0.anio(), p0.semana()).plusWeeks(h)) + ", con datos de la semana "
                     + p0.semana() + " de " + p0.anio() + ":\n");
             // el modelo de lenguaje agrupa mal las provincias: se le da el resumen por nivel ya hecho
             for (String nivel : List.of("alto", "medio", "bajo")) {
@@ -447,7 +464,7 @@ public final class ServicioAnalista implements ConversarAnalista {
 
     private static Map<String, Object> horizonte() {
         return Map.of("type", "integer", "enum", Enfermedades.HORIZONTES,
-                "description", "Semanas de anticipación del pronóstico (por defecto 3)");
+                "description", "Semanas de anticipación, solo si el usuario las pide");
     }
 
     private static Map<String, Object> entero(String descripcion) {

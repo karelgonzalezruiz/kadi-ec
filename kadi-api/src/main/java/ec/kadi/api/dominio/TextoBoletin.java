@@ -54,7 +54,7 @@ public final class TextoBoletin {
      * Hechos que recibe el modelo de lenguaje para el análisis. El acumulado y la comparación con
      * el año pasado se dejan fuera: ya están en los puntos clave y el análisis no los repite.
      */
-    public static String hechos(Boletin.Seccion s, int horizonte) {
+    public static String hechos(Boletin.Seccion s) {
         Comparacion c = s.comparacion();
         StringBuilder sb = new StringBuilder();
         sb.append("Enfermedad: ").append(nombre(s.enfermedad())).append('\n');
@@ -78,7 +78,7 @@ public final class TextoBoletin {
             sb.append("Provincias en brote esa semana (más casos de lo normal para la época): ")
                     .append(c.provinciasEnBrote()).append(" de 24\n");
         }
-        sb.append("Semana del pronóstico: ").append(TextoExplicacion.rango(s.inicioPronostico(horizonte))).append('\n');
+        sb.append("Semana del pronóstico: ").append(TextoExplicacion.rango(s.inicioPronostico())).append('\n');
         sb.append("Provincias en riesgo alto de brote: ").append(s.enNivel("alto")).append("; en riesgo medio: ")
                 .append(s.enNivel("medio")).append("; de 24\n");
         List<RiesgoProvincia> primeras = s.provincias().stream().limit(3).toList();
@@ -106,7 +106,7 @@ public final class TextoBoletin {
             java.util.regex.Pattern.CASE_INSENSITIVE);
 
     /** Análisis de respaldo, con los mismos datos que {@link #hechos}. */
-    public static String plantilla(Boletin.Seccion s, int horizonte) {
+    public static String plantilla(Boletin.Seccion s) {
         Comparacion c = s.comparacion();
         List<String> frases = new ArrayList<>();
         if (c.casos() != null && c.cambioSemanal() != null) {
@@ -120,7 +120,7 @@ public final class TextoBoletin {
         }
         List<RiesgoProvincia> primeras = s.provincias().stream().limit(3).toList();
         if (primeras.size() == 3) {
-            frases.add("Para la semana " + TextoExplicacion.rango(s.inicioPronostico(horizonte))
+            frases.add("Para la semana " + TextoExplicacion.rango(s.inicioPronostico())
                     + ", la probabilidad de brote es más alta en " + conProbabilidad(primeras.get(0)) + ", "
                     + conProbabilidad(primeras.get(1)) + " y " + conProbabilidad(primeras.get(2)) + ".");
         }
@@ -133,7 +133,7 @@ public final class TextoBoletin {
     }
 
     /** Tres frases con los datos de la semana: casos, acumulado del año y pronóstico. */
-    public static List<String> puntosClave(Boletin.Seccion s, int horizonte) {
+    public static List<String> puntosClave(Boletin.Seccion s) {
         Comparacion c = s.comparacion();
         String enfermedad = nombre(s.enfermedad());
         List<String> frases = new ArrayList<>();
@@ -170,7 +170,7 @@ public final class TextoBoletin {
         }
         long altas = s.enNivel("alto");
         long medias = s.enNivel("medio");
-        StringBuilder f = new StringBuilder("Para la semana ").append(TextoExplicacion.rango(s.inicioPronostico(horizonte)))
+        StringBuilder f = new StringBuilder("Para la semana ").append(TextoExplicacion.rango(s.inicioPronostico()))
                 .append(", ");
         if (altas == 0) {
             f.append("ninguna provincia tiene riesgo alto de brote");

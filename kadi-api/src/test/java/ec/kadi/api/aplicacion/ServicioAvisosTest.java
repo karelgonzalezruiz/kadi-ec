@@ -100,10 +100,13 @@ class ServicioAvisosTest {
         RedactarExplicacion sinExplicacion = (e, h, p, a, s) -> Mono.empty();
         ConsultarVigilancia consultas = (ConsultarVigilancia) java.lang.reflect.Proxy.newProxyInstance(
                 ConsultarVigilancia.class.getClassLoader(), new Class<?>[] {ConsultarVigilancia.class},
-                (proxy, metodo, argumentos) -> "riesgo".equals(metodo.getName())
-                        ? Flux.just(new RiesgoProvincia("09", "Guayas", "Costa", 2026, 48, 3, 0.87, "alto", 1, null,
-                                667.0, 15.0, 76.0, 40.0, 5.0))
-                        : null);
+                (proxy, metodo, argumentos) -> !"riesgo".equals(metodo.getName()) ? null
+                        // dengue llega a la semana 48; la leptospirosis va una atrás, en la 47
+                        : "dengue".equals(argumentos[0])
+                        ? Flux.just(new RiesgoProvincia("09", "Guayas", "Costa", 2026, 48, (int) argumentos[1], 0.87, "alto", 1,
+                                null, 667.0, 15.0, 76.0, 40.0, 5.0))
+                        : Flux.just(new RiesgoProvincia("13", "Manabí", "Costa", 2026, 47, (int) argumentos[1], 0.2,
+                                (int) argumentos[1] == 4 ? "medio" : "bajo", 1, null, 3.0, 0.2, 76.0, 40.0, 5.0)));
         return new ServicioAvisos(alertas, consultas, sinDatos, sinExplicacion, mensajeria, suscriptores, "123", 3,
                 Duration.ZERO);
     }
@@ -115,6 +118,26 @@ class ServicioAvisosTest {
         assertTrue(texto.startsWith("Dengue: riesgo de brote para la semana del 20 al 26 de diciembre de 2026\n\n"), texto);
         assertTrue(texto.contains("🔴 Guayas: riesgo alto"), texto);
         assertTrue(!texto.contains("datos") && !texto.contains("5 de diciembre"), texto);
+    }
+
+    @Test
+    void lasDosEnfermedadesHablanDeLaMismaSemanaAunqueUnaVayaAtrasada() {
+        String texto = servicio(Flux.empty()).responder("123", "/riesgo").block();
+        // leptospirosis, con datos de la semana 47, usa el pronóstico a 4 semanas: también el 20 de diciembre
+        assertTrue(texto.contains("Dengue: riesgo de brote para la semana del 20 al 26 de diciembre de 2026"), texto);
+        assertTrue(texto.contains("Leptospirosis: riesgo de brote para la semana del 20 al 26 de diciembre de 2026"), texto);
+        assertTrue(texto.contains("🟠 Manabí: riesgo medio"), texto);
+    }
+
+    @Test
+    void sinAtrasoCadaEnfermedadUsaElHorizonteNormal() {
+        java.time.LocalDate se48 = ec.kadi.api.dominio.Semana.inicioDe(2026, 48);
+        java.time.LocalDate se47 = ec.kadi.api.dominio.Semana.inicioDe(2026, 47);
+        java.time.LocalDate se46 = ec.kadi.api.dominio.Semana.inicioDe(2026, 46);
+        assertEquals(3, Sincronia.horizonte(3, se48, se48));
+        assertEquals(4, Sincronia.horizonte(3, se47, se48));
+        // dos semanas de atraso: no hay modelo a 5 semanas, así que se queda en 3
+        assertEquals(3, Sincronia.horizonte(3, se46, se48));
     }
 
     @Test
@@ -175,12 +198,16 @@ class ServicioAvisosTest {
             recientes.add(new Alerta("Provincia " + i, "0" + i, 2026, 48, "dengue", 3, 0.99 - i / 100.0, "alto", i,
                     List.of(), 10.0, "regresion_logistica", 0.5, "2026-12-10T00:00:00Z", null));
         }
-        recientes.add(new Alerta("Manabí", "13", 2026, 47, "leptospirosis", 3, 0.51, "alto", 1,
+        // leptospirosis va una semana atrás: cuenta su alerta a 4 semanas, la que apunta a la misma semana que el dengue
+        recientes.add(new Alerta("Manabí", "13", 2026, 47, "leptospirosis", 4, 0.51, "alto", 1,
+                List.of(), 6.0, "regresion_logistica", 0.5, "2026-12-10T00:00:00Z", null));
+        recientes.add(new Alerta("Esmeraldas", "08", 2026, 47, "leptospirosis", 3, 0.6, "alto", 1,
                 List.of(), 6.0, "regresion_logistica", 0.5, "2026-12-10T00:00:00Z", null));
 
         String texto = servicio(Flux.empty()).responder("123", "/alertas").block();
 
-        assertTrue(texto.contains("🔴 Manabí, leptospirosis"), texto);
+        assertTrue(texto.contains("🔴 Manabí, leptospirosis\nEs 51 % probable que haya un brote la semana del 20 al 26 de diciembre"), texto);
+        assertTrue(!texto.contains("Esmeraldas"), texto);
         assertTrue(texto.contains("También en riesgo alto de dengue: Provincia 7, Provincia 8."), texto);
         assertTrue(texto.length() < 4096, "cabe en un mensaje de Telegram");
     }

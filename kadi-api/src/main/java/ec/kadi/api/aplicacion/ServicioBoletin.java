@@ -14,6 +14,7 @@ import ec.kadi.api.dominio.puertos.entrada.GenerarBoletin;
 import ec.kadi.api.dominio.puertos.salida.GeneradorPdf;
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -56,7 +57,7 @@ public final class ServicioBoletin implements GenerarBoletin {
         return clave
                 .switchIfEmpty(Mono.error(new IllegalArgumentException("Todavía no hay predicciones")))
                 .flatMap(c -> Flux.fromIterable(Enfermedades.TODAS)
-                        .concatMap(e -> provincias(e, c).flatMap(p -> seccion(e, p)))
+                        .concatMap(e -> provincias(e, c).flatMap(p -> seccion(e, p, c)))
                         .collectList()
                         .filter(secciones -> !secciones.isEmpty())
                         .switchIfEmpty(Mono.error(new IllegalArgumentException(
@@ -78,22 +79,35 @@ public final class ServicioBoletin implements GenerarBoletin {
                         .filter(l -> !l.isEmpty() && Semana.clave(l.get(0).anio(), l.get(0).semana()) <= clave));
     }
 
-    private Mono<Boletin.Seccion> seccion(String enfermedad, List<RiesgoProvincia> provincias) {
-        int anio = provincias.get(0).anio();
-        int semana = provincias.get(0).semana();
-        Mono<List<PuntoSerie>> serie = consultas.serie(enfermedad, horizonte, null, Semana.clave(anio - 1, 1),
-                Semana.clave(anio, semana)).collectList();
-        Mono<Optional<Metrica>> desempeno = consultas.metricas(enfermedad)
-                .filter(m -> m.horizonte() == horizonte && m.ganador() && "prueba".equals(m.conjunto()))
-                .next().map(Optional::of).defaultIfEmpty(Optional.empty());
-        return Mono.zip(serie, desempeno).flatMap(t -> {
-            List<PuntoSerie> puntos = t.getT1();
-            Boletin.Seccion borrador = new Boletin.Seccion(enfermedad, anio, semana, null, null, null, provincias,
-                    puntos.subList(Math.max(0, puntos.size() - SEMANAS_EN_GRAFICO), puntos.size()),
-                    Comparacion.de(puntos, anio, semana), t.getT2().orElse(null));
-            return redactor.redactar(TextoBoletin.SISTEMA, TextoBoletin.hechos(borrador, horizonte),
-                            TextoBoletin.plantilla(borrador, horizonte), TextoBoletin::comparaBien)
-                    .map(texto -> borrador.conResumen(texto.texto(), texto.fuente(), texto.modelo()));
+    /**
+     * Sección de una enfermedad. Si sus datos van atrasados respecto de la semana del boletín, usa el
+     * pronóstico con una semana más de horizonte, para que las dos apunten a la misma semana.
+     */
+    private Mono<Boletin.Seccion> seccion(String enfermedad, List<RiesgoProvincia> base, int clave) {
+        int anio = base.get(0).anio();
+        int semana = base.get(0).semana();
+        int alineado = Sincronia.horizonte(horizonte, Semana.inicioDe(anio, semana), Semana.inicioDe(clave / 100, clave % 100));
+        Mono<Map.Entry<Integer, List<RiesgoProvincia>>> elegido = alineado == horizonte
+                ? Mono.just(Map.entry(horizonte, base))
+                : consultas.riesgo(enfermedad, alineado, anio, semana).collectList()
+                        .map(l -> l.isEmpty() ? Map.entry(horizonte, base) : Map.entry(alineado, l));
+        return elegido.flatMap(e -> {
+            int h = e.getKey();
+            List<RiesgoProvincia> provincias = e.getValue();
+            Mono<List<PuntoSerie>> serie = consultas.serie(enfermedad, h, null, Semana.clave(anio - 1, 1),
+                    Semana.clave(anio, semana)).collectList();
+            Mono<Optional<Metrica>> desempeno = consultas.metricas(enfermedad)
+                    .filter(m -> m.horizonte() == h && m.ganador() && "prueba".equals(m.conjunto()))
+                    .next().map(Optional::of).defaultIfEmpty(Optional.empty());
+            return Mono.zip(serie, desempeno).flatMap(t -> {
+                List<PuntoSerie> puntos = t.getT1();
+                Boletin.Seccion borrador = new Boletin.Seccion(enfermedad, anio, semana, h, null, null, null, provincias,
+                        puntos.subList(Math.max(0, puntos.size() - SEMANAS_EN_GRAFICO), puntos.size()),
+                        Comparacion.de(puntos, anio, semana), t.getT2().orElse(null));
+                return redactor.redactar(TextoBoletin.SISTEMA, TextoBoletin.hechos(borrador),
+                                TextoBoletin.plantilla(borrador), TextoBoletin::comparaBien)
+                        .map(texto -> borrador.conResumen(texto.texto(), texto.fuente(), texto.modelo()));
+            });
         });
     }
 

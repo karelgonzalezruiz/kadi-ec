@@ -149,7 +149,6 @@ public final class BoletinPdf implements GeneradorPdf {
     // ---------------------------------------------------------------- página de cada enfermedad
 
     private void paginaEnfermedad(Lienzo l, Boletin b, Boletin.Seccion s) throws IOException {
-        int h = b.horizonte();
         float y = ALTO - BANDA - 32;
         l.texto(MARGEN, y, l.f.titulo, 16, PRINCIPAL, s.enfermedad().toUpperCase(Locale.ROOT));
         l.textoDerecha(ANCHO - MARGEN, y + 1, l.f.normal, 8.5f, GRIS, "Datos de la semana " + TextoExplicacion.rango(s.inicio()));
@@ -158,7 +157,7 @@ public final class BoletinPdf implements GeneradorPdf {
         y -= 24;
         l.texto(MARGEN, y, l.f.negrita, 10.5f, PRINCIPAL, "Puntos clave");
         y -= 14;
-        for (String frase : TextoBoletin.puntosClave(s, h)) {
+        for (String frase : TextoBoletin.puntosClave(s)) {
             l.rect(MARGEN + 1, y + 2.5f, 3.5f, 3.5f, PRINCIPAL);
             y = l.parrafo(MARGEN + 11, y, UTIL - 11, l.f.normal, 9, 12, TEXTO, frase) - 2;
         }
@@ -177,22 +176,22 @@ public final class BoletinPdf implements GeneradorPdf {
         // figura 1: mapa y provincias con más riesgo; el mapa toma el alto que deja libre el resto de la página
         y -= 10;
         String pieMapa = "Figura 1. Probabilidad de brote de " + s.enfermedad() + " por provincia para la semana "
-                + TextoExplicacion.rango(s.inicioPronostico(h)) + ". Los números señalan las cinco provincias "
+                + TextoExplicacion.rango(s.inicioPronostico()) + ". Los números señalan las cinco provincias "
                 + "con mayor probabilidad. Fuente: KADI, con casos del MSP, lluvia de CHIRPS, clima "
                 + "de Open-Meteo y agua estancada de Sentinel-1.";
         Lienzo medidor = l.medidor();
         float altoPie = -medidor.parrafo(MARGEN, 0, UTIL, l.f.cursiva, 7, 9, GRIS, pieMapa);
-        float altoInferior = -parteInferior(medidor, s, h, 0);
+        float altoInferior = -parteInferior(medidor, s, 0);
         float altoMapa = Math.max(140, Math.min(178, y - 12 - altoPie - altoInferior - FONDO_UTIL));
         float baseMapa = y - altoMapa;
         mapa(l, b.geojson(), s.provincias(), MARGEN, baseMapa, 262, altoMapa);
-        columnaRiesgo(l, s, h, MARGEN + 282, y - 8, altoMapa);
+        columnaRiesgo(l, s, MARGEN + 282, y - 8, altoMapa);
         y = l.parrafo(MARGEN, baseMapa - 12, UTIL, l.f.cursiva, 7, 9, GRIS, pieMapa);
-        parteInferior(l, s, h, y);
+        parteInferior(l, s, y);
     }
 
     /** Figura 2, qué hacer según el nivel y confiabilidad; devuelve la coordenada y final. */
-    private float parteInferior(Lienzo l, Boletin.Seccion s, int h, float y) throws IOException {
+    private float parteInferior(Lienzo l, Boletin.Seccion s, float y) throws IOException {
         // figura 2: casos nacionales de las últimas semanas
         y -= 8;
         float altoGrafico = 54;
@@ -256,13 +255,13 @@ public final class BoletinPdf implements GeneradorPdf {
         return y - alto;
     }
 
-    private void columnaRiesgo(Lienzo l, Boletin.Seccion s, int horizonte, float x, float y, float alto)
+    private void columnaRiesgo(Lienzo l, Boletin.Seccion s, float x, float y, float alto)
             throws IOException {
         float piso = y - alto + 4;
         float ancho = ANCHO - MARGEN - x;
         l.texto(x, y, l.f.normal, 7.5f, GRIS, "Riesgo de brote para la semana");
         y = l.parrafo(x, y - 11, ancho, l.f.negrita, 9, 11.5f, PRINCIPAL,
-                capital(TextoExplicacion.rango(s.inicioPronostico(horizonte))));
+                capital(TextoExplicacion.rango(s.inicioPronostico())));
         y -= 4;
         for (String nivel : List.of("alto", "medio", "bajo")) {
             long n = s.enNivel(nivel);
@@ -411,7 +410,7 @@ public final class BoletinPdf implements GeneradorPdf {
         l.linea(MARGEN, y - 8, ANCHO - MARGEN, y - 8, PRINCIPAL, 0.8f);
         y = tabla(l, b, y - 36);
         y = l.parrafo(MARGEN, y - 4, UTIL, l.f.cursiva, 7, 9, GRIS, "Tabla 1. Casos notificados en la semana de los datos "
-                + "y probabilidad de brote para la semana del pronóstico (" + b.horizonte() + " semanas después), por provincia. "
+                + "y probabilidad de brote para la semana del pronóstico, por provincia. "
                 + "Fuente: KADI, con casos de las Gacetas epidemiológicas del MSP.");
 
         y -= 16;
@@ -453,7 +452,7 @@ public final class BoletinPdf implements GeneradorPdf {
             float bx = inicioBloques + i++ * bloque;
             l.texto(bx + 8, y + 15, l.f.negrita, 8.5f, PRINCIPAL, capital(TextoBoletin.nombre(s.enfermedad())));
             l.textoDerecha(bx + bloque - 2, y + 15, l.f.normal, 6.5f, GRIS,
-                    "datos " + corto(s.inicio()) + " · pronóstico " + corto(s.inicioPronostico(b.horizonte())));
+                    "datos " + corto(s.inicio()) + " · pronóstico " + corto(s.inicioPronostico()));
             l.linea(bx + 8, y + 10, bx + bloque - 2, y + 10, PRINCIPAL, 0.6f);
         }
         l.rect(MARGEN - 4, y - 4, UTIL + 8, fila, GRIS_CLARO);
@@ -492,10 +491,19 @@ public final class BoletinPdf implements GeneradorPdf {
         return y;
     }
 
+    /** Aclara el horizonte más largo de la enfermedad que va atrasada, si alguna lo va. */
+    static String desfase(Boletin b) {
+        return b.secciones().stream().filter(s -> s.horizonte() != b.horizonte()).findFirst()
+                .map(s -> " (" + s.horizonte() + " en " + TextoBoletin.nombre(s.enfermedad()) + ", que va "
+                        + (s.horizonte() - b.horizonte() == 1 ? "una semana atrasada" : (s.horizonte() - b.horizonte()) + " semanas atrasada")
+                        + ", para que las dos enfermedades pronostiquen la misma semana)")
+                .orElse("");
+    }
+
     private List<String[]> notas(Boletin b) {
         List<String[]> notas = new ArrayList<>();
         notas.add(new String[] {"Cómo se calcula el riesgo", "Para cada provincia y semana, el sistema estima la probabilidad "
-                + "de que haya brote " + b.horizonte() + " semanas después, a partir de los casos recientes, la época del año, "
+                + "de que haya brote " + b.horizonte() + " semanas después" + desfase(b) + ", a partir de los casos recientes, la época del año, "
                 + "la lluvia, la temperatura, la humedad, el agua estancada detectada por radar y la situación de las "
                 + "provincias vecinas. El modelo se eligió con validación walk-forward (2022 a 2024) y se evaluó con 2025 y "
                 + "2026, semanas que no usó para aprender a distinguir un brote."});

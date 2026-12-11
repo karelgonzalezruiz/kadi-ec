@@ -192,6 +192,8 @@ La API revisa que las cifras de cada texto existan en los datos antes de mostrar
 
 El bot avisa cuando una provincia sube a riesgo medio o alto, y no repite el aviso mientras siga igual.
 
+El pronóstico es a 3 semanas. Si el MSP todavía no publica la última gaceta de una de las dos enfermedades, esa usa el de 4 semanas, para que el bot, el chat y el boletín muestren las dos para la misma semana.
+
 ## Estructura
 
 ```

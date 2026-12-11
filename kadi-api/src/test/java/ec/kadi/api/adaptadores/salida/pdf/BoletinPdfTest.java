@@ -60,7 +60,7 @@ class BoletinPdfTest {
         List<PuntoSerie> serie = serie();
         Metrica m = new Metrica(enfermedad, 3, "regresion_logistica", "prueba", true, 0.59, 0.71, 0.49, 0.58, 0.65,
                 0.84, 0.648, 30L, 22L, 13L, 400L, 0.24, 140, 88, 5.01, "regParam=0.05, elasticNet=0.0", 0.49);
-        return new Boletin.Seccion(enfermedad, 2026, 45, resumen, "ollama", "qwen3.5:4b-q8_0", provincias,
+        return new Boletin.Seccion(enfermedad, 2026, 45, 3, resumen, "ollama", "qwen3.5:4b-q8_0", provincias,
                 serie.subList(serie.size() - 12, serie.size()), Comparacion.de(serie, 2026, 45), m);
     }
 
@@ -98,6 +98,20 @@ class BoletinPdfTest {
     }
 
     @Test
+    void lasNotasAclaranElHorizonteDeLaEnfermedadAtrasada() {
+        Boletin parejo = boletin(null);
+        assertEquals("", BoletinPdf.desfase(parejo));
+        Boletin.Seccion d = seccion("dengue", null);
+        Boletin.Seccion l = seccion("leptospirosis", null);
+        Boletin.Seccion atrasada = new Boletin.Seccion(l.enfermedad(), 2026, 44, 4, null, null, null, l.provincias(), l.serie(),
+                l.comparacion(), l.desempeno());
+        Boletin b = new Boletin(2026, 45, 3, List.of(d, atrasada), GEOJSON, parejo.generado());
+        assertEquals(d.inicioPronostico(), atrasada.inicioPronostico());
+        assertEquals(" (4 en leptospirosis, que va una semana atrasada, para que las dos enfermedades pronostiquen la misma semana)",
+                BoletinPdf.desfase(b));
+    }
+
+    @Test
     void comparaConLaSemanaAnteriorYConElAnioPasado() {
         Comparacion c = Comparacion.de(serie(), 2026, 45);
         assertEquals(750.0, c.casos());
@@ -112,15 +126,15 @@ class BoletinPdfTest {
     @Test
     void losPuntosClaveYLaPlantillaSoloUsanCifrasDeLosHechos() {
         Boletin.Seccion s = seccion("dengue", null);
-        List<String> puntos = TextoBoletin.puntosClave(s, 3);
+        List<String> puntos = TextoBoletin.puntosClave(s);
         assertEquals("Se notificaron 750 casos de dengue en el país la semana del 8 al 14 de noviembre de 2026, "
                 + "1 % más que la semana anterior y 275 % más que la misma semana de 2025.", puntos.get(0));
         assertEquals("En lo que va de 2026 se acumulan 23 850 casos, 165 % más que a la misma fecha de 2025.", puntos.get(1));
         assertEquals("Para la semana del 29 de noviembre al 5 de diciembre de 2026, 1 provincia tiene riesgo alto de brote "
                 + "y 1 riesgo medio; la de mayor probabilidad es Guayas (72,4 %).", puntos.get(2));
-        String plantilla = TextoBoletin.plantilla(s, 3);
-        assertTrue(TextoExplicacion.soloCifrasDe(plantilla, TextoBoletin.hechos(s, 3)), plantilla);
-        assertTrue(TextoBoletin.hechos(s, 3).contains("Comparación: los casos de la semana son 1 % más que la semana anterior"));
+        String plantilla = TextoBoletin.plantilla(s);
+        assertTrue(TextoExplicacion.soloCifrasDe(plantilla, TextoBoletin.hechos(s)), plantilla);
+        assertTrue(TextoBoletin.hechos(s).contains("Comparación: los casos de la semana son 1 % más que la semana anterior"));
         assertTrue(plantilla.startsWith("Los casos de la semana son 1 % más que la semana anterior"), plantilla);
         assertTrue(TextoBoletin.comparaBien("889 casos, 32 % menos que a la misma fecha de 2025"));
         assertTrue(!TextoBoletin.comparaBien("889 casos, cifra inferior al 32% registrado"));
