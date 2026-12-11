@@ -64,6 +64,8 @@ public final class ServicioAvisos implements AvisarAlertas {
                 .filter(this::subeAAlto)
                 .concatMap(a -> mensajeAlerta(a)
                         .flatMap(texto -> mensajeria.enviar(chatAvisos, texto))
+                        .doOnSuccess(v -> LOG.info("Aviso de riesgo alto enviado: " + a.enfermedad() + " en "
+                                + a.provincia() + ", semana " + a.semanaEpi() + " de " + a.anio()))
                         .onErrorResume(e -> {
                             LOG.warning("No se pudo enviar el aviso de " + a.provincia() + ": " + e.getClass().getSimpleName());
                             return Mono.empty();
