@@ -11,7 +11,7 @@
 
 KADI estima, con 2 a 4 semanas de anticipación, el riesgo de brote en cada provincia y las ordena según la urgencia de intervenir. Para ello cruza los casos reportados por el MSP con la lluvia (CHIRPS), la temperatura y la humedad (Open-Meteo/ERA5), la densidad poblacional y el agua estancada que detecta el radar de Sentinel-1.
 
-**Stack:** HDFS · Kafka · Spark (batch, Structured Streaming, MLlib) · Spring Boot · React
+**Stack:** HDFS · Kafka · Spark (batch, Structured Streaming, MLlib) · Spring Boot
 
 > Proyecto final de Procesamiento Masivo de Datos — UEES.
 > Karel Lázaro González Ruiz · Juan Diego Sotomayor Jiménez
@@ -237,7 +237,7 @@ Ningún texto puede traer cifras inventadas: la API compara cada número que esc
 | `/suscribir`, `/cancelar` | Recibir los avisos en ese chat o dejar de recibirlos. Cualquiera puede suscribirse; el chat de `TELEGRAM_CHAT_ID` los recibe siempre. Solo se guarda el id del chat, y se borra al cancelar |
 | `/ayuda` | Qué puede hacer el bot |
 
-El bot avisa cuando una provincia **pasa** a riesgo alto de brote y, con un mensaje más suave, cuando sube de bajo a medio (no repite mientras siga igual, y la primera semana que recibe de cada provincia solo le sirve de referencia). Los mensajes los redacta Qwen en lenguaje simple, con fechas en vez de números de semana y sin detalles internos del modelo; cada cifra se verifica contra los datos, con la explicación redactada, y responde `/riesgo`, `/alertas`, `/explica <provincia>` y `/ayuda`. Usa *long polling*, así que no necesita una URL pública. El token vive solo en `.env`, que no se sube a git.
+El bot avisa cuando una provincia **pasa** a riesgo alto de brote y, con un mensaje más suave, cuando sube de bajo a medio (no repite mientras siga igual, y la primera semana que recibe de cada provincia solo le sirve de referencia). Los mensajes los redacta Qwen en lenguaje simple, con fechas en vez de números de semana y sin detalles internos del modelo; las razones salen de frases fijas y cada cifra se verifica contra los datos. Usa *long polling*, así que no necesita una URL pública. El token vive solo en `.env`, que no se sube a git.
 
 ## 10. Integración continua
 
