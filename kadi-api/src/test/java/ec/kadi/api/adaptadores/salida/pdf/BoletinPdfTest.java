@@ -120,7 +120,14 @@ class BoletinPdfTest {
                 + "y 1 riesgo medio; la de mayor probabilidad es Guayas (72,4 %).", puntos.get(2));
         String plantilla = TextoBoletin.plantilla(s, 3);
         assertTrue(TextoExplicacion.soloCifrasDe(plantilla, TextoBoletin.hechos(s, 3)), plantilla);
-        assertTrue(TextoBoletin.hechos(s, 3).contains("Casos la semana anterior: 740 (subida de 1 %)"));
+        assertTrue(TextoBoletin.hechos(s, 3).contains("Comparación: los casos de la semana son 1 % más que la semana anterior"));
+        assertTrue(plantilla.startsWith("Los casos de la semana son 1 % más que la semana anterior"), plantilla);
+        assertTrue(TextoBoletin.comparaBien("889 casos, 32 % menos que a la misma fecha de 2025"));
+        assertTrue(!TextoBoletin.comparaBien("889 casos, cifra inferior al 32% registrado"));
+        // los miles pueden venir con punto, espacio o espacio duro
+        assertTrue(TextoExplicacion.soloCifrasDe("54.385 casos", "54" + (char) 0xA0 + "385 casos"));
+        assertTrue(TextoExplicacion.soloCifrasDe("1.520 casos y 95,1 %", "1520 casos, 95,1 %"));
+        assertTrue(!TextoExplicacion.soloCifrasDe("54.386 casos", "54 385 casos"));
         assertTrue(TextoBoletin.confiabilidad(s.desempeno(), "dengue").contains("De cada 10 alertas de riesgo alto, la mitad"));
     }
 }

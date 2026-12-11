@@ -92,7 +92,7 @@ public final class ServicioBoletin implements GenerarBoletin {
                     puntos.subList(Math.max(0, puntos.size() - SEMANAS_EN_GRAFICO), puntos.size()),
                     Comparacion.de(puntos, anio, semana), t.getT2().orElse(null));
             return redactor.redactar(TextoBoletin.SISTEMA, TextoBoletin.hechos(borrador, horizonte),
-                            TextoBoletin.plantilla(borrador, horizonte))
+                            TextoBoletin.plantilla(borrador, horizonte), TextoBoletin::comparaBien)
                     .map(texto -> borrador.conResumen(texto.texto(), texto.fuente(), texto.modelo()));
         });
     }

@@ -500,7 +500,8 @@ public final class BoletinPdf implements GeneradorPdf {
                 + "provincias vecinas. El modelo se eligió con validación walk-forward (2022 a 2024) y se evaluó con 2025 y "
                 + "2026, semanas que no usó para aprender."});
         notas.add(new String[] {"Brote", "Una provincia está en brote cuando sus casos de la semana superan el canal "
-                + "endémico: el percentil 75 de los casos de esa misma semana en los años anteriores."});
+                + "endémico: el promedio más dos desviaciones estándar de los casos de esa época en la misma provincia, "
+                + "de 2020 a 2024."});
         List<String> umbrales = new ArrayList<>();
         List<String> metricas = new ArrayList<>();
         for (Boletin.Seccion s : b.secciones()) {
@@ -526,13 +527,13 @@ public final class BoletinPdf implements GeneradorPdf {
         }
         List<String> estimadas = new ArrayList<>();
         for (Boletin.Seccion s : b.secciones()) {
-            estimadas.add(s.comparacion().semanasEstimadas() + " de " + s.enfermedad());
+            estimadas.add(s.comparacion().semanasEstimadas() + " en " + s.enfermedad());
         }
         notas.add(new String[] {"Casos semanales y semanas estimadas", "Los casos de una semana son la diferencia entre "
                 + "los acumulados de dos gacetas seguidas del MSP, así que una semana puede incluir notificaciones "
                 + "atrasadas. Cuando falta la gaceta de una semana, su acumulado se interpola entre los publicados antes y "
-                + "después; esa semana y la siguiente se marcan como estimadas (*). En lo que va de " + b.anio() + " hay "
-                + unir(estimadas) + " semanas estimadas en la serie nacional."});
+                + "después; esa semana y la siguiente se marcan como estimadas (*). Semanas de " + b.anio() + " con alguna "
+                + "provincia estimada: " + unir(estimadas) + "."});
         String modeloLenguaje = b.secciones().stream().filter(s -> Redaccion.OLLAMA.equals(s.fuenteResumen()))
                 .map(Boletin.Seccion::modeloLenguaje).filter(Objects::nonNull).findFirst().orElse(null);
         notas.add(new String[] {"Análisis redactado", modeloLenguaje == null

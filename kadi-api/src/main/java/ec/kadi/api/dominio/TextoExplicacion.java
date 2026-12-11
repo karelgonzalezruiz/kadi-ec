@@ -113,7 +113,8 @@ public final class TextoExplicacion {
      * cifras escritas con letras ("dieciséis", "setenta por ciento") también se comprueban.
      */
     public static boolean soloCifrasDe(String texto, String hechos) {
-        texto = enNumeros(texto);
+        texto = sinMiles(enNumeros(texto));
+        hechos = sinMiles(hechos);
         Set<String> permitidas = new HashSet<>();
         Matcher m = NUMERO.matcher(hechos);
         while (m.find()) {
@@ -138,9 +139,17 @@ public final class TextoExplicacion {
             Map.entry("catorce", 14), Map.entry("quince", 15), Map.entry("dieciseis", 16), Map.entry("diecisiete", 17),
             Map.entry("dieciocho", 18), Map.entry("diecinueve", 19), Map.entry("veinte", 20), Map.entry("veintiuno", 21),
             Map.entry("veintidos", 22), Map.entry("veintitres", 23), Map.entry("veinticuatro", 24),
-            Map.entry("veinticinco", 25), Map.entry("treinta", 30), Map.entry("cuarenta", 40),
+            Map.entry("veinticinco", 25), Map.entry("veintiseis", 26), Map.entry("veintisiete", 27),
+            Map.entry("veintiocho", 28), Map.entry("veintinueve", 29), Map.entry("treinta", 30), Map.entry("cuarenta", 40),
             Map.entry("cincuenta", 50), Map.entry("sesenta", 60), Map.entry("setenta", 70), Map.entry("ochenta", 80),
             Map.entry("noventa", 90), Map.entry("cien", 100));
+    /** Miles separados con punto o espacio ("54.385", "54 385"). */
+    private static final Pattern MILES = Pattern.compile("(?<![\\d.,])\\d{1,3}(?:[. \\x{A0}\\x{202F}]\\d{3})+(?![\\d])");
+
+    private static String sinMiles(String texto) {
+        return MILES.matcher(texto).replaceAll(m -> m.group().replaceAll("\\D", ""));
+    }
+
     private static final Pattern PALABRA = Pattern.compile("\\p{L}+");
 
     /** Cambia las cifras escritas con letras por números, para poder verificarlas. */

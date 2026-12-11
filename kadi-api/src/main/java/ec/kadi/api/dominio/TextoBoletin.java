@@ -20,10 +20,12 @@ public final class TextoBoletin {
             - Un solo párrafo de 4 frases y no más de 85 palabras, sin títulos, listas ni markdown.
             - Escribe las semanas con sus fechas (por ejemplo, "la semana del 22 al 28 de noviembre"), \
             nunca como "semana epidemiológica" con número.
+            - Copia las comparaciones tal como están en los hechos ("19 % más que la semana anterior"); no las \
+            reescribas con "superior a", "inferior a" ni "equivale a". Di siempre "provincias", no "zonas" ni "regiones".
             - Lenguaje formal y claro para quien no es estadístico: no menciones umbrales, modelos, \
             coeficientes ni variables; el único porcentaje de riesgo es la probabilidad de cada provincia.
-            - Orden: casos de la semana y su comparación con la semana anterior y con el año pasado; \
-            lo acumulado en el año; provincias con más riesgo para la semana del pronóstico; la acción preventiva.
+            - Orden: cómo cambiaron los casos frente a la semana anterior; cuántas provincias ya están en brote; \
+            las provincias con más probabilidad de brote en la semana del pronóstico; la acción preventiva.
             - Tercera persona y tono sereno: no uses palabras como crítico, alarmante, grave o urgente, \
             ni des recomendaciones médicas individuales.""";
 
@@ -48,7 +50,10 @@ public final class TextoBoletin {
     private TextoBoletin() {
     }
 
-    /** Hechos que recibe el modelo de lenguaje (los mismos datos que la plantilla). */
+    /**
+     * Hechos que recibe el modelo de lenguaje para el análisis. El acumulado y la comparación con
+     * el año pasado se dejan fuera: ya están en los puntos clave y el análisis no los repite.
+     */
     public static String hechos(Boletin.Seccion s, int horizonte) {
         Comparacion c = s.comparacion();
         StringBuilder sb = new StringBuilder();
@@ -63,21 +68,11 @@ public final class TextoBoletin {
         }
         if (c.semanaAnterior() != null) {
             sb.append("Casos la semana anterior: ").append(entero(c.semanaAnterior()))
-                    .append(variacion(c.cambioSemanal()))
                     .append(c.anteriorEstimada() ? " (cifra estimada)" : "").append('\n');
-        }
-        if (c.mismaSemanaAnioPasado() != null) {
-            sb.append("Casos en la misma semana de ").append(c.anio() - 1).append(": ")
-                    .append(entero(c.mismaSemanaAnioPasado())).append(variacion(c.cambioAnual()))
-                    .append(c.pasadaEstimada() ? " (cifra estimada)" : "").append('\n');
-        }
-        if (c.acumulado() != null) {
-            sb.append("Casos acumulados en ").append(c.anio()).append(" hasta esa semana: ").append(entero(c.acumulado()));
-            if (c.acumuladoAnioPasado() != null) {
-                sb.append("; a la misma fecha de ").append(c.anio() - 1).append(": ").append(entero(c.acumuladoAnioPasado()))
-                        .append(variacion(c.cambioAcumulado()));
+            if (c.cambioSemanal() != null) {
+                sb.append("Comparación: los casos de la semana son ").append(frente(c.cambioSemanal(), "la semana anterior"))
+                        .append('\n');
             }
-            sb.append('\n');
         }
         if (c.provinciasEnBrote() != null) {
             sb.append("Provincias en brote esa semana (más casos de lo normal para la época): ")
@@ -98,11 +93,43 @@ public final class TextoBoletin {
         return sb.toString();
     }
 
+    /**
+     * Falso si el texto compara con giros en los que el modelo de lenguaje se equivoca ("cifra
+     * inferior al 32 %" por "32 % menos"): las cifras existen, pero la frase dice otra cosa.
+     */
+    public static boolean comparaBien(String texto) {
+        return !COMPARACION_DUDOSA.matcher(texto).find();
+    }
+
+    private static final java.util.regex.Pattern COMPARACION_DUDOSA = java.util.regex.Pattern.compile(
+            "(inferior|superior|menor|mayor|equivalente?|equivale)(es)?\\s+(al|a)\\s+(un\\s+)?\\d",
+            java.util.regex.Pattern.CASE_INSENSITIVE);
+
     /** Análisis de respaldo, con los mismos datos que {@link #hechos}. */
     public static String plantilla(Boletin.Seccion s, int horizonte) {
-        List<String> frases = new ArrayList<>(puntosClave(s, horizonte));
+        Comparacion c = s.comparacion();
+        List<String> frases = new ArrayList<>();
+        if (c.casos() != null && c.cambioSemanal() != null) {
+            frases.add("Los casos de la semana son " + frente(c.cambioSemanal(), "la semana anterior") + ": pasaron de "
+                    + entero(c.semanaAnterior()) + " a " + entero(c.casos()) + ".");
+        }
+        if (c.provinciasEnBrote() != null && c.provinciasEnBrote() > 0) {
+            frases.add(c.provinciasEnBrote() == 1
+                    ? "De las 24 provincias, 1 ya tiene más casos de lo normal para la época."
+                    : "De las 24 provincias, " + c.provinciasEnBrote() + " ya tienen más casos de lo normal para la época.");
+        }
+        List<RiesgoProvincia> primeras = s.provincias().stream().limit(3).toList();
+        if (primeras.size() == 3) {
+            frases.add("Para la semana " + TextoExplicacion.rango(s.inicioPronostico(horizonte))
+                    + ", la probabilidad de brote es más alta en " + conProbabilidad(primeras.get(0)) + ", "
+                    + conProbabilidad(primeras.get(1)) + " y " + conProbabilidad(primeras.get(2)) + ".");
+        }
         frases.add("Se recomienda " + TextoExplicacion.prevencion(s.enfermedad()) + ".");
         return String.join(" ", frases);
+    }
+
+    private static String conProbabilidad(RiesgoProvincia p) {
+        return p.provincia() + " (" + TextoExplicacion.porcentaje(p.probabilidad()) + ")";
     }
 
     /** Tres frases con los datos de la semana: casos, acumulado del año y pronóstico. */
@@ -197,14 +224,6 @@ public final class TextoBoletin {
             return "casi igual que " + referencia;
         }
         return redondo + " % " + (cambio > 0 ? "más" : "menos") + " que " + referencia;
-    }
-
-    private static String variacion(Double cambio) {
-        if (cambio == null) {
-            return "";
-        }
-        long redondo = Math.round(Math.abs(cambio));
-        return redondo == 0 ? " (casi igual)" : " (" + (cambio > 0 ? "subida" : "bajada") + " de " + redondo + " %)";
     }
 
     /** Número entero con espacio fino entre miles desde 10 000, como recomienda la RAE ("45 210"). */
