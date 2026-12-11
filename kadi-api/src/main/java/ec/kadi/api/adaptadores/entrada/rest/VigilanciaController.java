@@ -1,5 +1,6 @@
 package ec.kadi.api.adaptadores.entrada.rest;
 
+import ec.kadi.api.aplicacion.Sincronia;
 import ec.kadi.api.dominio.Alerta;
 import ec.kadi.api.dominio.Curvas;
 import ec.kadi.api.dominio.ErrorIngesta;
@@ -129,21 +130,23 @@ public class VigilanciaController {
     /** La misma explicación redactada en un párrafo por el modelo de lenguaje local (Ollama). */
     @GetMapping("/explicacion/texto")
     public Mono<Redaccion> explicacionTexto(@RequestParam(defaultValue = "dengue") String enfermedad,
-                                            @RequestParam(defaultValue = "3") int horizonte,
+                                            @RequestParam(required = false) Integer horizonte,
                                             @RequestParam String provincia,
                                             @RequestParam(required = false) Integer anio,
                                             @RequestParam(required = false) Integer semana) {
-        return redaccion.redactar(enfermedad, horizonte, provincia, anio, semana).switchIfEmpty(sinDatos());
+        return Sincronia.deConsulta(consultas, enfermedad, horizonte, anio, semana)
+                .flatMap(h -> redaccion.redactar(enfermedad, h, provincia, anio, semana)).switchIfEmpty(sinDatos());
     }
 
     /** Por qué una provincia tiene ese riesgo: aporte de cada variable (gráfico de cascada). */
     @GetMapping("/explicacion")
     public Mono<Explicacion> explicacion(@RequestParam(defaultValue = "dengue") String enfermedad,
-                                         @RequestParam(defaultValue = "3") int horizonte,
+                                         @RequestParam(required = false) Integer horizonte,
                                          @RequestParam String provincia,
                                          @RequestParam(required = false) Integer anio,
                                          @RequestParam(required = false) Integer semana) {
-        return explicaciones.explicar(enfermedad, horizonte, provincia, anio, semana).switchIfEmpty(sinDatos());
+        return Sincronia.deConsulta(consultas, enfermedad, horizonte, anio, semana)
+                .flatMap(h -> explicaciones.explicar(enfermedad, h, provincia, anio, semana)).switchIfEmpty(sinDatos());
     }
 
     /**
@@ -152,7 +155,7 @@ public class VigilanciaController {
      */
     @GetMapping("/simulador")
     public Mono<Simulacion> simulador(@RequestParam(defaultValue = "dengue") String enfermedad,
-                                      @RequestParam(defaultValue = "3") int horizonte,
+                                      @RequestParam(required = false) Integer horizonte,
                                       @RequestParam String provincia,
                                       @RequestParam(required = false) Integer anio,
                                       @RequestParam(required = false) Integer semana,
@@ -160,8 +163,9 @@ public class VigilanciaController {
                                       @RequestParam(name = "agua_pct", required = false) Double aguaPct,
                                       @RequestParam(name = "delta_temperatura", defaultValue = "0") double deltaTemperatura,
                                       @RequestParam(name = "delta_humedad", defaultValue = "0") double deltaHumedad) {
-        return explicaciones.simular(enfermedad, horizonte, provincia, anio, semana,
-                new ModeloLineal.Escenario(factorLluvia, aguaPct, deltaTemperatura, deltaHumedad))
+        return Sincronia.deConsulta(consultas, enfermedad, horizonte, anio, semana)
+                .flatMap(h -> explicaciones.simular(enfermedad, h, provincia, anio, semana,
+                        new ModeloLineal.Escenario(factorLluvia, aguaPct, deltaTemperatura, deltaHumedad)))
                 .switchIfEmpty(sinDatos());
     }
 
@@ -181,13 +185,17 @@ public class VigilanciaController {
         return consultas.semanas(enfermedad);
     }
 
-    /** Mapa y ranking: riesgo de cada provincia en una semana (por defecto, la última). */
+    /**
+     * Mapa y ranking: riesgo de cada provincia en una semana (por defecto, la última). Sin horizonte ni
+     * semana, las dos enfermedades apuntan a la misma semana de pronóstico, como en el bot y el boletín.
+     */
     @GetMapping("/riesgo")
     public Flux<RiesgoProvincia> riesgo(@RequestParam(defaultValue = "dengue") String enfermedad,
-                                        @RequestParam(defaultValue = "3") int horizonte,
+                                        @RequestParam(required = false) Integer horizonte,
                                         @RequestParam(required = false) Integer anio,
                                         @RequestParam(required = false) Integer semana) {
-        return consultas.riesgo(enfermedad, horizonte, anio, semana);
+        return Sincronia.deConsulta(consultas, enfermedad, horizonte, anio, semana)
+                .flatMapMany(h -> consultas.riesgo(enfermedad, h, anio, semana));
     }
 
     /**

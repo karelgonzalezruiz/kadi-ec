@@ -183,6 +183,14 @@ class ServicioAnalistaTest {
     }
 
     @Test
+    void laApiAlineaSoloCuandoNoSePideHorizonteNiSemana() {
+        assertEquals(4, Sincronia.deConsulta(CONSULTAS, "leptospirosis", null, null, null).block());
+        assertEquals(3, Sincronia.deConsulta(CONSULTAS, "dengue", null, null, null).block());
+        assertEquals(2, Sincronia.deConsulta(CONSULTAS, "leptospirosis", 2, null, null).block());
+        assertEquals(3, Sincronia.deConsulta(CONSULTAS, "leptospirosis", null, 2026, 40).block());
+    }
+
+    @Test
     void resuelveLaProvinciaPorNombreSinTildes() {
         String error = analista.ejecutar(new LlamadaHerramienta("explicar_riesgo",
                 Map.of("enfermedad", "dengue", "provincia", "Manabí"))).onErrorResume(e -> Mono.just(e.getMessage())).block();
