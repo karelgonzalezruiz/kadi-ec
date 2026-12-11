@@ -1,19 +1,49 @@
-// Captura de pantalla con Edge sin interfaz, para revisar la landing.
-// Uso: node scripts/captura.mjs <ruta sin barra inicial, p. ej. dashboard o ""> <ancho> <alto> <salida.png> [escala] [--reducido]
-// La ruta acepta ?y=1500 para bajar hasta esa altura antes de capturar.
-import { execFileSync } from 'node:child_process'
-import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+// Captura de pantalla con Edge (vía puppeteer-core), para revisar la landing.
+// Uso: node scripts/captura.mjs <ruta> <ancho> <alto> <salida.png> [opciones]
+//   ruta sin barra inicial: "" (inicio) o "dashboard"
+//   --escala=2     densidad de píxeles (2 = pantalla retina/4K)
+//   --y=1500       baja hasta esa altura antes de capturar
+//   --id=fases     baja hasta la sección con ese id
+//   --completa     captura la página entera
+//   --reducido     simula prefers-reduced-motion
+//   --espera=1500  milisegundos extra antes de capturar
+//   --hover=css    pasa el mouse sobre ese elemento
+import puppeteer from 'puppeteer-core'
+import { resolve } from 'node:path'
 
-const [ruta = '', ancho = '1920', alto = '1080', salida = 'captura.png', escala = '1', ...resto] = process.argv.slice(2)
-const edge = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
+const [ruta = '', ancho = '1920', alto = '1080', salida = 'captura.png', ...resto] = process.argv.slice(2)
+const opcion = nombre => resto.find(o => o.startsWith(`--${nombre}`))?.split('=')[1] ?? (resto.includes(`--${nombre}`) ? true : undefined)
 const base = process.env.KADI_WEB ?? 'http://localhost:5173'
-const args = [
-  '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
-  `--user-data-dir=${join(tmpdir(), 'kadi-captura-edge')}`,
-  `--force-device-scale-factor=${escala}`, `--window-size=${ancho},${alto}`,
-  '--virtual-time-budget=6000', `--screenshot=${resolve(salida)}`,
-]
-if (resto.includes('--reducido')) args.push('--force-prefers-reduced-motion')
-args.push(`${base}/${ruta.replace(/^\/+/, '')}`)
-execFileSync(edge, args, { stdio: 'inherit' })
+
+const navegador = await puppeteer.launch({
+  executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  headless: true,
+  args: ['--hide-scrollbars', '--no-first-run', '--no-default-browser-check'],
+})
+try {
+  const pagina = await navegador.newPage()
+  pagina.on('pageerror', e => console.error('error en la página:', e.message))
+  await pagina.setViewport({ width: Number(ancho), height: Number(alto), deviceScaleFactor: Number(opcion('escala') ?? 1) })
+  if (opcion('reducido')) await pagina.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
+  await pagina.goto(`${base}/${ruta.replace(/^\/+/, '')}`, { waitUntil: 'networkidle0' })
+  await pagina.evaluate(() => document.fonts.ready)
+  const espera = ms => new Promise(r => setTimeout(r, ms))
+  await espera(400)
+  const id = opcion('id')
+  const y = opcion('y')
+  if (id) await pagina.evaluate(i => document.getElementById(i)?.scrollIntoView({ block: 'start' }), id)
+  else if (y) {
+    // Baja por pasos para que la página vea el desplazamiento como lo haría una persona.
+    await pagina.evaluate(async destino => {
+      for (let p = 0; p <= destino; p += 120) { window.scrollTo(0, p); await new Promise(r => setTimeout(r, 16)) }
+      window.scrollTo(0, destino)
+    }, Number(y))
+  }
+  const hover = opcion('hover')
+  if (hover) await pagina.hover(hover)
+  await espera(Number(opcion('espera') ?? 1500))
+  await pagina.screenshot({ path: resolve(salida), fullPage: Boolean(opcion('completa')) })
+  console.log('captura:', resolve(salida))
+} finally {
+  await navegador.close()
+}

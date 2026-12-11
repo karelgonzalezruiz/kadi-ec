@@ -7,6 +7,7 @@ import '@fontsource/ibm-plex-mono/500.css'
 import '@fontsource/michroma/400.css'
 import './estilos/global.css'
 
+import { MotionConfig } from 'motion/react'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, RouterProvider } from 'react-router'
@@ -20,6 +21,8 @@ const rutas = createBrowserRouter([
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <RouterProvider router={rutas} />
+    <MotionConfig reducedMotion="user">
+      <RouterProvider router={rutas} />
+    </MotionConfig>
   </StrictMode>,
 )
