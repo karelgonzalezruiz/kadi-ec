@@ -7,266 +7,204 @@
 
 # KADI
 
-**Alerta temprana de brotes de dengue y leptospirosis después de las inundaciones en Ecuador.**
+KADI predice brotes de dengue y leptospirosis en Ecuador con 2 a 4 semanas de anticipación. Cruza los casos que publica el MSP con la lluvia, el clima, la población y el agua estancada que ve el radar de Sentinel-1, y ordena las 24 provincias según cuáles conviene atender primero.
 
-KADI estima, con 2 a 4 semanas de anticipación, el riesgo de brote en cada provincia y las ordena según la urgencia de intervenir. Para ello cruza los casos reportados por el MSP con la lluvia (CHIRPS), la temperatura y la humedad (Open-Meteo/ERA5), la densidad poblacional y el agua estancada que detecta el radar de Sentinel-1.
+Está hecho con HDFS, Kafka, Spark (batch, Structured Streaming y MLlib) y una API en Spring Boot.
 
-**Stack:** HDFS · Kafka · Spark (batch, Structured Streaming, MLlib) · Spring Boot
-
-> Proyecto final de Procesamiento Masivo de Datos — UEES.
-> Karel Lázaro González Ruiz · Juan Diego Sotomayor Jiménez
+Es el proyecto final de Procesamiento Masivo de Datos (UEES), de Karel Lázaro González Ruiz y Juan Diego Sotomayor Jiménez.
 
 ## Requisitos
 
-- **Git**
-- **Docker Desktop** (en Windows, con WSL 2). Se recomiendan 8 GB de RAM para Docker; en una PC con menos memoria se usa el perfil ligero de `.env.example`. No hace falta tarjeta gráfica.
-- **Python 3.10 o superior**, para la ingesta. En Windows, el instalador de python.org (o `winget install Python.Python.3.12`); el Python de MSYS2 no sirve.
-- **Java 17 o superior** (JDK), para compilar los jobs de Spark. Gradle no hace falta: viene con el proyecto.
-- Unos **3 GB libres** en disco para los datos descargados.
+- Git
+- Docker Desktop con unos 8 GB de RAM (en Windows, sobre WSL 2)
+- Python 3.10 o superior. En Windows usa el de python.org; el de MSYS2 no sirve.
+- JDK 17 o superior
+- Unos 3 GB de disco para los datos
 
-## 1. Clonar y levantar el clúster
+Si tu PC tiene poca memoria, al final de `.env.example` hay una configuración ligera.
+
+## Levantar el clúster
 
 ```bash
 git clone https://github.com/karelgonzalezruiz/kadi-ec.git
 cd kadi-ec
-cp .env.example .env      # en PowerShell: Copy-Item .env.example .env
+cp .env.example .env
 docker compose up -d
 ```
 
-Al arrancar, `hdfs-init` y `kafka-init` crean automáticamente las zonas `/raw`, `/processed` y `/models` en HDFS y los tópicos de Kafka. La primera vez Docker descarga las imágenes (unos 3 GB).
+La primera vez descarga unos 3 GB de imágenes. Al arrancar se crean solas las carpetas de HDFS (`/raw`, `/processed` y `/models`) y los tópicos de Kafka.
 
-| Servicio | URL |
+| Servicio | Dirección |
 |---|---|
-| HDFS NameNode | http://localhost:9870 |
-| Spark Master | http://localhost:8080 |
-| Spark History Server | http://localhost:18080 |
+| HDFS | http://localhost:9870 |
+| Spark | http://localhost:8080 |
+| Historial de Spark | http://localhost:18080 |
 | Kafka UI | http://localhost:8090 |
-| Kafka (desde el host) | `localhost:9094` |
-| PostgreSQL | `localhost:5432` (usuario y clave `kadi`) |
+| MLflow | http://localhost:5000 |
+| API | http://localhost:8081 |
+| Kafka | `localhost:9094` |
+| PostgreSQL | `localhost:5432`, usuario y clave `kadi` |
 
-Para apagar: `docker compose down`. Si se agrega `-v`, también se borran los datos de HDFS, Kafka y PostgreSQL.
+Para apagarlo, `docker compose down`. Con `-v` también se borran los datos.
 
-## 2. Ingesta de datos
+## Cargar los datos y entrenar
 
-Los datos no se versionan en git: se regeneran con los scripts de `ingestion/` y quedan en `data/raw/`. Un solo comando corre todo, incluida la copia a HDFS:
+Los scripts se corren en este orden:
+
+```bash
+bash scripts/ingesta.sh     # descarga los datos y los copia a HDFS
+bash scripts/batch.sh       # limpia, integra y calcula las variables
+bash scripts/modelo.sh      # entrena y compara los modelos
+bash scripts/servicio.sh    # publica los resultados en PostgreSQL y levanta la API
+```
+
+En Windows hay un `.ps1` para cada uno:
 
 ```powershell
-# Windows (PowerShell)
 powershell -ExecutionPolicy Bypass -File scripts\ingesta.ps1
 ```
 
-```bash
-# macOS, Linux o Git Bash
-bash scripts/ingesta.sh
-```
+La ingesta tarda alrededor de una hora, casi todo en bajar y leer los PDF del MSP. El batch toma unos 3 minutos y el entrenamiento, unos 25.
 
-El script crea el entorno virtual `.venv`, instala las dependencias y ejecuta en orden:
+Opciones de la ingesta:
 
-| Paso | Módulo | Resultado en `data/raw/` |
+| Bash | PowerShell | Qué hace |
 |---|---|---|
-| Gacetas del MSP | `ingestion.msp.descargar` | `msp/<enfermedad>/<año>/*.pdf`, `msp/manifiesto.csv` |
-| Tablas por provincia | `ingestion.msp.extraer` | `msp/casos_por_gaceta.csv`, `msp/reporte_extraccion.csv` |
-| Límites y población | `ingestion.cartografia.descargar` | `cartografia/ecu_adm1.geojson`, `poblacion/provincias.csv` |
-| Semanas epidemiológicas | `ingestion.comun.semanas` | `calendario_semanas.csv` |
-| Clima diario | `ingestion.clima.openmeteo` | `openmeteo/clima_diario.csv` |
-| Validación externa | `ingestion.validacion.opendengue` | `opendengue/opendengue_ecuador.csv` |
-| Control de calidad | `ingestion.validacion.reporte_msp` | `msp/calidad_extraccion.md` |
-| Copia a HDFS | `infra/hdfs/cargar-raw.sh` | `/raw/...` en HDFS |
+| `--con-earthengine` | `-ConEarthEngine` | También baja la lluvia y el agua estancada |
+| `--sin-descarga-msp` | `-SinDescargaMsp` | Usa los PDF que ya están descargados |
+| `--sin-hdfs` | `-SinHdfs` | No copia nada a HDFS |
 
-Opciones:
-- `-ConEarthEngine` / `--con-earthengine`: agrega lluvia CHIRPS y agua estancada de Sentinel-1.
-- `-SinDescargaMsp` / `--sin-descarga-msp`: no vuelve a bajar los PDF.
-- `-SinHdfs` / `--sin-hdfs`: no copia a HDFS (útil si el clúster está apagado).
+### Earth Engine
 
-La descarga de las gacetas es incremental y los scripts de Earth Engine retoman donde quedaron, así que se pueden volver a correr sin perder trabajo.
+La lluvia (CHIRPS) y el agua estancada (Sentinel-1) salen de Google Earth Engine, que pide una cuenta. Usamos el proyecto `kadi-sentinel`; para usar otro, cambia la variable `GEE_PROJECT`.
 
-### Fecha de corte de los datos
+```bash
+.venv/Scripts/earthengine authenticate                      # en macOS y Linux: .venv/bin/
+.venv/Scripts/python -m ingestion.satelite.verificar_gee    # prueba la conexión
+```
 
-Los datos del MSP son preliminares y pueden cambiar en revisiones posteriores. KADI usa las gacetas **descargadas el 9 de diciembre de 2026**:
+El inicio de sesión usa el puerto 8085, así que tiene que estar libre.
 
-| Fuente | Datos hasta |
+Sin Earth Engine el batch funciona igual: toma la lluvia de Open-Meteo y deja vacía el agua estancada.
+
+### Fecha de corte
+
+Descargamos las gacetas del MSP el 9 de diciembre de 2026. Son datos preliminares y el MSP los corrige con el tiempo, de modo que una descarga posterior puede dar números distintos.
+
+| Datos | Hasta |
 |---|---|
-| Dengue (MSP) | SE 48 de 2026 (5 de diciembre de 2026) |
-| Leptospirosis (MSP) | SE 47 de 2026 (28 de noviembre de 2026) |
+| Dengue | 5 de diciembre de 2026 (semana 48) |
+| Leptospirosis | 28 de noviembre de 2026 (semana 47) |
+| Agua estancada (Sentinel-1) | 5 de diciembre de 2026 (semana 48) |
 | Temperatura y humedad (Open-Meteo) | 2 de diciembre de 2026 |
-| Agua estancada (Sentinel-1) | SE 48 de 2026 |
-| Lluvia (CHIRPS, copia de Earth Engine) | SE 24 de 2026 (20 de junio de 2026) |
+| Lluvia (CHIRPS) | 31 de octubre de 2026 (semana 43) |
 
-La copia de CHIRPS en Earth Engine se publica con meses de retraso: desde la SE 25 de 2026 la lluvia sale de Open-Meteo, ajustada a la escala de CHIRPS en cada provincia. Si se vuelve a correr la ingesta, estas fechas avanzan.
+CHIRPS tarda más de un mes en publicarse. Para noviembre usamos la lluvia de Open-Meteo, ajustada a la escala de CHIRPS en cada provincia.
 
-## 3. Earth Engine (lluvia y agua estancada)
+## Cómo funciona
 
-Se usa el proyecto de Google Cloud `kadi-sentinel`, registrado para uso no comercial (académico). Conserva el nombre anterior del repositorio porque el ID de un proyecto de Google Cloud no se puede cambiar.
+### Batch
 
-1. Pedir acceso al proyecto: el dueño agrega la cuenta en *IAM y administración → IAM* con los roles **Earth Engine Resource Writer** y **Service Usage Consumer**. También se puede usar un proyecto propio definiendo la variable de entorno `GEE_PROJECT`.
-2. Autenticarse una vez en la computadora:
-   ```bash
-   .venv/Scripts/earthengine authenticate     # en macOS/Linux: .venv/bin/earthengine authenticate
-   ```
-   El login recibe la respuesta de Google en `localhost:8085`; por eso Kafka UI usa el puerto 8090. Si algún otro programa ocupa el 8085, hay que cerrarlo antes de autenticarse.
-3. Probar la conexión:
-   ```bash
-   .venv/Scripts/python -m ingestion.satelite.verificar_gee
-   ```
-4. Correr la ingesta con la opción de Earth Engine (ver la sección 2).
-
-Para la captura del mapa de agua estancada del informe, pegar `ingestion/satelite/mapa_agua_code_editor.js` en https://code.earthengine.google.com.
-
-## 4. Capa batch (Spark)
-
-Con el clúster levantado y los datos en HDFS `/raw`:
-
-```powershell
-# Windows (PowerShell)
-powershell -ExecutionPolicy Bypass -File scripts\batch.ps1
-```
-
-```bash
-# macOS, Linux o Git Bash
-bash scripts/batch.sh
-```
-
-El script compila `kadi-core`, copia el jar a `dist/` y lo ejecuta en Spark con `spark-submit` (unos 3 minutos). Deja en HDFS `/processed`, en Parquet:
+Spark lee `/raw` y escribe Parquet en `/processed`, particionado por año y semana epidemiológica:
 
 | Carpeta | Contenido |
 |---|---|
-| `casos_semanales` | Casos de dengue y leptospirosis por provincia y semana (particionado por `anio` y `semana`) |
-| `ambiente_semanal` | Temperatura, humedad, lluvia y agua estancada por provincia y semana (particionado por `anio` y `semana`) |
-| `canal_endemico` | Umbral de brote (media + 2 desviaciones estándar) por enfermedad, provincia y semana; además, hacen falta al menos 2 casos |
-| `features` | Tabla de variables del modelo (particionada por `anio` y `semana`) |
-| `validacion_opendengue` | Total anual de dengue frente a OpenDengue |
+| `casos_semanales` | Casos por enfermedad, provincia y semana |
+| `ambiente_semanal` | Temperatura, humedad, lluvia y agua estancada |
+| `canal_endemico` | Umbral de brote de cada provincia y semana |
+| `features` | Variables del modelo |
+| `predicciones` | Probabilidad, nivel y ranking (los escribe el entrenamiento) |
+| `validacion_opendengue` | Comparación de nuestros totales con OpenDengue |
 
-Con `-DesdeDisco` / `--desde-disco` lee `data/raw` directamente, sin pasar por HDFS. El job queda registrado en el Spark History Server (http://localhost:18080).
+Hay brote cuando los casos de la semana superan la media histórica más dos desviaciones estándar. Pedimos además un mínimo de 2 casos, porque en provincias donde casi nunca hay, uno solo ya pasaría el umbral.
 
-## 5. Modelo (Spark MLlib)
+### Modelo
 
-Con la capa batch ya ejecutada:
+Para cada enfermedad y cada plazo (2, 3 y 4 semanas) comparamos regresión logística, Random Forest, GBT y un ensamble de los tres contra una línea base. Los hiperparámetros se eligen validando año por año de 2022 a 2024, y la prueba final es con 2025 y 2026. Nunca mezclamos semanas al azar, porque el modelo vería el futuro.
 
-```powershell
-# Windows (PowerShell)
-powershell -ExecutionPolicy Bypass -File scripts\modelo.ps1
-```
+Damos prioridad al recall: no ver un brote sale más caro que enviar una brigada de más. Por eso el riesgo medio empieza en 15 % y el alto, en 50 %.
+
+El modelo que hace los pronósticos se entrena al final con todas las semanas. Los modelos y sus métricas quedan en `/models`, y cada corrida se registra en MLflow.
+
+### Streaming
+
+Hacen falta dos terminales:
 
 ```bash
-# macOS, Linux o Git Bash
-bash scripts/modelo.sh
+bash scripts/streaming.sh                                                           # escucha Kafka
+bash scripts/streaming.sh --reproducir --desde 2026-30 --hasta 2026-48 --segundos 5  # envía el histórico
 ```
 
-Para dengue y leptospirosis y horizontes de 2, 3 y 4 semanas (unos 20 minutos):
+En PowerShell las opciones son `-Reproducir`, `-Desde`, `-Hasta` y `-Segundos`.
 
-1. **Ajuste de hiperparámetros** de regresión logística, Random Forest y GBT con validación walk-forward (2022, 2023 y 2024).
-2. **Comparación** de la línea base de persistencia, los tres modelos ajustados y un **ensamble** que promedia sus probabilidades; gana el de mayor AUC PR en validación, y se informa la prueba fuera de muestra con 2025–2026.
-3. **Modelo de producción:** la configuración ganadora se reentrena con todas las semanas con etiqueta y es la que usan el dashboard y el streaming.
-4. Si MLflow está levantado (perfil `completo`), cada corrida queda registrada en http://localhost:5000.
+El reproductor publica una semana cada pocos segundos en `casos-reportados`, `clima` y `satelite-agua`. Spark aplica los modelos y manda a `alertas-riesgo` el riesgo de cada provincia. Los mensajes con errores, o de una semana que aún no pasó por el batch, van a `ingesta-errores` con el motivo.
 
-Deja en HDFS:
+## API
 
-| Carpeta | Contenido |
+| Ruta | Qué devuelve |
 |---|---|
-| `/models/<enfermedad>/h<horizonte>/<modelo>` | `PipelineModel` de producción (uno, o tres si gana el ensamble) |
-| `/models/elegidos` | Modelo, umbral, calibración, componentes y variables más importantes de cada combinación (JSON) |
-| `/models/lineal` | Regresión logística de producción como datos, para explicar predicciones y simular escenarios |
-| `/models/metricas`, `/models/metricas_csv` | Recall, precisión, F1, F2, AUC ROC, AUC PR, tasa de alertas y anticipación de todos los modelos |
-| `/models/ajustes_csv` | AUC PR de validación de cada configuración probada |
-| `/processed/predicciones` | Probabilidad, nivel de riesgo (alto desde 50 %, medio desde 15 %) y ranking de provincias por semana |
-
-## 6. Streaming (Kafka y Spark Structured Streaming)
-
-Con los modelos entrenados, en dos terminales:
-
-```powershell
-# Windows (PowerShell)
-# terminal 1: el streaming queda escuchando Kafka (Ctrl+C para detenerlo)
-powershell -ExecutionPolicy Bypass -File scripts\streaming.ps1
-# terminal 2: reproduce las semanas de 2025-2026 hacia Kafka, una cada 10 segundos
-powershell -ExecutionPolicy Bypass -File scripts\streaming.ps1 -Reproducir
-powershell -ExecutionPolicy Bypass -File scripts\streaming.ps1 -Reproducir -Desde 2023-40 -Hasta 2024-20 -Segundos 5
-```
-
-```bash
-# macOS, Linux o Git Bash
-bash scripts/streaming.sh
-bash scripts/streaming.sh --reproducir --desde 2023-40 --hasta 2024-20 --segundos 5
-```
-
-El reproductor publica cada semana en los tópicos `clima`, `satelite-agua` y `casos-reportados`. El streaming valida cada mensaje, aplica los modelos y publica en `alertas-riesgo` la probabilidad de brote, el nivel de riesgo, el ranking y los factores principales por provincia. Los mensajes ilegibles, con valores imposibles (provincia desconocida, casos negativos, humedad sobre 100 %…) o de una semana que todavía no pasó por el batch no entran al modelo: van al tópico `ingesta-errores` (*dead letter queue*) con el motivo. Los mensajes se ven en Kafka UI (http://localhost:8090).
-
-## 7. Capa de servicio y API
-
-```powershell
-# Windows (PowerShell)
-powershell -ExecutionPolicy Bypass -File scripts\servicio.ps1
-```
-
-```bash
-# macOS, Linux o Git Bash
-bash scripts/servicio.sh
-```
-
-Publica en PostgreSQL/PostGIS las vistas batch (provincias con su geometría, semanas, predicciones, métricas, modelos, la regresión logística y las variables de cada semana) y levanta la API (Spring Boot WebFlux, arquitectura hexagonal) en http://localhost:8081. La API consume `alertas-riesgo` e `ingesta-errores` de Kafka y guarda el historial.
-
-| Endpoint | Qué devuelve |
-|---|---|
-| `GET /api/estado` | Última semana con datos y con predicción, provincias y alertas registradas |
-| `GET /api/provincias` | Límites provinciales (GeoJSON) |
+| `GET /api/estado` | Última semana con datos y total de alertas |
+| `GET /api/provincias` | Mapa de las provincias en GeoJSON |
 | `GET /api/semanas?enfermedad=` | Semanas con datos |
-| `GET /api/riesgo?enfermedad=&horizonte=&anio=&semana=` | Riesgo de las 24 provincias (sin semana: la última) |
-| `GET /api/series?enfermedad=&provincia=&desde=&hasta=` | Serie semanal de casos, umbral, lluvia y agua (sin provincia: el país) |
-| `GET /api/metricas`, `GET /api/modelos` | Métricas de todos los modelos y ganadores con sus variables más importantes |
-| `GET /api/metricas/curvas?enfermedad=&horizonte=` | Curvas ROC y precisión-recall del ganador (validación y prueba) |
-| `GET /api/resumen?enfermedad=` | Casos nacionales por año, semanas con brote y pico de provincias en brote |
-| `GET /api/explicacion?provincia=` | Aporte de cada variable al riesgo de la provincia (regresión logística) |
-| `GET /api/explicacion/texto?provincia=` | La misma explicación redactada por Ollama |
-| `GET /api/simulador?provincia=&factor_lluvia=&agua_pct=&delta_temperatura=&delta_humedad=` | Riesgo con otro escenario de clima («¿y si llueve el doble?») |
-| `GET /api/boletin?anio=&semana=` | Boletín epidemiológico semanal en PDF: dengue, leptospirosis y la tabla de las 24 provincias |
-| `POST /api/chat` | Chat analista: `{"mensajes":[{"rol":"usuario","texto":"¿Qué provincia tiene más riesgo?"}]}` |
-| `GET /api/alertas`, `GET /api/alertas/en-vivo` (SSE), `ws://localhost:8081/ws/alertas` | Historial y alertas en tiempo real |
-| `GET /api/ingesta/errores`, `GET /api/ingesta/resumen` | Mensajes rechazados por la validación |
+| `GET /api/riesgo?enfermedad=&horizonte=&anio=&semana=` | Riesgo y ranking de las 24 provincias |
+| `GET /api/series?enfermedad=&provincia=&desde=&hasta=` | Casos, umbral, lluvia y agua por semana |
+| `GET /api/resumen?enfermedad=` | Totales por año |
+| `GET /api/metricas` y `GET /api/modelos` | Métricas y modelos ganadores |
+| `GET /api/metricas/curvas?enfermedad=&horizonte=` | Curvas ROC y precisión-recall |
+| `GET /api/explicacion?provincia=` | Cuánto pesa cada variable en el riesgo |
+| `GET /api/explicacion/texto?provincia=` | Lo mismo, redactado |
+| `GET /api/simulador?provincia=&factor_lluvia=&agua_pct=&delta_temperatura=&delta_humedad=` | Riesgo con otro clima |
+| `GET /api/boletin?anio=&semana=` | Boletín semanal en PDF |
+| `POST /api/chat` | Chat: `{"mensajes":[{"rol":"usuario","texto":"¿Qué provincia tiene más riesgo?"}]}` |
+| `GET /api/alertas` | Historial de alertas |
+| `GET /api/alertas/en-vivo` y `ws://localhost:8081/ws/alertas` | Alertas en vivo, por SSE o WebSocket |
+| `GET /api/ingesta/errores` y `GET /api/ingesta/resumen` | Mensajes rechazados |
 
-## 8. Modelo de lenguaje local (Ollama)
+Si no se indica la semana, usa la última.
 
-Es opcional y viene apagado. Se activa en `.env` con `COMPOSE_PROFILES=completo,llm`: Docker Compose levanta Ollama y descarga `qwen3.5:4b-q8_0` (5,2 GB). Funciona con el procesador, aunque lento; con una GPU NVIDIA de 8 GB, agregue las dos líneas que indica `.env.example`. Se usa para:
+## Extras
 
-- **explicar cada alerta** en un párrafo,
-- **redactar el resumen** del boletín semanal,
-- el **chat analista**, que responde consultando la API con *function calling*.
+### Ollama
 
-Ningún texto puede traer cifras inventadas: la API compara cada número que escribe el modelo con los datos que le entregó. Si alguno no aparece, usa una plantilla fija (explicación y boletín) o marca la respuesta como no verificada (chat). Sin Ollama, las explicaciones y el boletín usan las plantillas, y el chat avisa que no está disponible.
+Un modelo de lenguaje local redacta las explicaciones y el boletín, y responde el chat. Para activarlo, pon esto en `.env` y vuelve a correr `docker compose up -d`:
 
-## 9. Bot de Telegram
+```
+COMPOSE_PROFILES=completo,llm
+```
 
-1. Cree un bot con [@BotFather](https://t.me/BotFather) y copie el token en `TELEGRAM_TOKEN` de `.env`.
-2. Escríbale `/start` al bot (o agréguelo a un grupo) y copie el id del chat en `TELEGRAM_CHAT_ID`; se obtiene en `https://api.telegram.org/bot<token>/getUpdates`.
-3. Reinicie la API: `docker compose up -d api`. Al arrancar, la API configura el menú de comandos y la descripción del bot.
-4. Foto de perfil: en @BotFather, `/setuserpic`, elija el bot y envíe `docs/brand/kadi-bot-avatar.png` (se genera con `informe/avatar_bot.py`).
+Descarga 5,2 GB. Corre en el procesador, pero va lento; si tienes una GPU NVIDIA, en `.env.example` están las líneas para usarla. Sin Ollama, las explicaciones y el boletín salen de una plantilla y el chat no está disponible.
 
-| Comando | Respuesta |
+La API revisa que las cifras de cada texto existan en los datos antes de mostrarlo.
+
+### Bot de Telegram
+
+1. Crea un bot con [@BotFather](https://t.me/BotFather) y copia el token en `TELEGRAM_TOKEN`, dentro de `.env`.
+2. Escríbele `/start`, busca el id del chat en `https://api.telegram.org/bot<token>/getUpdates` y cópialo en `TELEGRAM_CHAT_ID`.
+3. Reinicia la API con `docker compose up -d api`.
+
+| Comando | Qué hace |
 |---|---|
-| `/riesgo` | Las 5 provincias con más riesgo de dengue y las 5 de leptospirosis, con su nivel (alto, medio o bajo) y la semana del pronóstico |
-| `/riesgo d`, `/riesgo l` | Solo dengue o solo leptospirosis |
-| `/explica Guayas` | Por qué la provincia tiene ese riesgo, redactado por Qwen (`/explica Guayas d` para una sola enfermedad); sirve para las 24 provincias, con o sin tildes |
-| `/alertas` | Provincias en riesgo alto según las últimas alertas, con el porcentaje y las dos razones que más pesan |
-| `/suscribir`, `/cancelar` | Recibir los avisos en ese chat o dejar de recibirlos. Cualquiera puede suscribirse; el chat de `TELEGRAM_CHAT_ID` los recibe siempre. Solo se guarda el id del chat, y se borra al cancelar |
-| `/ayuda` | Qué puede hacer el bot |
+| `/riesgo` | Las 5 provincias con más riesgo de cada enfermedad (`/riesgo d` o `/riesgo l` para una sola) |
+| `/explica Guayas` | Por qué una provincia tiene ese riesgo |
+| `/alertas` | Provincias en riesgo alto |
+| `/suscribir` y `/cancelar` | Activa o desactiva los avisos |
+| `/ayuda` | Lista de comandos |
 
-El bot avisa cuando una provincia **pasa** a riesgo alto de brote y, con un mensaje más suave, cuando sube de bajo a medio (no repite mientras siga igual, y la primera semana que recibe de cada provincia solo le sirve de referencia). Los mensajes los redacta Qwen en lenguaje simple, con fechas en vez de números de semana y sin detalles internos del modelo; las razones salen de frases fijas y cada cifra se verifica contra los datos. Usa *long polling*, así que no necesita una URL pública. El token vive solo en `.env`, que no se sube a git.
-
-## 10. Integración continua
-
-GitHub Actions (`.github/workflows/ci.yml`) compila y prueba `kadi-core` y la API, construye la imagen Docker de la API, valida el `docker-compose.yml` y revisa la sintaxis de la ingesta en cada push y pull request.
+El bot avisa cuando una provincia sube a riesgo medio o alto, y no repite el aviso mientras siga igual.
 
 ## Estructura
 
 ```
 kadi-ec/
-├── docker-compose.yml     # clúster completo
-├── docker-compose.gpu.yml # opcional: GPU NVIDIA para Ollama
-├── .env.example           # memoria por máquina
-├── infra/                 # configuración de Hadoop, Kafka y Spark; scripts de inicialización y carga
-├── ingestion/             # scripts de ingesta (Python)
-├── scripts/               # ingesta, batch, modelo, servicio y streaming con un solo comando
-├── kadi-core/             # Java 17: common, batch, ml, producers, streaming y serving
-├── kadi-api/              # Java 17: API Spring Boot WebFlux (hexagonal), Ollama, Telegram y boletín PDF
-├── .github/workflows/     # integración continua
-└── docs/                  # logo e isotipo, y figuras del informe
+├── docker-compose.yml       # el clúster
+├── docker-compose.gpu.yml   # GPU NVIDIA para Ollama (opcional)
+├── infra/                   # configuración de Hadoop, Kafka y Spark
+├── ingestion/               # descarga y lectura de datos (Python)
+├── scripts/                 # un script por etapa
+├── kadi-core/               # batch, modelos, productores y streaming (Java)
+├── kadi-api/                # API, bot de Telegram y boletín (Java)
+├── informe/                 # figuras del informe
+└── docs/                    # logo y figuras
 ```
+
+GitHub Actions compila y prueba todo en cada push.
