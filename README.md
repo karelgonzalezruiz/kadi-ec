@@ -225,7 +225,16 @@ Ningún texto puede traer cifras inventadas: la API compara cada número que esc
 
 1. Cree un bot con [@BotFather](https://t.me/BotFather) y copie el token en `TELEGRAM_TOKEN` de `.env`.
 2. Escríbale `/start` al bot (o agréguelo a un grupo) y copie el id del chat en `TELEGRAM_CHAT_ID`; se obtiene en `https://api.telegram.org/bot<token>/getUpdates`.
-3. Reinicie la API: `docker compose up -d api`.
+3. Reinicie la API: `docker compose up -d api`. Al arrancar, la API configura el menú de comandos y la descripción del bot.
+4. Foto de perfil: en @BotFather, `/setuserpic`, elija el bot y envíe `docs/brand/kadi-bot-avatar.png` (se genera con `informe/avatar_bot.py`).
+
+| Comando | Respuesta |
+|---|---|
+| `/riesgo` | Las 5 provincias con más riesgo de dengue y las 5 de leptospirosis, con la semana del pronóstico |
+| `/riesgo d`, `/riesgo l` | Solo dengue o solo leptospirosis |
+| `/explica Guayas` | Por qué la provincia tiene ese riesgo, redactado por Qwen (`/explica Guayas d` para una sola enfermedad); sirve para las 24 provincias, con o sin tildes |
+| `/alertas` | Provincias en riesgo alto según las últimas alertas, con el porcentaje y las dos razones que más pesan |
+| `/ayuda` | Qué puede hacer el bot |
 
 El bot avisa cuando una provincia **pasa** a riesgo alto de brote (no repite mientras siga en alto, y la primera semana que recibe de cada provincia solo le sirve de referencia). Los mensajes los redacta Qwen en lenguaje simple, con fechas en vez de números de semana y sin detalles internos del modelo; cada cifra se verifica contra los datos, con la explicación redactada, y responde `/riesgo`, `/alertas`, `/explica <provincia>` y `/ayuda`. Usa *long polling*, así que no necesita una URL pública. El token vive solo en `.env`, que no se sube a git.
 

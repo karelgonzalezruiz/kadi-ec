@@ -165,6 +165,60 @@ public final class TextoExplicacion {
                 .map(Map.Entry::getValue).findFirst().orElse("");
     }
 
+    /**
+     * Las {@code n} razones que más suben el riesgo, en una frase simple para cualquier lector:
+     * "los casos de esta semana son 3,3 veces lo normal para la época y ya hay un brote en curso".
+     */
+    public static String motivos(Explicacion e, int n) {
+        List<String> frases = e.aportes().stream().filter(a -> a.aporte() > 0).map(TextoExplicacion::motivo)
+                .filter(m -> !m.isEmpty()).distinct().limit(n).toList();
+        if (frases.size() <= 1) {
+            return frases.isEmpty() ? "" : frases.get(0);
+        }
+        return String.join(", ", frases.subList(0, frases.size() - 1)) + " y " + frases.get(frases.size() - 1);
+    }
+
+    static String motivo(ModeloLineal.Aporte a) {
+        String v = a.variable();
+        Double valor = a.valor();
+        if (v.endsWith("_semana")) {
+            return "es la época del año en que suelen subir los casos";
+        }
+        if (valor == null) {
+            return a.descripcion();
+        }
+        if (v.equals("brote")) {
+            return valor >= 0.5 ? "ya hay un brote en curso" : "";
+        }
+        if (v.equals("brote_lag1")) {
+            return valor >= 0.5 ? "hubo brote la semana anterior" : "";
+        }
+        if (v.equals("semanas_desde_brote")) {
+            long semanas = Math.round(valor);
+            return "el último brote fue hace " + semanas + (semanas == 1 ? " semana" : " semanas");
+        }
+        if (v.equals("razon_umbral")) {
+            return "los casos de esta semana son " + cifra(valor) + " veces lo normal para la época";
+        }
+        if (v.equals("razon_umbral_lag1")) {
+            return "los casos de la semana anterior fueron " + cifra(valor) + " veces lo normal para la época";
+        }
+        if (v.startsWith("tendencia")) {
+            return "los casos subieron un " + cifra(Math.expm1(valor) * 100) + " %";
+        }
+        double x = v.startsWith("log_") ? Math.expm1(valor) : valor;
+        double habitual = v.startsWith("log_") ? Math.expm1(a.promedio()) : a.promedio();
+        if (v.startsWith("vecinos")) {
+            return "hay muchos casos en las provincias vecinas";
+        }
+        if (v.startsWith("densidad")) {
+            return "es una provincia muy poblada";
+        }
+        String unidad = unidad(v);
+        String nombre = a.descripcion().replace(" (escala logarítmica)", "");
+        return nombre + ": " + cifra(x) + unidad + (x >= habitual ? ", más" : ", menos") + " de lo habitual (" + cifra(habitual) + unidad + ")";
+    }
+
     private static final String[] MESES = {"enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
             "agosto", "septiembre", "octubre", "noviembre", "diciembre"};
 

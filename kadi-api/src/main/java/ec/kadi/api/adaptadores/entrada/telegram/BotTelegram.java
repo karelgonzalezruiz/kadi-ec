@@ -29,6 +29,7 @@ public final class BotTelegram implements ApplicationRunner, DisposableBean {
             LOG.info("Bot de Telegram apagado: falta TELEGRAM_TOKEN");
             return;
         }
+        suscripciones.add(avisos.presentarse().subscribe());
         suscripciones.add(avisos.avisos().subscribe());
         suscripciones.add(avisos.conversacion().subscribe());
         LOG.info("Bot de Telegram en marcha");

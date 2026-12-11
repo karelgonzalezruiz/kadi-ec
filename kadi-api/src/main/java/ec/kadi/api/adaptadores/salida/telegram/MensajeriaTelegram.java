@@ -47,6 +47,20 @@ public final class MensajeriaTelegram implements Mensajeria {
     }
 
     @Override
+    public Mono<Void> presentar(Map<String, String> comandos, String descripcion, String corta) {
+        List<Map<String, String>> lista = comandos.entrySet().stream()
+                .map(c -> Map.of("command", c.getKey(), "description", c.getValue())).toList();
+        return llamar("/setMyCommands", Map.of("commands", lista))
+                .then(llamar("/setMyDescription", Map.of("description", descripcion)))
+                .then(llamar("/setMyShortDescription", Map.of("short_description", corta)));
+    }
+
+    private Mono<Void> llamar(String metodo, Map<String, ?> cuerpo) {
+        return cliente.post().uri(metodo).bodyValue(cuerpo).retrieve().bodyToMono(JsonNode.class)
+                .timeout(Duration.ofSeconds(20)).then();
+    }
+
+    @Override
     public Flux<MensajeEntrante> recibir() {
         return Mono.defer(() -> cliente.get()
                         .uri(u -> u.path("/getUpdates")

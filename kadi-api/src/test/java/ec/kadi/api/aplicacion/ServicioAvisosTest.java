@@ -54,7 +54,7 @@ class ServicioAvisosTest {
             }
         };
         RedactarExplicacion sinExplicacion = (e, h, p, a, s) -> Mono.empty();
-        return new ServicioAvisos(alertas, null, sinExplicacion, mensajeria, "123", 3, Duration.ZERO);
+        return new ServicioAvisos(alertas, null, null, sinExplicacion, mensajeria, "123", 3, Duration.ZERO);
     }
 
     @Test
@@ -85,7 +85,9 @@ class ServicioAvisosTest {
         assertEquals(ServicioAvisos.AYUDA, s.responder("/start").block());
         assertEquals(ServicioAvisos.AYUDA, s.responder("/ayuda@kadi_alertas_bot").block());
         assertTrue(s.responder("hola").block().startsWith("No entendí"));
-        assertEquals("Dígame la provincia, por ejemplo: /explica Guayas", s.responder("/explica dengue").block());
+        assertEquals("Dígame la provincia, por ejemplo: /explica Guayas (o /explica Guayas d para solo dengue)",
+                s.responder("/explica d").block());
+        assertTrue(s.responder("/riesgo dengue").block().startsWith("Para elegir la enfermedad use /riesgo d"));
         assertEquals("santo domingo de los tsachilas", ServicioAvisos.normalizar(" Santo Domingo de los Tsáchilas"));
     }
 }

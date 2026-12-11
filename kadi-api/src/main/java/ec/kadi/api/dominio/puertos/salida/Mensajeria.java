@@ -12,6 +12,11 @@ public interface Mensajeria {
 
     Mono<Void> enviar(String chat, String texto);
 
+    /** Menú de comandos (nombre sin barra y descripción) y textos del perfil del bot. */
+    default Mono<Void> presentar(java.util.Map<String, String> comandos, String descripcion, String corta) {
+        return Mono.empty();
+    }
+
     /** Mensajes que llegan al bot; no termina. */
     Flux<MensajeEntrante> recibir();
 }

@@ -89,10 +89,12 @@ public class Configuracion implements WebFluxConfigurer {
     }
 
     @Bean
-    ServicioAvisos servicioAvisos(SeguirAlertas alertas, ConsultarVigilancia consultas, RedactarExplicacion redaccion,
-                                  Mensajeria mensajeria, @Value("${kadi.telegram.chat}") String chat,
+    ServicioAvisos servicioAvisos(SeguirAlertas alertas, ConsultarVigilancia consultas, ExplicarRiesgo explicaciones,
+                                  RedactarExplicacion redaccion, Mensajeria mensajeria,
+                                  @Value("${kadi.telegram.chat}") String chat,
                                   @Value("${kadi.telegram.horizonte}") int horizonte) {
-        return new ServicioAvisos(alertas, consultas, redaccion, mensajeria, chat, horizonte, Duration.ofSeconds(1));
+        return new ServicioAvisos(alertas, consultas, explicaciones, redaccion, mensajeria, chat, horizonte,
+                Duration.ofSeconds(1));
     }
 
     @Bean
