@@ -1,6 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useState } from 'react'
-import { LogoPuntos } from '../componentes/marca/LogoPuntos'
+import { LogoPlano } from '../componentes/marca/Logo'
 
 const CLAVE = 'kadi-carga'
 const DURACION_MS = 1150
@@ -12,7 +12,7 @@ export function debeMostrarCarga(): boolean {
   return sessionStorage.getItem(CLAVE) === null
 }
 
-/** Logo de puntos que se enciende y se desvanece; como máximo 1,2 s. */
+/** El logo blanco aparece de izquierda a derecha y se desvanece; como máximo 1,2 s. */
 export function Carga({ alTerminar }: { alTerminar: () => void }) {
   const [visible, setVisible] = useState(true)
   const reducido = useReducedMotion()
@@ -29,7 +29,7 @@ export function Carga({ alTerminar }: { alTerminar: () => void }) {
         <motion.div key="carga" aria-hidden className="fixed inset-0 z-[100] grid place-items-center bg-fondo"
           exit={{ opacity: 0 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}>
           <motion.div exit={{ scale: 1.04, opacity: 0 }} transition={{ duration: 0.45 }}>
-            <LogoPuntos className="w-[min(56vw,720px)]" />
+            <LogoPlano className="barrido w-[min(56vw,720px)] text-texto" />
           </motion.div>
         </motion.div>
       )}

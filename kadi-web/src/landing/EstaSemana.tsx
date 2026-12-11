@@ -60,7 +60,7 @@ export function EstaSemana() {
   const sobre = resaltada && datos.riesgo[enfermedad].find(r => r.cod_provincia === resaltada)
 
   return (
-    <Seccion id="esta-semana" rotulo="En vivo · Esta semana">
+    <Seccion id="esta-semana">
       <div className="mt-8 flex flex-wrap items-end justify-between gap-6">
         <h2 className="titular max-w-[14em] text-[clamp(36px,3.6vw,120px)]">
           Ecuador, provincia por provincia

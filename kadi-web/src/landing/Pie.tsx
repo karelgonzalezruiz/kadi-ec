@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { IsotipoPlano } from '../componentes/marca/Logo'
 import { LogoPie } from '../componentes/marca/LogoPie'
-import { useDatosLanding } from '../datos/api'
 
 const ENLACE = 'text-texto-2 transition-colors duration-200 hover:text-texto'
 
@@ -17,7 +16,6 @@ function Columna({ titulo, children }: { titulo: string; children: ReactNode }) 
 
 /** Pie con columnas y el logo gigante difuminado, cortado por el borde inferior. */
 export function Pie() {
-  const datos = useDatosLanding()
   return (
     <footer className="relative overflow-hidden border-t border-borde px-[clamp(20px,5vw,96px)] pt-20">
       <div className="mx-auto grid max-w-[max(1680px,80vw)] grid-cols-2 gap-10 md:grid-cols-5">
@@ -35,7 +33,6 @@ export function Pie() {
         <Columna titulo="Datos">
           <li className="text-texto-2">MSP · Sentinel-1 · CHIRPS</li>
           <li className="text-texto-2">Open-Meteo · INEC</li>
-          <li className="text-texto-3">{datos ? `Datos al ${datos.fechaDatos}` : ' '}</li>
         </Columna>
         <Columna titulo="Proyecto">
           <li className="text-texto-2">Karel González</li>

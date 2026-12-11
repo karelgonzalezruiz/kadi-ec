@@ -6,6 +6,7 @@ import { registrarLenis } from '../componentes/desplazamiento'
 import { Carga, debeMostrarCarga } from './Carga'
 import { EstaSemana } from './EstaSemana'
 import { Fases } from './Fases'
+import { FondoVivo } from './FondoVivo'
 import { Fuentes } from './Fuentes'
 import { Blog } from './Blog'
 import { Cierre } from './Cierre'
@@ -30,7 +31,8 @@ export default function Landing() {
     <>
       {cargando && <Carga alTerminar={() => setCargando(false)} />}
       <Barra />
-      <main className="puntos">
+      <main className="puntos relative isolate">
+        <FondoVivo />
         <Hero retraso={conCarga ? 1.25 : 0.1} />
         <EstaSemana />
         <QueHace />

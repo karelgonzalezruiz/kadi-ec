@@ -5,7 +5,7 @@ import { FASES } from '../landing/contenidoFases'
 import { Boton } from './Boton'
 import { irA } from './desplazamiento'
 import { direccionScroll } from './direccionScroll'
-import { IsotipoPlano } from './marca/Logo'
+import { IsotipoPlano, LogoPlano } from './marca/Logo'
 import { useSeccionActiva } from './useSeccionActiva'
 
 export const INDICES = [
@@ -30,6 +30,9 @@ export function Barra() {
   const activa = useSeccionActiva(INDICES.map(i => i.id))
   const [replegada, setReplegada] = useState(false)
   const [menuMovil, setMenuMovil] = useState(false)
+  // Replegada se abre de nuevo mientras el mouse está encima, como la barra de Saro.
+  const [encima, setEncima] = useState(false)
+  const abierta = !replegada || encima
   const anterior = useRef(0)
   const cabecera = useRef<HTMLElement>(null)
   const { scrollY } = useScroll()
@@ -50,18 +53,31 @@ export function Barra() {
     <header ref={cabecera} className="pointer-events-none fixed inset-x-0 top-4 z-50 flex justify-center px-4 2xl:top-6">
       <Menu.Root delayDuration={80} aria-label="Secciones" className="relative">
         <motion.div layout transition={RESORTE}
+          onMouseEnter={() => setEncima(true)} onMouseLeave={() => setEncima(false)}
           className="pointer-events-auto relative isolate flex items-center gap-1 rounded-full p-1.5" style={{ borderRadius: 9999 }}>
           {/* El cristal va en una capa aparte para que el menú desplegable desenfoque la página y no la barra. */}
           <motion.span layout transition={RESORTE} aria-hidden className="cristal absolute inset-0 -z-10" style={{ borderRadius: 9999 }} />
 
           <motion.a layout="position" transition={RESORTE} href="#inicio" aria-label="KADI, ir al inicio"
             onClick={e => { e.preventDefault(); ir('inicio') }}
-            className="grid size-9 shrink-0 place-items-center rounded-full bg-boton text-fondo 2xl:size-10">
-            <IsotipoPlano className="h-[15px] translate-x-[1px] 2xl:h-[17px]" />
+            className="grid size-9 shrink-0 place-items-center rounded-full border border-white/10 bg-[#1A1A18] text-texto shadow-[inset_0_1px_0_rgb(255_255_255/0.08)] 2xl:size-10">
+            <IsotipoPlano className="h-[13px] translate-x-[1.5px] 2xl:h-[15px]" />
           </motion.a>
 
+          {/* Replegada (y siempre en el teléfono): el nombre junto a la K, como Saro */}
           <AnimatePresence initial={false}>
-            {!replegada && (
+            {!abierta && (
+              <motion.span key="marca" className="hidden overflow-hidden md:block"
+                initial={{ opacity: 0, width: 0 }} animate={{ opacity: 1, width: 'auto' }} exit={{ opacity: 0, width: 0 }}
+                transition={RESORTE}>
+                <LogoPlano className="mx-3 h-[13px] text-texto 2xl:h-[15px]" />
+              </motion.span>
+            )}
+          </AnimatePresence>
+          <LogoPlano className="mx-3 h-[13px] text-texto md:hidden" />
+
+          <AnimatePresence initial={false}>
+            {abierta && (
               <motion.div key="indices" className="hidden overflow-hidden md:block"
                 initial={{ opacity: 0, width: 0 }} animate={{ opacity: 1, width: 'auto' }} exit={{ opacity: 0, width: 0 }}
                 transition={RESORTE}>
@@ -97,7 +113,7 @@ export function Barra() {
           </AnimatePresence>
 
           <motion.div layout="position" transition={RESORTE} className="flex items-center gap-1">
-            <Boton tamano="chico" href="/dashboard" flecha="›" className="2xl:h-10 2xl:px-5 2xl:text-[12.5px]">Ver dashboard</Boton>
+            <Boton tamano="chico" href="/dashboard" flecha className="2xl:h-10 2xl:text-[12.5px] 2xl:[--c:32px]">Ver dashboard</Boton>
             <button type="button" aria-label={menuMovil ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={menuMovil}
               onClick={() => setMenuMovil(m => !m)}
               className="grid size-9 place-items-center rounded-full text-texto md:hidden">

@@ -38,8 +38,8 @@ export function Numeros() {
   const datos = useDatosLanding()
   const m = datos ? metricaPrincipal(datos.metricas) : undefined
   return (
-    <Seccion id="resultados" rotulo="04 · Resultados">
-      <h2 className="titular mt-8 max-w-[17em] text-[clamp(36px,3.6vw,120px)]">Siete años de vigilancia, medidos con datos que el modelo nunca vio</h2>
+    <Seccion id="resultados">
+      <h2 className="titular max-w-[17em] text-[clamp(36px,3.6vw,120px)]">Siete años de vigilancia, medidos con datos que el modelo nunca vio</h2>
       {datos && (
         <div className="mt-16 grid grid-cols-1 gap-x-10 gap-y-14 sm:grid-cols-2 lg:grid-cols-3 2xl:gap-x-16">
           <Cifra rotulo="Años de datos" detalle="Gacetas semanales del MSP desde la semana 1 de 2020.">2020–26</Cifra>

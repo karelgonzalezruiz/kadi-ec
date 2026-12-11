@@ -37,6 +37,28 @@ export interface Estado {
   ultima_alerta: string | null
 }
 
+/** Una semana de la serie de una provincia (/api/series). */
+export interface PuntoSerie {
+  anio: number
+  semana: number
+  inicio: string
+  casos: number
+  umbral: number
+  lluvia_mm: number | null
+  agua_estancada_pct: number | null
+  probabilidad: number | null
+  nivel: Nivel | null
+  estimada: boolean
+}
+
+/** Lo que muestra la maqueta del dashboard: la provincia con más riesgo de dengue. */
+export interface DetalleProvincia {
+  cod_provincia: string
+  provincia: string
+  serie: PuntoSerie[]
+  probabilidades: { horizonte: number; probabilidad: number | null }[]
+}
+
 export interface Metrica {
   enfermedad: Enfermedad
   horizonte: number
@@ -82,6 +104,7 @@ export interface DatosLanding {
   provincias: ProvinciasGeo
   estado: Estado
   metricas: Metrica[]
+  detalle: DetalleProvincia
   /** true si la API no respondió y se muestra la copia guardada */
   respaldo: boolean
   /** "5 de diciembre de 2026": fin de la última semana con datos */

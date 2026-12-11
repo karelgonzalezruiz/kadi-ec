@@ -213,7 +213,7 @@ export function QueHace() {
     { titulo: 'Avisos por Telegram', texto: 'Suscríbete al bot y recibe en el teléfono las alertas de tu provincia.', ancha: true, maqueta: <Telegram top={top[0]} /> },
   ]
   return (
-    <Seccion id="que-hace" rotulo="01 · Qué hace">
+    <Seccion id="que-hace">
       <div className="mt-8 flex flex-wrap items-end justify-between gap-6">
         <h2 className="titular max-w-[13em] text-[clamp(36px,3.6vw,120px)]">Todo lo que necesita una brigada para llegar antes</h2>
         <p className="max-w-[28em] text-[clamp(15px,0.95vw,22px)] text-texto-2">

@@ -10,8 +10,8 @@ interface Props {
   /** "/ruta" (app), "#seccion" (misma página) o URL externa */
   href?: string
   onClick?: () => void
-  /** Flecha al final que se adelanta al pasar el mouse */
-  flecha?: '→' | '›' | null
+  /** Flecha en un círculo a la derecha que, al pasar el mouse, se desliza a la izquierda */
+  flecha?: boolean
   className?: string
 }
 
@@ -29,16 +29,35 @@ const TAMANOS = {
   chico: 'h-9 px-4 text-[11.5px]',
 }
 
-export function Boton({ children, variante = 'principal', tamano = 'normal', href, onClick, flecha = null, className = '' }: Props) {
-  const clases = `${BASE} ${VARIANTES[variante]} ${TAMANOS[tamano]} ${className}`
-  const contenido = (
+// Con flecha: --c es el diámetro del círculo y --i su separación del borde. El texto deja a la derecha
+// el lugar del círculo y, al pasar el mouse, se corre lo mismo que el círculo para quedar centrado al otro lado.
+const CON_FLECHA = {
+  normal: '[--c:38px] [--i:5px] [--d:35px] h-12 pl-[22px] pr-[calc(var(--c)+var(--i)+14px)] text-[13px] ' +
+    '2xl:[--c:44px] 2xl:[--i:6px] 2xl:[--d:42px] 2xl:h-14 2xl:pl-[26px] 2xl:text-[14px]',
+  chico: '[--c:28px] [--i:4px] [--d:26px] h-9 pl-4 pr-[calc(var(--c)+var(--i)+10px)] text-[11.5px]',
+}
+
+const CIRCULO = {
+  principal: 'bg-fondo text-texto',
+  cristal: 'bg-texto text-fondo',
+}
+
+const SUAVE = 'duration-500 ease-[cubic-bezier(0.65,0,0.35,1)]'
+
+export function Boton({ children, variante = 'principal', tamano = 'normal', href, onClick, flecha = false, className = '' }: Props) {
+  const clases = `${BASE} ${VARIANTES[variante]} ${flecha ? `relative ${CON_FLECHA[tamano]}` : TAMANOS[tamano]} ${className}`
+  const contenido = flecha ? (
     <>
-      <span>{children}</span>
-      {flecha && (
-        <span aria-hidden className="transition-transform duration-200 ease-out group-hover:translate-x-[3px]">{flecha}</span>
-      )}
+      <span className={`block transition-transform ${SUAVE} group-hover:translate-x-[var(--d)]`}>{children}</span>
+      <span aria-hidden
+        className={`absolute top-[var(--i)] left-[calc(100%-var(--c)-var(--i))] grid size-[var(--c)] place-items-center rounded-full ` +
+          `transition-[left] ${SUAVE} group-hover:left-[var(--i)] ${CIRCULO[variante]}`}>
+        <svg viewBox="0 0 16 16" className="w-[42%]" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M2.5 8h11M9 3.5 13.5 8 9 12.5" />
+        </svg>
+      </span>
     </>
-  )
+  ) : <span>{children}</span>
   if (href?.startsWith('/')) return <Link to={href} className={clases} onClick={onClick}>{contenido}</Link>
   if (href?.startsWith('#')) {
     return (

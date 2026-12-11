@@ -8,7 +8,11 @@ function apiFalsa(cambio: (datos: typeof respaldo) => void = () => {}) {
   cambio(datos)
   return (async (url: string) => {
     const u = new URL(url, 'http://kadi')
-    const cuerpo = u.pathname === '/api/riesgo'
+    const h = u.searchParams.get('horizonte')
+    const cuerpo = u.pathname === '/api/series' ? datos.detalle.serie
+      : u.pathname === '/api/riesgo' && h && h !== '3'
+      ? datos.riesgo.dengue.map(f => f.cod_provincia === datos.detalle.cod_provincia ? { ...f, probabilidad: Number(h) / 10 } : f)
+      : u.pathname === '/api/riesgo'
       ? datos.riesgo[u.searchParams.get('enfermedad') as 'dengue' | 'leptospirosis']
       : u.pathname === '/api/provincias' ? datos.provincias
         : u.pathname === '/api/estado' ? datos.estado
@@ -27,6 +31,15 @@ describe('datos de la landing', () => {
     expect(d.riesgo.leptospirosis).toHaveLength(24)
   })
 
+  it('trae la serie y las probabilidades a 2, 3 y 4 semanas de la provincia con más riesgo', async () => {
+    const d = await cargarDatosLanding({ fetch: apiFalsa() })
+    expect(d.detalle.cod_provincia).toBe(d.riesgo.dengue[0].cod_provincia)
+    expect(d.detalle.serie.length).toBeGreaterThan(20)
+    expect(d.detalle.probabilidades.map(p => p.horizonte)).toEqual([2, 3, 4])
+    expect(d.detalle.probabilidades[0].probabilidad).toBe(0.2)
+    expect(d.detalle.probabilidades[2].probabilidad).toBe(0.4)
+  })
+
   it('usa el respaldo si la API tarda más de 3 s', async () => {
     vi.useFakeTimers()
     const lento = (() => new Promise<Response>(r => setTimeout(() => r(Response.json([])), 5000))) as unknown as typeof fetch
@@ -36,6 +49,7 @@ describe('datos de la landing', () => {
     expect(d.respaldo).toBe(true)
     expect(d.riesgo.dengue).toHaveLength(24)
     expect(d.provincias.features).toHaveLength(24)
+    expect(d.detalle.serie.length).toBeGreaterThan(20)
   })
 
   it('usa el respaldo si alguna llamada falla', async () => {

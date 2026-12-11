@@ -1,20 +1,19 @@
 import { motion, useReducedMotion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { KMetalica } from '../componentes/marca/KMetalica'
+import { IsotipoPlano } from '../componentes/marca/Logo'
 import { Seccion } from '../componentes/Seccion'
 import { useDatosLanding } from '../datos/api'
-import { cortesFuentes } from '../datos/cifras'
 import { porcentaje } from '../datos/formato'
 import { resumenSemana } from '../datos/resumen'
 import { COLOR_NIVEL } from './mapa/MapaPuntos'
 
-/** El corte en null se llena con la última semana con datos (cortesFuentes). */
-const FUENTES: { sigla: string; nombre: string; detalle: string; corte: string | null }[] = [
-  { sigla: 'MSP', nombre: 'Gacetas del MSP', detalle: 'Casos semanales de dengue y leptospirosis', corte: null },
-  { sigla: 'S-1', nombre: 'Sentinel-1', detalle: 'Agua estancada vista por radar', corte: null },
-  { sigla: 'CHIRPS', nombre: 'CHIRPS', detalle: 'Lluvia estimada por satélite', corte: null },
-  { sigla: 'METEO', nombre: 'Open-Meteo', detalle: 'Temperatura y humedad', corte: null },
-  { sigla: 'INEC', nombre: 'INEC', detalle: 'Población y densidad por provincia', corte: 'Proyección 2020–2026' },
+/** Qué es cada fuente y quién la produce. */
+const FUENTES = [
+  { sigla: 'MSP', nombre: 'Gacetas epidemiológicas', detalle: 'Casos semanales de dengue y leptospirosis por provincia', origen: 'Ministerio de Salud Pública' },
+  { sigla: 'S-1', nombre: 'Sentinel-1', detalle: 'Radar que ve el agua estancada, aun con nubes', origen: 'Agencia Espacial Europea · Copernicus' },
+  { sigla: 'CHIRPS', nombre: 'CHIRPS', detalle: 'Lluvia diaria estimada con satélites y estaciones', origen: 'Climate Hazards Center · UCSB' },
+  { sigla: 'METEO', nombre: 'Open-Meteo', detalle: 'Temperatura y humedad de cada día', origen: 'Modelos meteorológicos abiertos' },
+  { sigla: 'INEC', nombre: 'Proyecciones de población', detalle: 'Habitantes y densidad, para calcular tasas por 100 000', origen: 'Instituto Nacional de Estadística y Censos' },
 ]
 
 // Todo el diagrama se dibuja en un lienzo de 1600 × 700 unidades que escala con el panel.
@@ -126,8 +125,6 @@ export function Fuentes() {
   const reducido = useReducedMotion()
   const [activa, setActiva] = useState(0)
   const resumen = useMemo(() => (datos ? resumenSemana(datos.riesgo.dengue) : null), [datos])
-  const cortes = datos ? cortesFuentes(datos.estado.ultima_semana_datos) : null
-  const corte = (f: (typeof FUENTES)[number]) => f.corte ?? cortes?.[f.sigla as keyof typeof cortes] ?? '\u00A0'
 
   useEffect(() => {
     if (reducido) return
@@ -152,7 +149,7 @@ export function Fuentes() {
   )
 
   return (
-    <Seccion id="datos" rotulo="02 · Datos">
+    <Seccion id="datos">
       <div className="mt-8 flex flex-wrap items-end justify-between gap-6">
         <h2 className="titular max-w-[12em] text-[clamp(36px,3.6vw,120px)]">Cinco fuentes entran, una prioridad sale</h2>
         <p className="max-w-[28em] text-[clamp(15px,0.95vw,22px)] text-texto-2">
@@ -187,13 +184,13 @@ export function Fuentes() {
             <span className="min-w-0">
               <span className={`block truncate text-[clamp(13px,0.85vw,21px)] transition-colors duration-500 ${i === activa && !reducido ? 'text-texto' : 'text-texto-2'}`}>{f.nombre}</span>
               <span className="block truncate text-[clamp(11.5px,0.7vw,17px)] text-texto-3">{f.detalle}</span>
-              <span className="rotulo mt-1 block text-[clamp(9px,0.55vw,13px)] text-texto-3">{corte(f)}</span>
+              <span className="rotulo mt-1 block text-[clamp(9px,0.55vw,13px)] text-texto-3">{f.origen}</span>
             </span>
           </div>
         ))}
 
         <div className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: pct(CENTRO.x, ANCHO), top: pct(CENTRO.y, ALTO) }}>
-          <KMetalica destello className="w-[clamp(110px,8.5vw,260px)]" />
+          <IsotipoPlano className="w-[clamp(96px,7.4vw,230px)] text-texto drop-shadow-[0_0_28px_rgb(245_243_238/0.18)]" />
         </div>
         <p className="rotulo absolute -translate-x-1/2 text-[clamp(9px,0.6vw,14px)] text-texto-3" style={{ left: pct(CENTRO.x, ANCHO), top: pct(CENTRO.y + 120, ALTO) }}>
           Spark · MLlib
@@ -211,11 +208,12 @@ export function Fuentes() {
             <span className="rotulo grid size-12 shrink-0 place-items-center rounded-full border border-borde text-[9px] text-texto-2">{f.sigla}</span>
             <span>
               <span className="block text-[15px] text-texto">{f.nombre}</span>
-              <span className="block text-[13px] text-texto-3">{f.detalle} · {corte(f)}</span>
+              <span className="block text-[13px] text-texto-3">{f.detalle}</span>
+              <span className="rotulo mt-1 block text-[10.5px] text-texto-3">{f.origen}</span>
             </span>
           </div>
         ))}
-        <div className="flex justify-center py-6"><KMetalica className="w-28" /></div>
+        <div className="flex justify-center py-6"><IsotipoPlano className="w-24 text-texto" /></div>
         {prioridad}
       </div>
     </Seccion>

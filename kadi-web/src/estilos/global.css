@@ -59,7 +59,7 @@
   }
   /* Cristal oscuro para paneles con texto encima de contenido brillante (menú desplegable) */
   .cristal-denso {
-    background: rgb(20 20 19 / 0.78);
+    background: rgb(20 20 19 / 0.97);
     backdrop-filter: blur(24px) saturate(140%);
     -webkit-backdrop-filter: blur(24px) saturate(140%);
     border: 1px solid rgb(255 255 255 / 0.12);
@@ -85,11 +85,6 @@
   }
 }
 
-/* Brillo que recorre la K metálica: cruza en 2,4 s y espera el resto del ciclo */
-@keyframes destello {
-  0% { transform: translateX(-260px); }
-  40%, 100% { transform: translateX(260px); }
-}
 /* Halo del logo del pie */
 @keyframes respira {
   0%, 100% { opacity: 0.18; }

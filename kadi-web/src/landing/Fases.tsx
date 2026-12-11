@@ -71,10 +71,7 @@ export function Fases() {
       <div className="px-[clamp(20px,5vw,96px)] lg:sticky lg:top-0 lg:flex lg:h-dvh lg:items-center">
         <div className="mx-auto grid w-full max-w-[max(1680px,80vw)] grid-cols-1 items-center gap-12 py-24 lg:grid-cols-12 lg:py-0">
           <div className="lg:col-span-5">
-            <p className="rotulo flex items-center gap-3 text-[12px] text-texto-3 2xl:text-[13px]">
-              <span className="h-px w-8 bg-borde" aria-hidden />03 · Fases
-            </p>
-            <h2 className="titular mt-6 max-w-[11em] text-[clamp(34px,3.2vw,104px)]">De la gaceta a la alerta, en cinco capas</h2>
+            <h2 className="titular max-w-[11em] text-[clamp(34px,3.2vw,104px)]">De la gaceta a la alerta, en cinco capas</h2>
 
             <ol className="relative mt-12 hidden lg:block">
               <span aria-hidden className="absolute bottom-3 left-[5px] top-3 w-px bg-borde" />

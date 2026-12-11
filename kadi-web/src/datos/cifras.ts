@@ -1,22 +1,6 @@
 import { inicioSemana } from './semanas'
-import type { Enfermedad, Metrica, RiesgoProvincia, Semana } from './tipos'
+import type { Enfermedad, Metrica, RiesgoProvincia } from './tipos'
 
-const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
-
-/** "2026-12-05" → "5 dic 2026". */
-function fechaCorta(iso: string): string {
-  const [a, m, d] = iso.split('-').map(Number)
-  return `${d} ${MESES_CORTOS[m - 1]} ${a}`
-}
-
-/**
- * Hasta dónde llega cada fuente, según la última semana con datos. Gacetas, radar y lluvia cubren la semana
- * entera; Open-Meteo llega con unos días de retraso, así que se nombra la semana y no el día.
- */
-export function cortesFuentes(s: Semana): Record<'MSP' | 'S-1' | 'CHIRPS' | 'METEO', string> {
-  const hasta = `Hasta el ${fechaCorta(s.fin)}`
-  return { MSP: hasta, 'S-1': hasta, CHIRPS: hasta, METEO: `Semana del ${fechaCorta(s.inicio)}` }
-}
 
 /** Modelo que se reporta en la landing: el ganador de dengue a 3 semanas, medido en el conjunto de prueba. */
 export function metricaPrincipal(metricas: Metrica[]): Metrica | undefined {

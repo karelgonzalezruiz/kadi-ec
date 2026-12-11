@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { fecha } from './semanas'
-import type { DatosLanding, Estado, Metrica, ProvinciasGeo, RiesgoProvincia } from './tipos'
+import type { DatosLanding, DetalleProvincia, Estado, Metrica, ProvinciasGeo, PuntoSerie, RiesgoProvincia } from './tipos'
 
 type Copia = Omit<DatosLanding, 'respaldo' | 'fechaDatos'>
 
@@ -14,6 +14,8 @@ function completar(copia: Copia, respaldo: boolean): DatosLanding {
   const fin = new Date(copia.estado.ultima_semana_datos.fin + 'T00:00:00Z')
   return { ...copia, respaldo, fechaDatos: fecha(fin) }
 }
+
+const HORIZONTES = [2, 3, 4]
 
 async function deLaApi(pedir: typeof fetch, senal: AbortSignal): Promise<Copia> {
   const json = async <T,>(ruta: string): Promise<T> => {
@@ -29,7 +31,24 @@ async function deLaApi(pedir: typeof fetch, senal: AbortSignal): Promise<Copia> 
     json<Metrica[]>('/api/metricas'),
   ])
   if (dengue.length === 0 || leptospirosis.length === 0) throw new Error('la API no tiene predicciones')
-  return { riesgo: { dengue, leptospirosis }, provincias, estado, metricas }
+
+  // La provincia con más riesgo de dengue: su último año de casos y lluvia, y su riesgo a 2, 3 y 4 semanas.
+  const top = dengue[0]
+  const desde = `${top.anio - 1}-${String(Math.min(top.semana, 52)).padStart(2, '0')}`
+  const [serie, ...porHorizonte] = await Promise.all([
+    json<PuntoSerie[]>(`/api/series?enfermedad=dengue&horizonte=${top.horizonte}&provincia=${top.cod_provincia}&desde=${desde}`),
+    ...HORIZONTES.map(h => json<RiesgoProvincia[]>(`/api/riesgo?enfermedad=dengue&horizonte=${h}`)),
+  ])
+  const detalle: DetalleProvincia = {
+    cod_provincia: top.cod_provincia,
+    provincia: top.provincia,
+    serie,
+    probabilidades: HORIZONTES.map((horizonte, i) => ({
+      horizonte,
+      probabilidad: porHorizonte[i].find(f => f.cod_provincia === top.cod_provincia)?.probabilidad ?? null,
+    })),
+  }
+  return { riesgo: { dengue, leptospirosis }, provincias, estado, metricas, detalle }
 }
 
 async function respaldo(): Promise<DatosLanding> {

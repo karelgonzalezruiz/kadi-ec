@@ -38,8 +38,8 @@ export function Blog() {
   const informe = useInformeDisponible()
   const [metodo, setMetodo] = useState(false)
   return (
-    <Seccion id="blog" rotulo="05 · Blog">
-      <h2 className="titular mt-8 max-w-[12em] text-[clamp(36px,3.6vw,120px)]">Para leer con calma</h2>
+    <Seccion id="blog">
+      <h2 className="titular max-w-[12em] text-[clamp(36px,3.6vw,120px)]">Para leer con calma</h2>
       <div className="mt-16 grid grid-cols-1 gap-5 md:grid-cols-3">
         <Entrada etiqueta="Informe" fecha="Diciembre 2026" titulo="Informe final del proyecto"
           resumen="Arquitectura, datos, modelos y resultados de KADI, con la evaluación en 2025 y 2026."
