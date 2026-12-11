@@ -5,7 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import ec.kadi.api.dominio.Alerta;
 import ec.kadi.api.dominio.ChatNoDisponible;
+import ec.kadi.api.dominio.Explicacion;
 import ec.kadi.api.dominio.MensajeEntrante;
+import ec.kadi.api.dominio.ModeloLineal;
+import ec.kadi.api.dominio.Simulacion;
+import ec.kadi.api.dominio.puertos.entrada.ExplicarRiesgo;
 import ec.kadi.api.dominio.puertos.entrada.RedactarExplicacion;
 import ec.kadi.api.dominio.puertos.entrada.SeguirAlertas;
 import ec.kadi.api.dominio.puertos.salida.Mensajeria;
@@ -65,11 +69,13 @@ class ServicioAvisosTest {
         }
     };
 
+    private List<Alerta> recientes = List.of();
+
     private ServicioAvisos servicio(Flux<Alerta> enVivo) {
         SeguirAlertas alertas = new SeguirAlertas() {
             @Override
             public Flux<Alerta> recientes(String enfermedad, String codProvincia, int limite) {
-                return Flux.empty();
+                return Flux.fromIterable(recientes);
             }
 
             @Override
@@ -77,8 +83,20 @@ class ServicioAvisosTest {
                 return enVivo;
             }
         };
+        ExplicarRiesgo sinDatos = new ExplicarRiesgo() {
+            @Override
+            public Mono<Explicacion> explicar(String enf, int h, String prov, Integer anio, Integer semana) {
+                return Mono.empty();
+            }
+
+            @Override
+            public Mono<Simulacion> simular(String enf, int h, String prov, Integer anio, Integer semana,
+                                            ModeloLineal.Escenario escenario) {
+                return Mono.empty();
+            }
+        };
         RedactarExplicacion sinExplicacion = (e, h, p, a, s) -> Mono.empty();
-        return new ServicioAvisos(alertas, null, null, sinExplicacion, mensajeria, suscriptores, "123", 3, Duration.ZERO);
+        return new ServicioAvisos(alertas, null, sinDatos, sinExplicacion, mensajeria, suscriptores, "123", 3, Duration.ZERO);
     }
 
     @Test
@@ -130,6 +148,23 @@ class ServicioAvisosTest {
                 s.responder("123", "/explica d").block());
         assertTrue(s.responder("123", "/riesgo dengue").block().startsWith("Para elegir la enfermedad use /riesgo d"));
         assertEquals("santo domingo de los tsachilas", ServicioAvisos.normalizar(" Santo Domingo de los Tsáchilas"));
+    }
+
+    @Test
+    void lasAlertasDeLeptospirosisNoQuedanFueraAunqueHayaMuchasDeDengue() {
+        recientes = new java.util.ArrayList<>();
+        for (int i = 1; i <= 8; i++) {
+            recientes.add(new Alerta("Provincia " + i, "0" + i, 2026, 48, "dengue", 3, 0.99 - i / 100.0, "alto", i,
+                    List.of(), 10.0, "regresion_logistica", 0.5, "2026-12-10T00:00:00Z", null));
+        }
+        recientes.add(new Alerta("Manabí", "13", 2026, 47, "leptospirosis", 3, 0.51, "alto", 1,
+                List.of(), 6.0, "regresion_logistica", 0.5, "2026-12-10T00:00:00Z", null));
+
+        String texto = servicio(Flux.empty()).responder("123", "/alertas").block();
+
+        assertTrue(texto.contains("🔴 Manabí, leptospirosis"), texto);
+        assertTrue(texto.contains("También en riesgo alto de dengue: Provincia 7, Provincia 8."), texto);
+        assertTrue(texto.length() < 4096, "cabe en un mensaje de Telegram");
     }
 
     @Test

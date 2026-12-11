@@ -38,8 +38,9 @@ class ServicioRedaccionTest {
     @Test
     void usaElTextoDelModeloSiSoloTraeCifrasDeLosHechos() {
         AtomicInteger llamadas = new AtomicInteger();
-        String texto = "Guayas está en riesgo alto de dengue a 3 semanas, con 72,4 % de probabilidad. "
-                + "La lluvia acumulada llegó a 180 mm, el doble de lo habitual.";
+        String texto = "Guayas tiene riesgo alto de dengue para la semana del 29 de noviembre al 5 de diciembre de 2026, "
+                + "con 72,4 % de probabilidad. El riesgo es alto porque el clima de las últimas semanas suma algo de riesgo y "
+                + "hubo 120 casos en la última semana con datos. Se recomienda reforzar la vigilancia de casos febriles.";
         ServicioRedaccion s = new ServicioRedaccion(null, responde(Mono.just(texto), llamadas));
 
         Redaccion r = s.redactar(explicacion).block();
@@ -61,6 +62,45 @@ class ServicioRedaccionTest {
         assertTrue(r.texto().startsWith("Guayas tiene riesgo alto de un brote de dengue para la semana del "), r.texto());
         assertTrue(r.texto().contains("la probabilidad es de 72,4 %"), r.texto());
         assertTrue(TextoExplicacion.soloCifrasDe(r.texto(), TextoExplicacion.hechos(explicacion)));
+    }
+
+    private static Explicacion conBrote(String enfermedad, String cod, String nivel, double brote, double casos, double razon,
+                                        double semanas) {
+        double signo = brote > 0 ? 1 : -1;
+        return new Explicacion(enfermedad, 3, cod, "Galápagos", 2026, 48, 0.5367, nivel, 0.5, List.of(
+                new ModeloLineal.Aporte("razon_umbral", "", razon, 0.4, 0.9 * signo),
+                new ModeloLineal.Aporte("casos", "", casos, 26.0, 0.1 * signo),
+                new ModeloLineal.Aporte("brote", "", brote, 0.1, 0.3 * signo),
+                new ModeloLineal.Aporte("semanas_desde_brote", "", semanas, 32.0, 0.4 * signo),
+                new ModeloLineal.Aporte("vecinos_tasa_lag1", "", 0.0, 5.9, -0.2),
+                new ModeloLineal.Aporte("densidad_hab_km2", "", 337.0, 86.0, -0.3)));
+    }
+
+    @Test
+    void lasRazonesSonCiertasYNoSeRepiten() {
+        String alto = TextoExplicacion.plantilla(conBrote("dengue", "20", "alto", 1, 12, 2.5375, 1));
+        assertTrue(alto.contains("hubo 12 casos en la última semana con datos, cuando el máximo normal para la época es 3"), alto);
+        assertTrue(alto.contains("ya hay un brote en curso"), alto);
+        // Galápagos no tiene vecinas y la densidad no explica nada de la semana
+        assertTrue(!alto.contains("vecinas") && !alto.contains("densidad"), alto);
+
+        String bajo = TextoExplicacion.plantilla(conBrote("leptospirosis", "02", "bajo", 0, 0, 0, 52));
+        assertTrue(bajo.contains("El riesgo es bajo porque no hubo casos en la última semana con datos"), bajo);
+        assertTrue(bajo.contains("hace un año o más que no hay un brote"), bajo);
+        assertTrue(!bajo.contains("52"), bajo);
+    }
+
+    @Test
+    void rechazaLoQueElModeloDeLenguajeInventa() {
+        Explicacion e = conBrote("leptospirosis", "02", "bajo", 0, 0, 0, 52);
+        String base = "Para la semana del 20 al 26 de diciembre de 2026 el riesgo es bajo, con 53,7 %. ";
+        base += "El riesgo es bajo porque no hubo casos en la última semana con datos y hace un año o más que no hay un brote. ";
+        assertTrue(TextoExplicacion.fiel(base + "Se recomienda reforzar el control de roedores.", e), TextoExplicacion.hechos(e));
+        assertTrue(!TextoExplicacion.fiel(base + "Aun así, hay un brote en curso.", e));
+        assertTrue(!TextoExplicacion.fiel(base + "Eso reduce la circulación del virus.", e));
+        assertTrue(!TextoExplicacion.fiel(base + "Pasó mucho tiempo desde el último caso.", e));
+        assertTrue(!TextoExplicacion.fiel(base + "La humedad ayuda.", e));
+        assertTrue(!TextoExplicacion.fiel("El riesgo es bajo.", e), "sin la semana ni el porcentaje");
     }
 
     @Test

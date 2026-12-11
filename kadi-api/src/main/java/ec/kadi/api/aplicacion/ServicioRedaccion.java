@@ -12,7 +12,7 @@ import reactor.core.publisher.Mono;
 
 /**
  * Redacta la explicación con el modelo de lenguaje local y cae a la plantilla si el modelo
- * no responde, responde vacío o escribe una cifra que no está en los hechos. Las redacciones
+ * no responde, responde vacío o escribe algo que no está en los hechos. Las redacciones
  * del modelo se guardan en memoria: la misma predicción no se redacta dos veces.
  */
 public final class ServicioRedaccion implements RedactarExplicacion {
@@ -40,7 +40,7 @@ public final class ServicioRedaccion implements RedactarExplicacion {
             return Mono.just(guardada);
         }
         return redactor.redactar(TextoExplicacion.SISTEMA, TextoExplicacion.hechos(e), TextoExplicacion.plantilla(e),
-                        texto -> TextoExplicacion.nivelCorrecto(texto, e.nivel()))
+                        texto -> TextoExplicacion.fiel(texto, e))
                 .map(t -> {
                     Redaccion r = new Redaccion(t.texto(), t.fuente(), t.modelo(), e);
                     if (Redaccion.OLLAMA.equals(t.fuente())) {

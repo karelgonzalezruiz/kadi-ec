@@ -22,33 +22,24 @@ public final class TextoExplicacion {
             provincia tiene el riesgo de brote que tiene. Escribes en español, claro y cercano, como \
             un colega que avisa con tiempo.
             Reglas:
-            - Usa solo los hechos que te doy. No inventes cifras, fechas, causas ni lugares.
-            - Respeta si cada factor SUBE o BAJA el riesgo; nunca digas lo contrario.
-            - Cada factor habla de lo que dice su nombre: si dice casos, son casos de personas (no mosquitos \
-            ni otra cosa); si dice lluvia, es lluvia.
+            - Usa solo los hechos que te doy. No inventes cifras, fechas, causas ni lugares, y no expliques cómo \
+            se transmite la enfermedad.
             - Toda cifra que escribas debe aparecer tal cual en los hechos y siempre en números (24, no veinticuatro).
             - Habla de fechas, nunca de números de semana epidemiológica.
             - Usa palabras simples: di "más casos de lo normal para esta época" y no "canal endémico"; \
             no uses palabras técnicas como umbral, probabilidad logística, modelo o variable.
             - Escribe en tercera persona, nombrando la provincia; nunca digas "nuestra provincia" ni "nosotros".
             - Tono sereno y práctico, sin alarmismo: no uses palabras como crítico, urgente o grave.
-            - Un brote significa que la provincia tendrá más casos de lo normal para esa época del año; \
-            no es el riesgo de que una persona se contagie.
-            - Escribe un solo párrafo de 3 o 4 frases cortas, sin títulos, listas, emojis ni markdown.
+            - Escribe un solo párrafo de exactamente 3 partes, sin títulos, listas, emojis ni markdown:
+              1. El pronóstico: la provincia, la enfermedad, el nivel de riesgo, la semana y el porcentaje de probabilidad.
+              2. El texto que está después de "Razones:", copiado entero y exacto, palabra por palabra y con los mismos números.
+              3. La acción preventiva, que empieza con "Se recomienda".
+              No añadas nada más: ni otras causas, ni qué significa el nivel, ni comentarios sobre los casos.
             - Si mencionas el nivel, escríbelo igual que en los hechos: riesgo alto, riesgo medio o riesgo bajo.
-            - Empieza con el pronóstico tal como está en los hechos, con sus fechas y el porcentaje de probabilidad. \
-            Si el riesgo es medio o bajo, no digas que se espera un brote; \
-            luego explica las razones principales; si hay algo que lo modera, dilo en una frase.
-            - Cierra con la acción preventiva indicada en los hechos.
             - No des diagnósticos ni recomendaciones médicas individuales.""";
 
     private static final Locale ES = Locale.forLanguageTag("es-EC");
     private static final Pattern NUMERO = Pattern.compile("\\d+(?:[.,]\\d+)?");
-
-    private static final Map<String, String> UNIDADES = Map.ofEntries(
-            Map.entry("lluvia", " mm"), Map.entry("agua", " % del área"), Map.entry("temp", " °C"),
-            Map.entry("humedad", " %"), Map.entry("densidad", " hab/km²"), Map.entry("tasa", " por 100 000 hab."),
-            Map.entry("vecinos", " por 100 000 hab."));
 
     private static final Map<String, String> PREVENCION = Map.of(
             "dengue", "reforzar la eliminación de criaderos de mosquitos y la vigilancia de casos febriles",
@@ -84,27 +75,78 @@ public final class TextoExplicacion {
                 .allMatch(m -> nivel.equalsIgnoreCase(m.group(1) != null ? m.group(1) : m.group(2)));
     }
 
+    /**
+     * Las razones del riesgo en una o dos frases completas. Con riesgo bajo interesa sobre todo qué
+     * lo mantiene bajo; con medio o alto, qué lo sube.
+     */
+    static String razones(Explicacion e) {
+        if ("bajo".equals(e.nivel())) {
+            List<String> bajan = Razones.bajan(e, 2);
+            List<String> suben = Razones.suben(e, 1);
+            if (bajan.isEmpty()) {
+                return suben.isEmpty() ? "" : "Aunque " + suben.get(0) + ", el riesgo sigue siendo bajo.";
+            }
+            return "El riesgo es bajo porque " + unir(bajan) + "."
+                    + (suben.isEmpty() ? "" : " Por otro lado, " + suben.get(0) + ".");
+        }
+        List<String> suben = Razones.suben(e, 3);
+        List<String> bajan = Razones.bajan(e, 1);
+        String frase = suben.isEmpty() ? "" : "El riesgo es " + e.nivel() + " porque " + unir(suben) + ".";
+        return (frase + (bajan.isEmpty() ? "" : " Por otro lado, " + bajan.get(0) + ".")).strip();
+    }
+
+    /** Palabras que el modelo de lenguaje suele inventar; solo valen si también están en los hechos. */
+    private static final List<String> SOSPECHOSAS = List.of("virus", "bacteri", "epidemi", "pandemi", "vecin", "cercan",
+            "lluvi", "clima", "humedad", "temperatur", "densidad", "habitantes", "ultimo caso", "promedio", "veces", "doble",
+            "triple", "duplic", "circulaci", "contagi", "transmi", "mosquit", "roedor", "inunda", "hospital", "muert",
+            "fallec", "critic", "urgen", "grave", "nuestr", "esta semana", "semana pasada", "proxima semana", "actualmente",
+            "favorable", "modelo", "variable", "factor");
+
+    /** Fuera de la frase de las razones, el modelo de lenguaje no debe dar ni negar causas. */
+    private static final List<String> CAUSAS = List.of("caso", "en curso", "hace ", "no hay", "no hubo", "aument", " sube",
+            "disminu", "reduc", "porque", "debido", "se debe a", "gracias a", "ultimo brote");
+
+    /**
+     * Verdadero si el texto dice el nivel, el porcentaje y la semana correctos, copia las razones sin
+     * cambiarlas y no menciona temas que no están en los hechos (por ejemplo, un virus en la leptospirosis).
+     */
+    public static boolean fiel(String texto, Explicacion e) {
+        String plano = sinTildes(texto);
+        String hechos = sinTildes(hechos(e));
+        // la puntuación puede cambiar ("; " por ", "); las palabras no
+        String razones = sinPuntuacion(sinTildes(razones(e)));
+        String seguido = sinPuntuacion(plano);
+        String resto = seguido.replace(razones, "").replace("mas casos de lo normal", "").replace("casos febriles", "");
+        return seguido.contains(razones) && CAUSAS.stream().noneMatch(resto::contains) && nivelCorrecto(texto, e.nivel())
+                && plano.replace(" %", "%").contains(porcentaje(e.probabilidad()).replace(" %", "%"))
+                && plano.contains(sinTildes(rango(inicioPronostico(e))).replaceAll(" de \\d{4}$", ""))
+                && SOSPECHOSAS.stream().noneMatch(p -> plano.contains(p) && !hechos.contains(p));
+    }
+
+    private static String sinPuntuacion(String texto) {
+        return texto.replaceAll("[.,;:]", " ").replaceAll("\\s+", " ").strip();
+    }
+
+    private static String sinTildes(String texto) {
+        return java.text.Normalizer.normalize(texto, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").replaceAll("[\\x{A0}\\x{202F}]", " ").toLowerCase(Locale.ROOT);
+    }
+
     /** Hechos que recibe el modelo de lenguaje. */
     public static String hechos(Explicacion e) {
         StringBuilder sb = new StringBuilder();
         sb.append("Provincia: ").append(e.provincia()).append('\n');
         sb.append("Enfermedad: ").append(ENFERMEDAD.getOrDefault(e.enfermedad(), e.enfermedad())).append('\n');
-        sb.append("Datos hasta el ").append(fecha(finDatos(e))).append('\n');
+        sb.append("Última semana con datos: ").append(rango(Semana.inicioDe(e.anio(), e.semana()))).append('\n');
         sb.append("Pronóstico para la semana ").append(rango(inicioPronostico(e))).append(" (dentro de ")
                 .append(e.horizonte()).append(" semanas)\n");
         sb.append("Nivel de riesgo: ").append(e.nivel()).append('\n');
         sb.append("Qué significa: ").append(PRONOSTICO.getOrDefault(e.nivel(), "")).append('\n');
         sb.append("Probabilidad de que haya brote en esa semana: ").append(porcentaje(e.probabilidad())).append('\n');
         sb.append("Brote: más casos de lo normal para esa época del año en la provincia\n");
-        List<ModeloLineal.Aporte> aFavor = e.aportes().stream().filter(a -> a.aporte() > 0).limit(3).toList();
-        List<ModeloLineal.Aporte> enContra = e.aportes().stream().filter(a -> a.aporte() < 0).limit(1).toList();
-        if (!aFavor.isEmpty()) {
-            sb.append("Factores que más suben el riesgo:\n");
-            aFavor.forEach(a -> sb.append("- SUBE el riesgo: ").append(factor(a)).append('\n'));
-        }
-        if (!enContra.isEmpty()) {
-            sb.append("Factor que más lo baja:\n");
-            enContra.forEach(a -> sb.append("- BAJA el riesgo: ").append(factor(a)).append('\n'));
+        String razones = razones(e);
+        if (!razones.isEmpty()) {
+            sb.append("Razones: ").append(razones).append('\n');
         }
         sb.append("Acción preventiva: ").append(PREVENCION.getOrDefault(e.enfermedad(), "reforzar la vigilancia"));
         return sb.toString();
@@ -118,18 +160,21 @@ public final class TextoExplicacion {
                 .append(rango(inicioPronostico(e))).append(": la probabilidad es de ")
                 .append(porcentaje(e.probabilidad())).append(", con datos hasta el ").append(fecha(finDatos(e)))
                 .append('.');
-        List<ModeloLineal.Aporte> aFavor = e.aportes().stream().filter(a -> a.aporte() > 0).limit(3).toList();
-        if (!aFavor.isEmpty()) {
-            sb.append(" Lo que más pesa: ");
-            for (int i = 0; i < aFavor.size(); i++) {
-                sb.append(i == 0 ? "" : i == aFavor.size() - 1 ? " y " : "; ").append(factor(aFavor.get(i)));
-            }
-            sb.append('.');
+        String razones = razones(e);
+        if (!razones.isEmpty()) {
+            sb.append(' ').append(razones);
         }
-        e.aportes().stream().filter(a -> a.aporte() < 0).findFirst()
-                .ifPresent(a -> sb.append(" Lo modera: ").append(factor(a)).append('.'));
         sb.append(" Se recomienda ").append(PREVENCION.getOrDefault(e.enfermedad(), "reforzar la vigilancia")).append('.');
         return sb.toString();
+    }
+
+    /** "a", "a y b", "a; b, y c". */
+    private static String unir(List<String> frases) {
+        if (frases.size() == 1) {
+            return frases.get(0);
+        }
+        String inicio = String.join("; ", frases.subList(0, frases.size() - 1));
+        return inicio + (inicio.contains(",") || frases.size() > 2 ? ", y " : " y ") + frases.get(frases.size() - 1);
     }
 
     /**
@@ -192,95 +237,13 @@ public final class TextoExplicacion {
 
     /** Quita razonamientos {@code <think>} y espacios sobrantes de la respuesta del modelo. */
     public static String limpiar(String texto) {
-        return texto == null ? "" : texto.replaceAll("(?s)<think>.*?</think>", "").replace("**", "").strip();
+        return texto == null ? "" : texto.replaceAll("(?s)<think>.*?</think>", "").replace("**", "").replace("Razones: ", "").strip();
     }
 
-    static String factor(ModeloLineal.Aporte a) {
-        String nombre = a.descripcion().replace(" (escala logarítmica)", "");
-        String variable = a.variable();
-        if (a.valor() == null || variable.endsWith("_semana")) {
-            return nombre;
-        }
-        if (variable.startsWith("brote")) {
-            return nombre + ": " + (a.valor() >= 0.5 ? "sí" : "no");
-        }
-        if (variable.startsWith("razon")) {
-            return nombre + ": " + cifra(a.valor()) + " veces lo normal (en promedio, " + cifra(a.promedio()) + " veces)";
-        }
-        if (variable.startsWith("tendencia")) {
-            return nombre + ": " + cifra(Math.expm1(a.valor()) * 100) + " %";
-        }
-        double valor = a.valor();
-        double promedio = a.promedio();
-        if (variable.startsWith("log_")) {
-            valor = Math.expm1(valor);
-            promedio = Math.expm1(promedio);
-        }
-        String unidad = unidad(variable);
-        return nombre + ": " + cifra(valor) + unidad + " (habitual " + cifra(promedio) + unidad + ")";
-    }
-
-    private static String unidad(String variable) {
-        if (variable.startsWith("razon") || variable.startsWith("casos") || variable.startsWith("log_")
-                || variable.startsWith("semanas")) {
-            return "";
-        }
-        return UNIDADES.entrySet().stream().filter(u -> variable.startsWith(u.getKey()))
-                .map(Map.Entry::getValue).findFirst().orElse("");
-    }
-
-    /**
-     * Las {@code n} razones que más suben el riesgo, en una frase simple para cualquier lector:
-     * "los casos de esta semana son 3,3 veces lo normal para la época y ya hay un brote en curso".
-     */
+    /** Las {@code n} razones que más suben el riesgo, en una frase: "hubo 12 casos… y ya hay un brote en curso". */
     public static String motivos(Explicacion e, int n) {
-        List<String> frases = e.aportes().stream().filter(a -> a.aporte() > 0).map(TextoExplicacion::motivo)
-                .filter(m -> !m.isEmpty()).distinct().limit(n).toList();
-        if (frases.size() <= 1) {
-            return frases.isEmpty() ? "" : frases.get(0);
-        }
-        return String.join(", ", frases.subList(0, frases.size() - 1)) + " y " + frases.get(frases.size() - 1);
-    }
-
-    static String motivo(ModeloLineal.Aporte a) {
-        String v = a.variable();
-        Double valor = a.valor();
-        if (v.endsWith("_semana")) {
-            return "es la época del año en que suelen subir los casos";
-        }
-        if (valor == null) {
-            return a.descripcion();
-        }
-        if (v.equals("brote")) {
-            return valor >= 0.5 ? "ya hay un brote en curso" : "";
-        }
-        if (v.equals("brote_lag1")) {
-            return valor >= 0.5 ? "hubo brote la semana anterior" : "";
-        }
-        if (v.equals("semanas_desde_brote")) {
-            long semanas = Math.round(valor);
-            return "el último brote fue hace " + semanas + (semanas == 1 ? " semana" : " semanas");
-        }
-        if (v.equals("razon_umbral")) {
-            return "los casos de esta semana son " + cifra(valor) + " veces lo normal para la época";
-        }
-        if (v.equals("razon_umbral_lag1")) {
-            return "los casos de la semana anterior fueron " + cifra(valor) + " veces lo normal para la época";
-        }
-        if (v.startsWith("tendencia")) {
-            return "los casos subieron un " + cifra(Math.expm1(valor) * 100) + " %";
-        }
-        double x = v.startsWith("log_") ? Math.expm1(valor) : valor;
-        double habitual = v.startsWith("log_") ? Math.expm1(a.promedio()) : a.promedio();
-        if (v.startsWith("vecinos")) {
-            return "hay muchos casos en las provincias vecinas";
-        }
-        if (v.startsWith("densidad")) {
-            return "es una provincia muy poblada";
-        }
-        String unidad = unidad(v);
-        String nombre = a.descripcion().replace(" (escala logarítmica)", "");
-        return nombre + ": " + cifra(x) + unidad + (x >= habitual ? ", más" : ", menos") + " de lo habitual (" + cifra(habitual) + unidad + ")";
+        List<String> frases = Razones.suben(e, n);
+        return frases.isEmpty() ? "" : unir(frases);
     }
 
     private static final String[] MESES = {"enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",

@@ -81,7 +81,8 @@ public final class ServicioAvisos implements AvisarAlertas {
     private static final Map<String, String> LETRAS = Map.of("d", "dengue", "l", "leptospirosis");
     private static final int PROVINCIAS_POR_ENFERMEDAD = 5;
     private static final int ALERTAS_A_REVISAR = 500;
-    private static final int ALERTAS_EN_LISTA = 6;
+    /** Alertas con su explicación por enfermedad; las demás van solo con el nombre, para no pasar del largo de un mensaje. */
+    private static final int ALERTAS_EXPLICADAS = 6;
 
     private final SeguirAlertas alertas;
     private final ConsultarVigilancia consultas;
@@ -290,15 +291,25 @@ public final class ServicioAvisos implements AvisarAlertas {
                     Map<String, Alerta> ultima = new LinkedHashMap<>();
                     lista.forEach(a -> ultima.putIfAbsent(a.enfermedad() + "|" + a.codProv(), a));
                     List<Alerta> altas = ultima.values().stream().filter(a -> "alto".equals(a.nivel()))
-                            .sorted((x, y) -> Double.compare(y.probabilidad(), x.probabilidad()))
-                            .limit(ALERTAS_EN_LISTA).toList();
+                            .sorted((x, y) -> Double.compare(y.probabilidad(), x.probabilidad())).toList();
                     if (altas.isEmpty()) {
                         return Mono.just("Ninguna provincia está en riesgo alto según las últimas alertas recibidas.");
                     }
-                    return Flux.fromIterable(altas).concatMap(this::lineaAlerta).collectList()
+                    return Flux.fromIterable(Enfermedades.TODAS)
+                            .concatMap(enf -> seccionAlertas(enf, altas.stream().filter(a -> enf.equals(a.enfermedad())).toList()))
+                            .collectList()
                             .map(lineas -> "Provincias en riesgo alto según las últimas alertas:\n\n"
                                     + String.join("\n\n", lineas));
                 });
+    }
+
+    private Flux<String> seccionAlertas(String enfermedad, List<Alerta> altas) {
+        Flux<String> explicadas = Flux.fromIterable(altas).take(ALERTAS_EXPLICADAS).concatMap(this::lineaAlerta);
+        if (altas.size() <= ALERTAS_EXPLICADAS) {
+            return explicadas;
+        }
+        return explicadas.concatWithValues("🔴 También en riesgo alto de " + enfermedad + ": " + String.join(", ",
+                altas.stream().skip(ALERTAS_EXPLICADAS).map(Alerta::provincia).toList()) + ".");
     }
 
     private Mono<String> lineaAlerta(Alerta a) {

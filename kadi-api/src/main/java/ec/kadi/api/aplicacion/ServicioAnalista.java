@@ -274,6 +274,12 @@ public final class ServicioAnalista implements ConversarAnalista {
                     int ultimo = ((java.util.TreeMap<Integer, double[]>) anios).lastKey();
                     StringBuilder sb = new StringBuilder("Casos de " + enf + " por año en "
                             + (pais ? "el país" : provincia) + ":\n");
+                    // el modelo de lenguaje no siempre ordena bien las cifras: se le dan ya ordenadas
+                    List<String> orden = anios.entrySet().stream()
+                            .sorted((x, y) -> Double.compare(y.getValue()[0], x.getValue()[0]))
+                            .map(x -> x.getKey() + " con " + Math.round(x.getValue()[0]) + " casos").toList();
+                    sb.append("El año con más casos fue ").append(orden.get(0)).append(". De más a menos: ")
+                            .append(String.join(", ", orden)).append(".\n");
                     anios.forEach((anio, a) -> {
                         sb.append(anio).append(": ").append(Math.round(a[0])).append(" casos");
                         if (!pais) {
