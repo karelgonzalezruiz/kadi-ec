@@ -24,6 +24,7 @@ import ec.kadi.api.dominio.puertos.entrada.RedactarExplicacion;
 import ec.kadi.api.dominio.puertos.entrada.SeguirAlertas;
 import ec.kadi.api.dominio.puertos.entrada.VigilarIngesta;
 import java.util.List;
+import java.util.NoSuchElementException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -132,7 +133,7 @@ public class VigilanciaController {
                                             @RequestParam String provincia,
                                             @RequestParam(required = false) Integer anio,
                                             @RequestParam(required = false) Integer semana) {
-        return redaccion.redactar(enfermedad, horizonte, provincia, anio, semana);
+        return redaccion.redactar(enfermedad, horizonte, provincia, anio, semana).switchIfEmpty(sinDatos());
     }
 
     /** Por qué una provincia tiene ese riesgo: aporte de cada variable (gráfico de cascada). */
@@ -142,7 +143,7 @@ public class VigilanciaController {
                                          @RequestParam String provincia,
                                          @RequestParam(required = false) Integer anio,
                                          @RequestParam(required = false) Integer semana) {
-        return explicaciones.explicar(enfermedad, horizonte, provincia, anio, semana);
+        return explicaciones.explicar(enfermedad, horizonte, provincia, anio, semana).switchIfEmpty(sinDatos());
     }
 
     /**
@@ -160,7 +161,8 @@ public class VigilanciaController {
                                       @RequestParam(name = "delta_temperatura", defaultValue = "0") double deltaTemperatura,
                                       @RequestParam(name = "delta_humedad", defaultValue = "0") double deltaHumedad) {
         return explicaciones.simular(enfermedad, horizonte, provincia, anio, semana,
-                new ModeloLineal.Escenario(factorLluvia, aguaPct, deltaTemperatura, deltaHumedad));
+                new ModeloLineal.Escenario(factorLluvia, aguaPct, deltaTemperatura, deltaHumedad))
+                .switchIfEmpty(sinDatos());
     }
 
     /** Límites de las 24 provincias (FeatureCollection de GeoJSON, geometría simplificada). */
@@ -240,6 +242,15 @@ public class VigilanciaController {
     @GetMapping(value = "/alertas/en-vivo", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<Alerta> alertasEnVivo() {
         return alertas.enVivo();
+    }
+
+    private static <T> Mono<T> sinDatos() {
+        return Mono.error(() -> new NoSuchElementException("No hay datos de esa provincia y semana"));
+    }
+
+    @ExceptionHandler(NoSuchElementException.class)
+    public ProblemDetail sinDatos(NoSuchElementException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
     }
 
     @ExceptionHandler(ModeloNoDisponible.class)

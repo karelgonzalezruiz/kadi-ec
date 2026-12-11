@@ -48,7 +48,9 @@ public final class ServicioAnalista implements ConversarAnalista {
             herramientas; no respondas de memoria.
             - Toda cifra que escribas debe venir de los resultados de las herramientas. No inventes cifras, \
             fechas ni causas.
-            - Si las herramientas no traen el dato, dilo.
+            - Hay casos semanales por provincia desde 2020 hasta la última semana publicada por el MSP. Antes \
+            de decir que no hay un dato, consulta una herramienta; solo si ella no lo trae, dilo.
+            - Para totales de un año o comparar años usa casos_por_anio; para semanas recientes, serie_casos.
             - Si te preguntan algo ajeno a KADI, al dengue o a la leptospirosis en el Ecuador, explica que \
             solo puedes ayudar con eso.
             - Texto plano, sin tablas ni markdown; puedes usar guiones para listas.
@@ -80,6 +82,11 @@ public final class ServicioAnalista implements ConversarAnalista {
                             + "(umbral de brote), la lluvia y si la semana estuvo en brote.",
                     objeto(Map.of("enfermedad", enfermedad(), "provincia", texto("Provincia (opcional; sin ella, el país)"),
                             "semanas", entero("Cuántas semanas hacia atrás (por defecto 12, máximo 52)")), "enfermedad")),
+            new Herramienta("casos_por_anio",
+                    "Total de casos de cada año desde 2020 hasta el año en curso, del país o de una provincia, con "
+                            + "cuántas semanas estuvo en brote. Úsala para totales anuales y comparaciones entre años.",
+                    objeto(Map.of("enfermedad", enfermedad(), "provincia", texto("Provincia (opcional; sin ella, el país)")),
+                            "enfermedad")),
             new Herramienta("metricas_modelo",
                     "Qué tan bueno es el modelo: AUC PR, recall, precisión, brotes detectados y anticipación en la "
                             + "prueba fuera de muestra de 2025 y 2026, por horizonte.",
@@ -178,6 +185,7 @@ public final class ServicioAnalista implements ConversarAnalista {
                     .flatMap(cod -> explicaciones.explicar(enf, h, cod, entero(a, "anio", null), entero(a, "semana", null)))
                     .map(TextoExplicacion::hechos);
             case "serie_casos" -> serie(enf, texto(a, "provincia"), Math.min(52, Math.max(1, entero(a, "semanas", 12))));
+            case "casos_por_anio" -> porAnio(enf, texto(a, "provincia"));
             case "metricas_modelo" -> metricas(enf);
             case "simular_escenario" -> provincia(enf, texto(a, "provincia"))
                     .flatMap(cod -> explicaciones.simular(enf, h, cod, null, null, new ModeloLineal.Escenario(
@@ -243,6 +251,41 @@ public final class ServicioAnalista implements ConversarAnalista {
                         return sb.toString().strip();
                     });
         });
+    }
+
+    private Mono<String> porAnio(String enf, String provincia) {
+        boolean pais = provincia == null || provincia.isBlank();
+        Mono<String> codigo = pais ? Mono.just("") : provincia(enf, provincia);
+        return codigo.flatMap(cod -> consultas.serie(enf, horizonte, pais ? null : cod, null, null).collectList())
+                .map(puntos -> {
+                    Map<Integer, double[]> anios = new java.util.TreeMap<>();
+                    for (PuntoSerie p : puntos) {
+                        if (p.casos() == null) {
+                            continue;
+                        }
+                        double[] a = anios.computeIfAbsent(p.anio(), k -> new double[3]);
+                        a[0] += p.casos();
+                        a[1] += p.brote() != null && p.brote() == 1 ? 1 : 0;
+                        a[2] = p.semana();
+                    }
+                    if (anios.isEmpty()) {
+                        return "No hay casos de " + enf + " registrados.";
+                    }
+                    int ultimo = ((java.util.TreeMap<Integer, double[]>) anios).lastKey();
+                    StringBuilder sb = new StringBuilder("Casos de " + enf + " por año en "
+                            + (pais ? "el país" : provincia) + ":\n");
+                    anios.forEach((anio, a) -> {
+                        sb.append(anio).append(": ").append(Math.round(a[0])).append(" casos");
+                        if (!pais) {
+                            sb.append(", ").append((int) a[1]).append(" semanas en brote");
+                        }
+                        if (anio == ultimo) {
+                            sb.append(" (hasta la semana ").append((int) a[2]).append(')');
+                        }
+                        sb.append('\n');
+                    });
+                    return sb.toString().strip();
+                });
     }
 
     private Mono<String> metricas(String enf) {
