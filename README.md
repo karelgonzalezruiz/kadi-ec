@@ -209,8 +209,6 @@ Publica en PostgreSQL/PostGIS las vistas batch (provincias con su geometría, se
 | `GET /api/alertas`, `GET /api/alertas/en-vivo` (SSE), `ws://localhost:8081/ws/alertas` | Historial y alertas en tiempo real |
 | `GET /api/ingesta/errores`, `GET /api/ingesta/resumen` | Mensajes rechazados por la validación |
 
-Los campos de cada respuesta y el formato de las alertas en vivo están en [kadi-api/API.md](kadi-api/API.md).
-
 ## 8. Modelo de lenguaje local (Ollama)
 
 Con el perfil `llm` (activado en `.env.example`), Docker Compose levanta Ollama con la GPU NVIDIA y descarga `qwen3.5:4b-q8_0` (5,2 GB, cabe entero en una GPU de 8 GB). Se usa para:
