@@ -12,7 +12,7 @@ interface Props {
 export function Seccion({ id, rotulo, children, className = '' }: Props) {
   return (
     <section id={id} className={`relative scroll-mt-24 px-[clamp(20px,5vw,96px)] py-[clamp(96px,12vw,200px)] ${className}`}>
-      <div className="mx-auto max-w-[1680px]">
+      <div className="mx-auto max-w-[max(1680px,80vw)]">
         <p className="rotulo flex items-center gap-3 text-[12px] text-texto-3 2xl:text-[13px]">
           <span className="h-px w-8 bg-borde" aria-hidden />
           {rotulo}

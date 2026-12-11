@@ -104,6 +104,11 @@
 @keyframes aparece {
   from { opacity: 0; transform: translateY(-4px) scale(0.98); }
 }
+/* Indicador «Desliza» del hero */
+@keyframes desliza {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(200%); }
+}
 /* Latido de las provincias en riesgo alto */
 @keyframes late {
   0%, 100% { opacity: 1; }

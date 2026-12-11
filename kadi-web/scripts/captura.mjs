@@ -8,6 +8,7 @@
 //   --reducido     simula prefers-reduced-motion
 //   --espera=1500  milisegundos extra antes de capturar
 //   --hover=css    pasa el mouse sobre ese elemento
+//   --sin-api      bloquea /api para ver la landing con el respaldo
 import puppeteer from 'puppeteer-core'
 import { resolve } from 'node:path'
 
@@ -24,6 +25,10 @@ try {
   const pagina = await navegador.newPage()
   pagina.on('pageerror', e => console.error('error en la página:', e.message))
   await pagina.setViewport({ width: Number(ancho), height: Number(alto), deviceScaleFactor: Number(opcion('escala') ?? 1) })
+  if (opcion('sin-api')) {
+    await pagina.setRequestInterception(true)
+    pagina.on('request', r => new URL(r.url()).pathname.startsWith('/api/') ? r.abort() : r.continue())
+  }
   if (opcion('reducido')) await pagina.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
   await pagina.goto(`${base}/${ruta.replace(/^\/+/, '')}`, { waitUntil: 'networkidle0' })
   await pagina.evaluate(() => document.fonts.ready)
