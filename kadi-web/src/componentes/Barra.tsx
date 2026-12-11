@@ -31,20 +31,23 @@ export function Barra() {
   const [replegada, setReplegada] = useState(false)
   const [menuMovil, setMenuMovil] = useState(false)
   const anterior = useRef(0)
+  const cabecera = useRef<HTMLElement>(null)
   const { scrollY } = useScroll()
 
   useMotionValueEvent(scrollY, 'change', y => {
     const direccion = direccionScroll(anterior.current, y)
     if (direccion === null) return
     anterior.current = y
-    setReplegada(direccion === 'abajo' && y > 160)
+    // Con el foco del teclado dentro de la barra no se repliega: se perdería el elemento enfocado.
+    const conFoco = cabecera.current?.contains(document.activeElement) ?? false
+    setReplegada(direccion === 'abajo' && y > 160 && !conFoco)
     if (direccion === 'abajo') setMenuMovil(false)
   })
 
   const ir = (id: string) => { irA(id); setMenuMovil(false) }
 
   return (
-    <header className="pointer-events-none fixed inset-x-0 top-4 z-50 flex justify-center px-4 2xl:top-6">
+    <header ref={cabecera} className="pointer-events-none fixed inset-x-0 top-4 z-50 flex justify-center px-4 2xl:top-6">
       <Menu.Root delayDuration={80} aria-label="Secciones" className="relative">
         <motion.div layout transition={RESORTE}
           className="pointer-events-auto relative isolate flex items-center gap-1 rounded-full p-1.5" style={{ borderRadius: 9999 }}>
@@ -67,7 +70,7 @@ export function Barra() {
                       {INDICES.map(({ id, texto }) => id === 'fases' ? (
                         <Menu.Item key={id}>
                           <Menu.Trigger className={`${ITEM} ${activa === id ? 'text-texto' : ''} group data-[state=open]:text-texto`}
-                            onClick={() => ir(id)}>
+                            onClick={e => { if (e.detail > 0) ir(id) }}>
                             {activa === id && <Resaltado />}
                             {texto}
                             <svg viewBox="0 0 10 6" aria-hidden className="mt-px h-[6px] w-[10px] transition-transform duration-200 group-data-[state=open]:rotate-180">

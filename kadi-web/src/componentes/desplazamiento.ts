@@ -7,14 +7,21 @@ export function registrarLenis(instancia: Lenis | null) {
   lenis = instancia
 }
 
-/** Lleva la vista a la sección con ese id, dejando aire para la barra. */
+/** El elemento con ese id o, si está oculto (anclas de fases en pantallas medianas), el primer ancestro visible con id. */
+function visibleCon(id: string): HTMLElement | null {
+  let el = document.getElementById(id)
+  while (el && el.getClientRects().length === 0) el = el.parentElement?.closest<HTMLElement>('[id]') ?? null
+  return el
+}
+
+/** Lleva la vista a la sección con ese id, dejando aire para la barra, y le pasa el foco del teclado. */
 export function irA(id: string) {
-  const destino = id === 'inicio' ? 0 : document.getElementById(id)
+  const destino = id === 'inicio' ? document.getElementById('inicio') : visibleCon(id)
   if (destino === null) return
-  if (lenis) {
-    lenis.scrollTo(destino, { offset: -16, duration: 1.2 })
-    return
-  }
-  if (destino === 0) window.scrollTo({ top: 0 })
+  if (lenis) lenis.scrollTo(id === 'inicio' ? 0 : destino, { offset: -16, duration: 1.2 })
+  else if (id === 'inicio') window.scrollTo({ top: 0 })
   else destino.scrollIntoView({ block: 'start' })
+  // Así el siguiente Tab sigue desde la sección y no desde arriba de la página.
+  if (!destino.hasAttribute('tabindex')) destino.tabIndex = -1
+  destino.focus({ preventScroll: true })
 }

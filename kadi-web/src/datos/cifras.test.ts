@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { metricaPrincipal, registrosAnalizados } from './cifras'
+import { cortesFuentes, metricaPrincipal, registrosAnalizados } from './cifras'
 import respaldo from './respaldo.json'
 import type { Metrica, RiesgoProvincia } from './tipos'
 
@@ -31,5 +31,15 @@ describe('cifras de la landing', () => {
     const m = metricaPrincipal(respaldo.metricas as Metrica[])
     expect(m && Math.round(m.recall * 100)).toBe(76)
     expect(m && Math.round(m.auc_roc * 100) / 100).toBe(0.87)
+  })
+})
+
+describe('cortes de las fuentes', () => {
+  it('salen de la última semana con datos, no de fechas fijas', () => {
+    const c = cortesFuentes({ anio: 2026, semana: 49, idx: 415, inicio: '2026-12-06', fin: '2026-12-12' })
+    expect(c.MSP).toBe('Hasta el 12 dic 2026')
+    expect(c.CHIRPS).toBe('Hasta el 12 dic 2026')
+    expect(c['S-1']).toBe('Hasta el 12 dic 2026')
+    expect(c.METEO).toBe('Semana del 6 dic 2026')
   })
 })

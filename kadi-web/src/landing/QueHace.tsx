@@ -181,16 +181,16 @@ function Boletin() {
   )
 }
 
-function Telegram({ top }: { top?: RiesgoProvincia }) {
+export function Telegram({ top }: { top?: RiesgoProvincia }) {
   return (
     <div className="absolute inset-0 flex flex-col justify-center gap-3 px-[8%] text-[13px] 2xl:text-[15.5px]">
       <p className="rotulo self-end rounded-full border border-borde px-3 py-1.5 text-[11px] text-texto-2">/suscribir</p>
       <div className="max-w-[88%] rounded-[14px] rounded-bl-[3px] border border-borde bg-superficie-2 px-4 py-3 transition-transform duration-500 group-hover:-translate-y-1">
         <p className="rotulo flex items-center gap-2 text-[10px] text-texto-3">
-          <span className="size-1.5 rounded-full bg-riesgo-alto" /> KADI · Alerta
+          <span className="size-1.5 rounded-full" style={{ background: COLOR_NIVEL[top?.nivel ?? 'alto'] }} /> KADI · Alerta
         </p>
         <p className="mt-1.5 text-texto-2">
-          {top ? <>Riesgo <span className="text-texto">alto</span> de dengue en <span className="text-texto">{top.provincia}</span>: {porcentaje(top.probabilidad)}.</>
+          {top ? <>Riesgo <span className="text-texto">{top.nivel}</span> de dengue en <span className="text-texto">{top.provincia}</span>: {porcentaje(top.probabilidad)}.</>
             : 'Alerta de riesgo alto.'}
         </p>
       </div>

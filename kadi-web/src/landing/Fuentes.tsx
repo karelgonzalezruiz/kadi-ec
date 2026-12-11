@@ -3,15 +3,17 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { KMetalica } from '../componentes/marca/KMetalica'
 import { Seccion } from '../componentes/Seccion'
 import { useDatosLanding } from '../datos/api'
+import { cortesFuentes } from '../datos/cifras'
 import { porcentaje } from '../datos/formato'
 import { resumenSemana } from '../datos/resumen'
 import { COLOR_NIVEL } from './mapa/MapaPuntos'
 
-const FUENTES = [
-  { sigla: 'MSP', nombre: 'Gacetas del MSP', detalle: 'Casos semanales de dengue y leptospirosis', corte: 'Hasta el 5 dic 2026' },
-  { sigla: 'S-1', nombre: 'Sentinel-1', detalle: 'Agua estancada vista por radar', corte: 'Hasta el 5 dic 2026' },
-  { sigla: 'CHIRPS', nombre: 'CHIRPS', detalle: 'Lluvia estimada por satélite', corte: 'Hasta el 5 dic 2026' },
-  { sigla: 'METEO', nombre: 'Open-Meteo', detalle: 'Temperatura y humedad', corte: 'Hasta el 2 dic 2026' },
+/** El corte en null se llena con la última semana con datos (cortesFuentes). */
+const FUENTES: { sigla: string; nombre: string; detalle: string; corte: string | null }[] = [
+  { sigla: 'MSP', nombre: 'Gacetas del MSP', detalle: 'Casos semanales de dengue y leptospirosis', corte: null },
+  { sigla: 'S-1', nombre: 'Sentinel-1', detalle: 'Agua estancada vista por radar', corte: null },
+  { sigla: 'CHIRPS', nombre: 'CHIRPS', detalle: 'Lluvia estimada por satélite', corte: null },
+  { sigla: 'METEO', nombre: 'Open-Meteo', detalle: 'Temperatura y humedad', corte: null },
   { sigla: 'INEC', nombre: 'INEC', detalle: 'Población y densidad por provincia', corte: 'Proyección 2020–2026' },
 ]
 
@@ -124,6 +126,8 @@ export function Fuentes() {
   const reducido = useReducedMotion()
   const [activa, setActiva] = useState(0)
   const resumen = useMemo(() => (datos ? resumenSemana(datos.riesgo.dengue) : null), [datos])
+  const cortes = datos ? cortesFuentes(datos.estado.ultima_semana_datos) : null
+  const corte = (f: (typeof FUENTES)[number]) => f.corte ?? cortes?.[f.sigla as keyof typeof cortes] ?? '\u00A0'
 
   useEffect(() => {
     if (reducido) return
@@ -183,7 +187,7 @@ export function Fuentes() {
             <span className="min-w-0">
               <span className={`block truncate text-[clamp(13px,0.85vw,21px)] transition-colors duration-500 ${i === activa && !reducido ? 'text-texto' : 'text-texto-2'}`}>{f.nombre}</span>
               <span className="block truncate text-[clamp(11.5px,0.7vw,17px)] text-texto-3">{f.detalle}</span>
-              <span className="rotulo mt-1 block text-[clamp(9px,0.55vw,13px)] text-texto-3">{f.corte}</span>
+              <span className="rotulo mt-1 block text-[clamp(9px,0.55vw,13px)] text-texto-3">{corte(f)}</span>
             </span>
           </div>
         ))}
@@ -207,7 +211,7 @@ export function Fuentes() {
             <span className="rotulo grid size-12 shrink-0 place-items-center rounded-full border border-borde text-[9px] text-texto-2">{f.sigla}</span>
             <span>
               <span className="block text-[15px] text-texto">{f.nombre}</span>
-              <span className="block text-[13px] text-texto-3">{f.detalle} · {f.corte}</span>
+              <span className="block text-[13px] text-texto-3">{f.detalle} · {corte(f)}</span>
             </span>
           </div>
         ))}
