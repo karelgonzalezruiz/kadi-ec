@@ -269,8 +269,7 @@ public final class ServicioAvisos implements AvisarAlertas {
         RiesgoProvincia primera = lista.get(0);
         LocalDate inicio = Semana.inicioDe(primera.anio(), primera.semana());
         StringBuilder sb = new StringBuilder(nombre).append(": riesgo de brote para la semana ")
-                .append(TextoExplicacion.rango(inicio.plusWeeks(horizonte)))
-                .append("\n(con datos hasta el ").append(TextoExplicacion.fecha(inicio.plusDays(6))).append(")\n");
+                .append(TextoExplicacion.rango(inicio.plusWeeks(horizonte))).append('\n');
         for (RiesgoProvincia r : lista) {
             sb.append('\n').append(ICONOS.getOrDefault(r.nivel(), "")).append(' ').append(r.provincia())
                     .append(": riesgo ").append(r.nivel());
@@ -279,7 +278,7 @@ public final class ServicioAvisos implements AvisarAlertas {
     }
 
     /**
-     * Provincias que, según las últimas alertas del streaming, están en riesgo alto, cada una con
+     * Provincias que, según la última alerta del streaming de cada una, están en riesgo alto, cada una con
      * su porcentaje, la semana del pronóstico y las dos razones que más pesan.
      */
     private Mono<String> alertasAltas() {
@@ -293,12 +292,12 @@ public final class ServicioAvisos implements AvisarAlertas {
                     List<Alerta> altas = ultima.values().stream().filter(a -> "alto".equals(a.nivel()))
                             .sorted((x, y) -> Double.compare(y.probabilidad(), x.probabilidad())).toList();
                     if (altas.isEmpty()) {
-                        return Mono.just("Ninguna provincia está en riesgo alto según las últimas alertas recibidas.");
+                        return Mono.just("Ninguna provincia está en riesgo alto.");
                     }
                     return Flux.fromIterable(Enfermedades.TODAS)
                             .concatMap(enf -> seccionAlertas(enf, altas.stream().filter(a -> enf.equals(a.enfermedad())).toList()))
                             .collectList()
-                            .map(lineas -> "Provincias en riesgo alto según las últimas alertas:\n\n"
+                            .map(lineas -> "Provincias en riesgo alto:\n\n"
                                     + String.join("\n\n", lineas));
                 });
     }

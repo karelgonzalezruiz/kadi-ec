@@ -137,7 +137,7 @@ public final class TextoExplicacion {
         StringBuilder sb = new StringBuilder();
         sb.append("Provincia: ").append(e.provincia()).append('\n');
         sb.append("Enfermedad: ").append(ENFERMEDAD.getOrDefault(e.enfermedad(), e.enfermedad())).append('\n');
-        sb.append("Última semana con datos: ").append(rango(Semana.inicioDe(e.anio(), e.semana()))).append('\n');
+        sb.append("Última semana reportada: ").append(rango(Semana.inicioDe(e.anio(), e.semana()))).append('\n');
         sb.append("Pronóstico para la semana ").append(rango(inicioPronostico(e))).append(" (dentro de ")
                 .append(e.horizonte()).append(" semanas)\n");
         sb.append("Nivel de riesgo: ").append(e.nivel()).append('\n');
@@ -158,8 +158,7 @@ public final class TextoExplicacion {
         sb.append(e.provincia()).append(" tiene riesgo ").append(e.nivel()).append(" de un brote de ")
                 .append(ENFERMEDAD.getOrDefault(e.enfermedad(), e.enfermedad())).append(" para la semana ")
                 .append(rango(inicioPronostico(e))).append(": la probabilidad es de ")
-                .append(porcentaje(e.probabilidad())).append(", con datos hasta el ").append(fecha(finDatos(e)))
-                .append('.');
+                .append(porcentaje(e.probabilidad())).append('.');
         String razones = razones(e);
         if (!razones.isEmpty()) {
             sb.append(' ').append(razones);
@@ -248,11 +247,6 @@ public final class TextoExplicacion {
 
     private static final String[] MESES = {"enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
             "agosto", "septiembre", "octubre", "noviembre", "diciembre"};
-
-    /** Sábado en que terminan los datos de la explicación. */
-    public static LocalDate finDatos(Explicacion e) {
-        return Semana.inicioDe(e.anio(), e.semana()).plusDays(6);
-    }
 
     /** Domingo en que empieza la semana del pronóstico. */
     public static LocalDate inicioPronostico(Explicacion e) {

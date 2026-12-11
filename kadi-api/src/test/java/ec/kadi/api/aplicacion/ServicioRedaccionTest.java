@@ -40,7 +40,7 @@ class ServicioRedaccionTest {
         AtomicInteger llamadas = new AtomicInteger();
         String texto = "Guayas tiene riesgo alto de dengue para la semana del 29 de noviembre al 5 de diciembre de 2026, "
                 + "con 72,4 % de probabilidad. El riesgo es alto porque el clima de las últimas semanas suma algo de riesgo y "
-                + "hubo 120 casos en la última semana con datos. Se recomienda reforzar la vigilancia de casos febriles.";
+                + "hubo 120 casos en la última semana reportada. Se recomienda reforzar la vigilancia de casos febriles.";
         ServicioRedaccion s = new ServicioRedaccion(null, responde(Mono.just(texto), llamadas));
 
         Redaccion r = s.redactar(explicacion).block();
@@ -79,13 +79,13 @@ class ServicioRedaccionTest {
     @Test
     void lasRazonesSonCiertasYNoSeRepiten() {
         String alto = TextoExplicacion.plantilla(conBrote("dengue", "20", "alto", 1, 12, 2.5375, 1));
-        assertTrue(alto.contains("hubo 12 casos en la última semana con datos, cuando el máximo normal para la época es 3"), alto);
+        assertTrue(alto.contains("hubo 12 casos en la última semana reportada, cuando el máximo normal para la época es 3"), alto);
         assertTrue(alto.contains("ya hay un brote en curso"), alto);
         // Galápagos no tiene vecinas y la densidad no explica nada de la semana
         assertTrue(!alto.contains("vecinas") && !alto.contains("densidad"), alto);
 
         String bajo = TextoExplicacion.plantilla(conBrote("leptospirosis", "02", "bajo", 0, 0, 0, 52));
-        assertTrue(bajo.contains("El riesgo es bajo porque no hubo casos en la última semana con datos"), bajo);
+        assertTrue(bajo.contains("El riesgo es bajo porque no hubo casos en la última semana reportada"), bajo);
         assertTrue(bajo.contains("hace un año o más que no hay un brote"), bajo);
         assertTrue(!bajo.contains("52"), bajo);
     }
@@ -94,7 +94,7 @@ class ServicioRedaccionTest {
     void rechazaLoQueElModeloDeLenguajeInventa() {
         Explicacion e = conBrote("leptospirosis", "02", "bajo", 0, 0, 0, 52);
         String base = "Para la semana del 20 al 26 de diciembre de 2026 el riesgo es bajo, con 53,7 %. ";
-        base += "El riesgo es bajo porque no hubo casos en la última semana con datos y hace un año o más que no hay un brote. ";
+        base += "El riesgo es bajo porque no hubo casos en la última semana reportada y hace un año o más que no hay un brote. ";
         assertTrue(TextoExplicacion.fiel(base + "Se recomienda reforzar el control de roedores.", e), TextoExplicacion.hechos(e));
         assertTrue(!TextoExplicacion.fiel(base + "Aun así, hay un brote en curso.", e));
         assertTrue(!TextoExplicacion.fiel(base + "Eso reduce la circulación del virus.", e));

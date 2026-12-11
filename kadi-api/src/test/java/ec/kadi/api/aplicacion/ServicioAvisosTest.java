@@ -8,7 +8,9 @@ import ec.kadi.api.dominio.ChatNoDisponible;
 import ec.kadi.api.dominio.Explicacion;
 import ec.kadi.api.dominio.MensajeEntrante;
 import ec.kadi.api.dominio.ModeloLineal;
+import ec.kadi.api.dominio.RiesgoProvincia;
 import ec.kadi.api.dominio.Simulacion;
+import ec.kadi.api.dominio.puertos.entrada.ConsultarVigilancia;
 import ec.kadi.api.dominio.puertos.entrada.ExplicarRiesgo;
 import ec.kadi.api.dominio.puertos.entrada.RedactarExplicacion;
 import ec.kadi.api.dominio.puertos.entrada.SeguirAlertas;
@@ -96,7 +98,23 @@ class ServicioAvisosTest {
             }
         };
         RedactarExplicacion sinExplicacion = (e, h, p, a, s) -> Mono.empty();
-        return new ServicioAvisos(alertas, null, sinDatos, sinExplicacion, mensajeria, suscriptores, "123", 3, Duration.ZERO);
+        ConsultarVigilancia consultas = (ConsultarVigilancia) java.lang.reflect.Proxy.newProxyInstance(
+                ConsultarVigilancia.class.getClassLoader(), new Class<?>[] {ConsultarVigilancia.class},
+                (proxy, metodo, argumentos) -> "riesgo".equals(metodo.getName())
+                        ? Flux.just(new RiesgoProvincia("09", "Guayas", "Costa", 2026, 48, 3, 0.87, "alto", 1, null,
+                                667.0, 15.0, 76.0, 40.0, 5.0))
+                        : null);
+        return new ServicioAvisos(alertas, consultas, sinDatos, sinExplicacion, mensajeria, suscriptores, "123", 3,
+                Duration.ZERO);
+    }
+
+    @Test
+    void elRiesgoDiceLaSemanaDelPronosticoPeroNoHastaCuandoHayDatos() {
+        String texto = servicio(Flux.empty()).responder("123", "/riesgo d").block();
+        // la semana 48 de 2026 empieza el 29 de noviembre; el pronóstico a 3 semanas, el 20 de diciembre
+        assertTrue(texto.startsWith("Dengue: riesgo de brote para la semana del 20 al 26 de diciembre de 2026\n\n"), texto);
+        assertTrue(texto.contains("🔴 Guayas: riesgo alto"), texto);
+        assertTrue(!texto.contains("datos") && !texto.contains("5 de diciembre"), texto);
     }
 
     @Test

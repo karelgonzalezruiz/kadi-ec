@@ -178,7 +178,7 @@ public final class BoletinPdf implements GeneradorPdf {
         y -= 10;
         String pieMapa = "Figura 1. Probabilidad de brote de " + s.enfermedad() + " por provincia para la semana "
                 + TextoExplicacion.rango(s.inicioPronostico(h)) + ". Los números señalan las cinco provincias "
-                + "con mayor probabilidad. Fuente: KADI, con casos del MSP, lluvia de CHIRPS y Open-Meteo, clima "
+                + "con mayor probabilidad. Fuente: KADI, con casos del MSP, lluvia de CHIRPS, clima "
                 + "de Open-Meteo y agua estancada de Sentinel-1.";
         Lienzo medidor = l.medidor();
         float altoPie = -medidor.parrafo(MARGEN, 0, UTIL, l.f.cursiva, 7, 9, GRIS, pieMapa);
@@ -538,7 +538,7 @@ public final class BoletinPdf implements GeneradorPdf {
                         + "(Ollama). Cada cifra del texto se comprueba contra los datos; si alguna no coincide, se usa un "
                         + "texto fijo con los mismos datos."});
         notas.add(new String[] {"Fuentes", "Casos semanales: Gacetas epidemiológicas del Ministerio de Salud Pública (MSP). "
-                + "Lluvia: CHIRPS y Open-Meteo. Temperatura y humedad: Open-Meteo. Agua estancada: radar Sentinel-1 (Google "
+                + "Lluvia: CHIRPS (UCSB). Temperatura y humedad: Open-Meteo. Agua estancada: radar Sentinel-1 (Google "
                 + "Earth Engine). Población: INEC. Procesamiento: Hadoop, Spark y Kafka; mapas con PostGIS."});
         return notas;
     }

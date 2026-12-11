@@ -101,11 +101,11 @@ public final class Razones {
         if (casos < 0.5) {
             Double antes = v.get("casos_lag1");
             if (!sube) {
-                return "no hubo casos en la última semana con datos";
+                return "no hubo casos en la última semana reportada";
             }
-            return antes == null || antes < 0.5 ? "" : "hubo " + enCasos(antes) + " en la penúltima semana con datos";
+            return antes == null || antes < 0.5 ? "" : "hubo " + enCasos(antes) + " en la penúltima semana reportada";
         }
-        String frase = "hubo " + enCasos(casos) + " en la última semana con datos";
+        String frase = "hubo " + enCasos(casos) + " en la última semana reportada";
         Double brote = v.get("brote");
         if (brote == null) {
             return frase;
@@ -141,7 +141,7 @@ public final class Razones {
         if (n >= SEMANAS_TOPE) {
             return sube ? "" : "hace un año o más que no hay un brote";
         }
-        return n == 1 ? "hubo un brote en la penúltima semana con datos" : "el último brote fue hace " + n + " semanas";
+        return n == 1 ? "hubo un brote en la penúltima semana reportada" : "el último brote fue hace " + n + " semanas";
     }
 
     private static String vecinas(String codProvincia, Double tasa, boolean sube) {
