@@ -83,10 +83,14 @@ public final class ServicioAvisos implements AvisarAlertas {
                         }));
     }
 
-    /** Recuerda el último nivel de cada provincia y dice si acaba de pasar a alto. */
+    /**
+     * Recuerda el último nivel de cada provincia y dice si acaba de pasar a alto. La primera
+     * alerta de cada provincia solo sirve de referencia: sin ella, al arrancar el streaming
+     * llegaría un aviso por cada provincia que ya estaba en alto.
+     */
     boolean subeAAlto(Alerta a) {
         String anterior = niveles.put(a.enfermedad() + "|" + a.codProv() + "|" + a.horizonteSemanas(), a.nivel());
-        return "alto".equals(a.nivel()) && !"alto".equals(anterior);
+        return "alto".equals(a.nivel()) && anterior != null && !"alto".equals(anterior);
     }
 
     Mono<String> mensajeAlerta(Alerta a) {

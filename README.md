@@ -227,7 +227,7 @@ Ningún texto puede traer cifras inventadas: la API compara cada número que esc
 2. Escríbale `/start` al bot (o agréguelo a un grupo) y copie el id del chat en `TELEGRAM_CHAT_ID`; se obtiene en `https://api.telegram.org/bot<token>/getUpdates`.
 3. Reinicie la API: `docker compose up -d api`.
 
-El bot avisa cuando una provincia **pasa** a riesgo alto (no repite mientras siga en alto), con la explicación redactada, y responde `/riesgo`, `/alertas`, `/explica <provincia>` y `/ayuda`. Usa *long polling*, así que no necesita una URL pública. El token vive solo en `.env`, que no se sube a git.
+El bot avisa cuando una provincia **pasa** a riesgo alto (no repite mientras siga en alto, y la primera semana que recibe de cada provincia solo le sirve de referencia), con la explicación redactada, y responde `/riesgo`, `/alertas`, `/explica <provincia>` y `/ayuda`. Usa *long polling*, así que no necesita una URL pública. El token vive solo en `.env`, que no se sube a git.
 
 ## 10. Integración continua
 

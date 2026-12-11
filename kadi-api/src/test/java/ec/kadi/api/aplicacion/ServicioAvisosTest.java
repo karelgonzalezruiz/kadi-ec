@@ -66,10 +66,13 @@ class ServicioAvisosTest {
                 alerta("09", 42, 2, "alto"),   // otro horizonte: nada
                 alerta("09", 43, 3, "medio"),
                 alerta("09", 44, 3, "alto"),   // vuelve a subir: aviso
-                alerta("13", 44, 3, "alto")))  // otra provincia: aviso
+                alerta("13", 44, 3, "alto"),   // primera alerta de otra provincia: solo referencia
+                alerta("13", 45, 3, "medio"),
+                alerta("13", 46, 3, "alto")))  // sube: aviso
                 .avisos().blockLast();
 
         assertEquals(3, enviados.size());
+        assertTrue(enviados.get(2).contains("Semana 46"));
         assertTrue(enviados.get(0).startsWith("123: 🔴 KADI: riesgo ALTO de dengue en Guayas"));
         assertTrue(enviados.get(0).contains("Probabilidad 80 % (umbral 45 %)"));
     }
