@@ -6,6 +6,7 @@ import { registrarLenis } from '../componentes/desplazamiento'
 import { Carga, debeMostrarCarga } from './Carga'
 import { EstaSemana } from './EstaSemana'
 import { Hero } from './Hero'
+import { QueHace } from './QueHace'
 
 export default function Landing() {
   const [cargando, setCargando] = useState(debeMostrarCarga)
@@ -26,6 +27,7 @@ export default function Landing() {
       <main className="puntos">
         <Hero retraso={conCarga ? 1.25 : 0.1} />
         <EstaSemana />
+        <QueHace />
       </main>
     </>
   )

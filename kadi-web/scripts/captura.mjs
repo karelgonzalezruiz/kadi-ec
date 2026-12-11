@@ -34,6 +34,16 @@ try {
   await pagina.evaluate(() => document.fonts.ready)
   const espera = ms => new Promise(r => setTimeout(r, ms))
   await espera(400)
+  if (opcion('completa')) {
+    // Recorre la página para que se disparen las animaciones de entrada; luego vuelve arriba.
+    await pagina.evaluate(async () => {
+      for (let p = 0; p < document.documentElement.scrollHeight; p += 300) {
+        window.scrollTo(0, p); await new Promise(r => setTimeout(r, 60))
+      }
+      window.scrollTo(0, 0)
+    })
+    await espera(1200)
+  }
   const id = opcion('id')
   const y = opcion('y')
   if (id) await pagina.evaluate(i => document.getElementById(i)?.scrollIntoView({ block: 'start' }), id)
