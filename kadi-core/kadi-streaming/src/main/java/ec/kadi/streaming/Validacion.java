@@ -11,6 +11,7 @@ import java.util.Set;
 final class Validacion {
 
     static final String TOPICO_ERRORES = "ingesta-errores";
+    static final String SIN_HISTORICO = "semana sin histórico: corra primero la ingesta y el batch";
 
     private static final Set<String> ENFERMEDADES = Set.of("dengue", "leptospirosis");
 

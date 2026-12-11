@@ -42,8 +42,9 @@ import org.apache.spark.sql.types.StructType;
  *       {@code alertas-riesgo}, con la provincia como clave.</li>
  * </ol>
  *
- * <p>Los mensajes ilegibles o con valores imposibles no entran al modelo: van a
- * {@code ingesta-errores} (dead letter queue) con el motivo, para revisarlos sin perderlos.
+ * <p>Los mensajes ilegibles, con valores imposibles o de una semana que todavía no pasó por el
+ * batch (sin rezagos no se puede predecir) van a {@code ingesta-errores} (dead letter queue) con
+ * el motivo, para revisarlos sin perderlos.
  */
 final class ProcesadorLote implements VoidFunction2<Dataset<Row>, Long> {
 
@@ -182,8 +183,14 @@ final class ProcesadorLote implements VoidFunction2<Dataset<Row>, Long> {
             etiquetas.add(String.format("%d-SE%02d", r.getInt(1), r.getInt(2)));
         }
         Dataset<Row> llegadas = spark.createDataFrame(semana, ESQ_SEMANA);
-        Dataset<Row> actual = conValoresDeKafka(features.join(llegadas,
-                new String[] {"enfermedad", "cod_provincia", "anio", "semana"})).cache();
+        String[] claves = {"enfermedad", "cod_provincia", "anio", "semana"};
+        for (String json : llegadas.join(features, claves, "left_anti")
+                .select(col("cod_provincia").as("cod_prov"), col("anio"), col("semana").as("semana_epi"),
+                        col("enfermedad"), col("casos_k").as("casos"))
+                .toJSON().collectAsList()) {
+            errores.add(RowFactory.create("casos-reportados", json, Validacion.SIN_HISTORICO));
+        }
+        Dataset<Row> actual = conValoresDeKafka(features.join(llegadas, claves)).cache();
 
         List<Row> alertas = new ArrayList<>();
         String generado = Instant.now().toString();
