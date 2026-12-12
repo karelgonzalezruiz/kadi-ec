@@ -70,13 +70,18 @@ class BoletinPdfTest {
     }
 
     @Test
-    void generaUnaPaginaPorEnfermedadMasLaNacionalConTextoExtraible() throws Exception {
+    void generaLaCaratulaUnaPaginaPorEnfermedadYLaNacionalConTextoExtraible() throws Exception {
         byte[] pdf = new BoletinPdf().boletin(boletin("Guayas sigue en riesgo alto 🔴 con 72,4 % de probabilidad ≥ lo normal."));
 
         Path dir = Files.createDirectories(Path.of("build", "boletin-prueba"));
         Files.write(dir.resolve("boletin.pdf"), pdf);
         try (PDDocument doc = Loader.loadPDF(pdf)) {
-            assertEquals(3, doc.getNumberOfPages());
+            assertEquals(4, doc.getNumberOfPages());
+            PDFTextStripper soloCaratula = new PDFTextStripper();
+            soloCaratula.setEndPage(1);
+            String caratula = soloCaratula.getText(doc);
+            assertTrue(caratula.contains("Boletín") && caratula.contains("N.º 45-2026"), caratula);
+            assertTrue(caratula.contains("Semana 45, del 8 al 14 de noviembre de 2026"), caratula);
             String texto = new PDFTextStripper().getText(doc);
             assertTrue(texto.contains("BOLETÍN EPIDEMIOLÓGICO SEMANAL"), texto);
             assertTrue(texto.contains("N.º 45-2026"), texto);
@@ -88,7 +93,7 @@ class BoletinPdfTest {
             assertTrue(texto.contains("detectaron, 3 semanas antes"), texto);
             assertTrue(texto.contains("LAS 24 PROVINCIAS"), texto);
             assertTrue(texto.contains("AUC ROC 0,84"), texto);
-            assertTrue(texto.contains("Página 3 de 3"), texto);
+            assertTrue(texto.contains("Página 4 de 4"), texto);
             PDFRenderer render = new PDFRenderer(doc);
             for (int i = 0; i < doc.getNumberOfPages(); i++) {
                 BufferedImage img = render.renderImageWithDPI(i, 110);

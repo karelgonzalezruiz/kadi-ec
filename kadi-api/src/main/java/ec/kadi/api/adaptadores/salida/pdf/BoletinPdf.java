@@ -38,10 +38,10 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Boletín epidemiológico semanal en PDF con Apache PDFBox: una página por enfermedad (puntos
+ * Boletín epidemiológico semanal en PDF con Apache PDFBox: la carátula, una página por enfermedad (puntos
  * clave, comparaciones, análisis, mapa, tendencia, qué hacer y confiabilidad) y una página final
  * con la tabla de las 24 provincias y las notas metodológicas. El logotipo y los mapas se
- * dibujan en vectores; las fuentes (IBM Plex Sans y Michroma, licencia OFL) van incrustadas.
+ * dibujan en vectores; las fuentes (IBM Plex Sans, Michroma y, en la carátula, Geist; licencia OFL) van incrustadas.
  */
 public final class BoletinPdf implements GeneradorPdf {
 
@@ -81,6 +81,8 @@ public final class BoletinPdf implements GeneradorPdf {
     private static final byte[] PLEX_SEMI = recurso("/fuentes/IBMPlexSans-SemiBold.ttf");
     private static final byte[] PLEX_CURSIVA = recurso("/fuentes/IBMPlexSans-Italic.ttf");
     private static final byte[] MICHROMA = recurso("/fuentes/Michroma-Regular.ttf");
+    private static final byte[] GEIST = recurso("/fuentes/Geist-Regular.ttf");
+    private static final byte[] GEIST_MEDIA = recurso("/fuentes/Geist-Medium.ttf");
 
     private final JsonMapper json = JsonMapper.builder().build();
 
@@ -94,8 +96,15 @@ public final class BoletinPdf implements GeneradorPdf {
             info.setAuthor("KADI · Sistema de alerta temprana de dengue y leptospirosis");
             info.setSubject("Dengue y leptospirosis en el Ecuador, semana " + TextoExplicacion.rango(b.inicio()));
 
-            int total = b.secciones().size() + 1;
-            int pagina = 1;
+            PDPage caratula = new PDPage(PDRectangle.A4);
+            doc.addPage(caratula);
+            try (PDPageContentStream cs = new PDPageContentStream(doc, caratula)) {
+                caratula(new Lienzo(cs, f), b, fuente(doc, GEIST), fuente(doc, GEIST_MEDIA));
+            }
+
+            // la carátula cuenta como página 1, aunque no lleva número
+            int total = b.secciones().size() + 2;
+            int pagina = 2;
             for (Boletin.Seccion s : b.secciones()) {
                 PDPage p = new PDPage(PDRectangle.A4);
                 doc.addPage(p);
@@ -120,6 +129,37 @@ public final class BoletinPdf implements GeneradorPdf {
         } catch (IOException e) {
             throw new UncheckedIOException("No se pudo generar el boletín", e);
         }
+    }
+
+    // ---------------------------------------------------------------- carátula
+
+    /**
+     * Carátula negra como la web: la K a todo el ancho, el título y la semana. La landing dibuja esta misma carátula
+     * en {@code kadi-web/src/componentes/marca/Caratula.tsx}; las medidas deben coincidir.
+     */
+    private void caratula(Lienzo l, Boletin b, PDFont normal, PDFont media) throws IOException {
+        float margen = 48;
+        Color gris = new Color(0xA1, 0xA1, 0xA1);
+        l.rect(-2, -2, ANCHO + 4, ALTO + 4, Color.BLACK);
+        Marca.LETRAS.dibujar(l.cs, margen, ALTO - 62, 14, Color.WHITE);
+        l.textoDerecha(ANCHO - margen, ALTO - 61, normal, 14, gris, "N.º " + numero(b));
+
+        float anchoK = ANCHO - 2 * margen;
+        float altoK = anchoK / Marca.ISOTIPO.ancho(1);
+        Marca.ISOTIPO.dibujarMetal(l.cs, margen, ALTO - 126 - altoK, altoK);
+
+        float tam = 68;
+        // el primer trazo de la letra queda en el margen, no su espacio en blanco
+        float x = margen - 4;
+        l.cs.setCharacterSpacing(-0.045f * tam);
+        l.texto(x, ALTO - 572, media, tam, Color.WHITE, "Boletín");
+        l.texto(x, ALTO - 638, media, tam, Color.WHITE, "epidemiológico");
+        l.texto(x, ALTO - 704, media, tam, gris, "semanal");
+        l.cs.setCharacterSpacing(0);
+
+        l.texto(margen, ALTO - 772, normal, 14, Color.WHITE,
+                "Semana " + b.semana() + ", " + TextoExplicacion.rango(b.inicio()));
+        l.texto(margen, ALTO - 792, normal, 14, gris, "Dengue y leptospirosis en las 24 provincias del Ecuador");
     }
 
     // ---------------------------------------------------------------- encabezado y pie
