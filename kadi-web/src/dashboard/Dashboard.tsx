@@ -2,6 +2,7 @@ import './tablero.css'
 import { AnimatePresence, motion } from 'motion/react'
 import { type ComponentType, useEffect, useRef } from 'react'
 import { Cabecera } from './componentes/Cabecera'
+import { Chat } from './componentes/Chat'
 import { Estrellas } from './componentes/Estrellas'
 import { Riel } from './componentes/Riel'
 import { Esqueleto, Tarjeta, useLuzTarjetas } from './componentes/Tarjeta'
@@ -68,6 +69,7 @@ export default function Dashboard() {
         <Estrellas />
         <Riel />
         <Panel />
+        <Chat />
       </div>
     </ProveedorTablero>
   )
