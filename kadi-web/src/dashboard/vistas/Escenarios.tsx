@@ -154,7 +154,7 @@ function Redaccion({ cod, className }: { cod: string; className: string }) {
     <Tarjeta className={className} titulo="En resumen"
       subtitulo="Por qué la provincia tiene ese riesgo y qué conviene hacer.">
       {texto.error ? <ErrorCarga error={texto.error} reintentar={texto.reintentar} /> : texto.datos ? (
-        <div className="max-w-[60rem] text-[0.95rem] leading-relaxed text-tinta/90">
+        <div className="text-[0.95rem] leading-relaxed text-tinta/90">
           <TextoRico texto={texto.datos.texto} provincias={provincias} alElegir={c => elegirProvincia(c)} />
         </div>
       ) : (

@@ -1,6 +1,7 @@
 import { motion } from 'motion/react'
 import { Fragment, useMemo, useState } from 'react'
 import { numero } from '../../datos/formato'
+import { ChipNivel } from '../componentes/Nivel'
 import { Kpi, Variacion } from '../componentes/Kpi'
 import { ErrorCarga, Esqueleto, Tarjeta } from '../componentes/Tarjeta'
 import { useConsulta } from '../datos/consulta'
@@ -196,13 +197,11 @@ function PoblacionExpuesta() {
               <p className="cifra mt-0.5 text-[0.74rem] text-tinta-3">{habitantes(porEnfermedad!.dengue.pais.poblacion)}</p>
             </div>
             {ENFERMEDADES.map(e => (
-              <div key={e} className="flex flex-wrap gap-x-8 gap-y-3 border-t border-white/[0.06] py-4">
+              <div key={e} className="grid content-center gap-3 border-t border-white/[0.06] py-4 sm:grid-cols-3">
                 {NIVELES.map(n => (
                   <div key={n}>
-                    <p className="flex items-center gap-1.5 text-[0.76rem] text-tinta-2">
-                      <span className="size-2 rounded-full" style={{ background: COLOR_NIVEL[n] }} />{NOMBRE_NIVEL[n]}
-                    </p>
-                    <p className="cifra mt-1 text-[1.4rem] font-medium leading-none tracking-[-0.03em] text-tinta">{habitantes(porEnfermedad![e].pais.conteo[n])}</p>
+                    <ChipNivel nivel={n} />
+                    <p className="cifra mt-2 text-[1.4rem] font-medium leading-none tracking-[-0.03em] text-tinta">{habitantes(porEnfermedad![e].pais.conteo[n])}</p>
                   </div>
                 ))}
               </div>

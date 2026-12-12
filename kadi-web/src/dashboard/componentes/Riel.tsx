@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { ContenedorK } from '../../componentes/marca/ContenedorK'
+import { IsotipoPlano } from '../../componentes/marca/Logo'
 import { useTablero } from '../estado'
 import { SECCIONES } from '../secciones'
 import { Icono } from './Icono'
@@ -28,7 +28,6 @@ function Etiqueta({ visible, children }: { visible: boolean; children: string })
 export function Riel({ fijo = false }: { fijo?: boolean }) {
   const { seccion, ir } = useTablero()
   const [abiertoMouse, setAbierto] = useState(false)
-  const [sobreInicio, setSobreInicio] = useState(false)
   const abierto = fijo || abiertoMouse
 
   return (
@@ -40,11 +39,8 @@ export function Riel({ fijo = false }: { fijo?: boolean }) {
         className="vidrio fixed top-1/2 z-40 hidden -translate-y-1/2 flex-col gap-1 overflow-hidden rounded-[1.6rem] py-2 lg:flex"
         style={{ left: fijo ? '1rem' : 'max(0.75rem, calc(var(--margen) / 2 - 1.8rem))' }}>
         <Link to="/" aria-label="Volver al inicio de KADI"
-          onPointerEnter={() => setSobreInicio(true)} onPointerLeave={() => setSobreInicio(false)}
-          onFocus={() => setSobreInicio(true)} onBlur={() => setSobreInicio(false)}
-          className="flex h-11 items-center gap-2 rounded-full px-[0.8rem] text-tinta outline-none">
-          {/* La misma cápsula de la K que el botón del chat: apagada, se prende al pasar */}
-          <ContenedorK className="size-8 shrink-0" apagado={!sobreInicio} />
+          className="group mx-1.5 flex h-11 items-center gap-3 rounded-full px-[0.95rem] text-tinta-3 transition-colors duration-200 hover:text-tinta focus-visible:text-tinta">
+          <IsotipoPlano className="w-[1.15rem] shrink-0" />
           <Etiqueta visible={abierto}>Volver al inicio</Etiqueta>
         </Link>
         <span className="mx-3 my-1 h-px bg-white/[0.08]" />

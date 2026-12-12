@@ -180,12 +180,12 @@ export function MapaEcuador({ geo, riesgo, hover, setHover, seleccion, alElegir,
             transition={{ duration: 0.25 }} className="vidrio-denso absolute bottom-3 left-3 w-[18rem] rounded-[1rem] p-4">
             <div className="flex items-center justify-between gap-2">
               <p className="truncate text-[0.95rem] font-medium">{elegida.provincia}</p>
-              <span className="cifra rounded-full px-2 py-0.5 text-[0.66rem]" style={{ color: COLOR_NIVEL[elegida.nivel], background: `${COLOR_NIVEL[elegida.nivel]}1f` }}>
+              <span className="rounded-full px-2.5 py-0.5 text-[0.74rem]" style={{ color: COLOR_NIVEL[elegida.nivel], background: `${COLOR_NIVEL[elegida.nivel]}1f` }}>
                 {NOMBRE_NIVEL[elegida.nivel]}
               </span>
             </div>
             <p className="cifra mt-2 text-[1.8rem] leading-none tracking-[-0.04em]">{porcentaje(elegida.probabilidad)}</p>
-            <p className="mt-1 text-[0.72rem] text-tinta-3">probabilidad de brote a {elegida.horizonte} semanas</p>
+            <p className="mt-1 text-[0.72rem] text-tinta-3">Probabilidad de brote a {elegida.horizonte} semanas</p>
             <div className="mt-3 flex gap-4 text-[0.72rem] text-tinta-2">
               <span><span className="cifra text-tinta">{numero(elegida.casos)}</span> casos esta semana</span>
               <span><span className="cifra text-tinta">{numero(elegida.tasa100k, 1)}</span> por 100 mil</span>

@@ -2,7 +2,8 @@ import { motion } from 'motion/react'
 import { useState } from 'react'
 import { porcentaje } from '../../datos/formato'
 import type { Nivel, RiesgoProvincia } from '../datos/tipos'
-import { COLOR_NIVEL, NIVELES, NOMBRE_NIVEL } from './util'
+import { FiltroNivel } from '../componentes/Nivel'
+import { COLOR_NIVEL } from './util'
 
 interface Props {
   riesgo: RiesgoProvincia[]
@@ -20,12 +21,7 @@ export function Ranking({ riesgo, hover, setHover, seleccion, alElegir }: Props)
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por nivel">
-        <Chip activo={!filtro} onClick={() => setFiltro(null)} texto="Todas" />
-        {NIVELES.map(n => (
-          <Chip key={n} activo={filtro === n} onClick={() => setFiltro(filtro === n ? null : n)} texto={NOMBRE_NIVEL[n]} color={COLOR_NIVEL[n]} />
-        ))}
-      </div>
+      <FiltroNivel valor={filtro} alCambiar={setFiltro} todos="Todas" className="mb-3" />
       <ol className="-mr-2 flex min-h-0 flex-1 flex-col overflow-y-auto pr-2">
         {visibles.map((r, i) => {
           const activa = hover === r.cod_provincia || seleccion === r.cod_provincia
@@ -47,15 +43,5 @@ export function Ranking({ riesgo, hover, setHover, seleccion, alElegir }: Props)
         })}
       </ol>
     </div>
-  )
-}
-
-function Chip({ activo, onClick, texto, color }: { activo: boolean; onClick: () => void; texto: string; color?: string }) {
-  return (
-    <button type="button" onClick={onClick} aria-pressed={activo}
-      className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[0.72rem] transition-colors ${activo ? 'border-white/25 bg-white/[0.08] text-tinta' : 'border-white/[0.08] text-tinta-3 hover:text-tinta'}`}>
-      {color && <span className="size-1.5 rounded-full" style={{ background: color }} />}
-      {texto}
-    </button>
   )
 }

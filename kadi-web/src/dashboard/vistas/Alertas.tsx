@@ -2,12 +2,13 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { numero, porcentaje } from '../../datos/formato'
 import { Icono, ICONOS } from '../componentes/Icono'
+import { ChipColor, ChipNivel, FiltroNivel } from '../componentes/Nivel'
 import { Detalle, ErrorCarga, Esqueleto, Tarjeta } from '../componentes/Tarjeta'
 import { useConsulta } from '../datos/consulta'
 import type { Alerta, Enfermedad, ErrorIngesta, Estado, Nivel } from '../datos/tipos'
 import { useTablero } from '../estado'
 import { Cifra } from '../graficos/Cifra'
-import { COLOR, COLOR_NIVEL, haceCuanto, NIVELES, NOMBRE_NIVEL } from '../graficos/util'
+import { COLOR, COLOR_NIVEL, haceCuanto } from '../graficos/util'
 
 const fecha = new Intl.DateTimeFormat('es-EC', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 const cuando = (a: Alerta) => a.recibida ?? a.generado
@@ -44,14 +45,6 @@ const nombreFactor = (f: string) => {
 }
 /** Sin repetidos: dos variables pueden leerse igual (casos y su logaritmo). */
 const factores = (a: Alerta) => [...new Set(a.factores.map(nombreFactor))]
-
-function ChipNivel({ nivel }: { nivel: Nivel }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[0.74rem]" style={{ color: COLOR_NIVEL[nivel], background: `${COLOR_NIVEL[nivel]}1a` }}>
-      <span className="size-1.5 rounded-full" style={{ background: COLOR_NIVEL[nivel] }} />{NOMBRE_NIVEL[nivel]}
-    </span>
-  )
-}
 
 /** Reloj que avanza cada 30 s para que «hace X min» se mantenga al día. */
 function useAhora() {
@@ -129,20 +122,9 @@ function Historial({ historial, error, reintentar }: { historial: Alerta[] | und
   const filtradas = juntar(enVivo.alertas, historial, enfermedad).filter(a => !nivel || a.nivel === nivel)
   // Los factores casi no cambian de una alerta a otra: se dicen una vez, no en cada fila
   const comunes = filtradas.length ? factores(filtradas[0]).filter(f => filtradas.every(a => factores(a).includes(f))) : []
-  const chip = (activo: boolean, texto: string, alClic: () => void, color?: string) => (
-    <button key={texto} type="button" onClick={alClic} aria-pressed={activo}
-      className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[0.72rem] transition-colors ${activo ? 'border-white/25 bg-white/[0.08] text-tinta' : 'border-white/[0.08] text-tinta-3 hover:text-tinta'}`}>
-      {color && <span className="size-1.5 rounded-full" style={{ background: color }} />}{texto}
-    </button>
-  )
   return (
     <Tarjeta className="col-span-12" titulo="Historial de alertas" subtitulo="De la más reciente a la más antigua."
-      accion={
-        <div className="flex flex-wrap justify-end gap-1.5">
-          {chip(!nivel, 'Todos', () => setNivel(null))}
-          {NIVELES.map(n => chip(nivel === n, NOMBRE_NIVEL[n], () => setNivel(nivel === n ? null : n), COLOR_NIVEL[n]))}
-        </div>
-      }>
+      accion={<FiltroNivel valor={nivel} alCambiar={setNivel} className="justify-end" />}>
       {error ? <ErrorCarga error={error} reintentar={reintentar} /> : !historial ? <Esqueleto className="h-80" /> : (
         <>
           <AnimatePresence initial={false}>
@@ -204,6 +186,10 @@ function Historial({ historial, error, reintentar }: { historial: Alerta[] | und
 
 const nombreTopico = (t: string) => t.charAt(0).toUpperCase() + t.slice(1).replaceAll('-', ' ')
 
+/** Un color por tipo de mensaje, el mismo en el conteo y en la lista. */
+const COLOR_TOPICO: Record<string, string> = { 'casos-reportados': COLOR.amarillo, clima: COLOR.azul }
+const colorTopico = (t: string) => COLOR_TOPICO[t] ?? COLOR.cian
+
 function Rechazos() {
   const resumen = useConsulta<Record<string, number>>('/api/ingesta/resumen')
   const errores = useConsulta<ErrorIngesta[]>('/api/ingesta/errores?limite=12')
@@ -215,19 +201,21 @@ function Rechazos() {
         <p className="py-6 text-[0.84rem] text-tinta-2">Ninguno: todo lo que entró pasó la validación.</p>
       ) : (
         <>
-          <div className="mb-4 grid grid-cols-3 gap-2">
-            {[['Total', total], ...Object.entries(resumen.datos ?? {}).map(([t, n]) => [nombreTopico(t), n])].map(([t, n]) => (
-              <div key={t} className="rounded-[0.8rem] border border-white/[0.06] bg-white/[0.02] px-3.5 py-3">
-                <p className="text-[0.76rem] text-tinta-3">{t}</p>
-                <p className="cifra mt-1 text-[1.4rem] font-medium leading-none tracking-[-0.03em] text-tinta">{n}</p>
+          <div className="grid auto-cols-fr grid-flow-col gap-2">
+            {[{ nombre: 'Total', n: total, color: COLOR.rojo }, ...Object.entries(resumen.datos ?? {}).map(([t, n]) => ({ nombre: nombreTopico(t), n, color: colorTopico(t) }))].map(c => (
+              <div key={c.nombre} className="rounded-[0.8rem] px-3.5 py-3" style={{ background: `${c.color}1a` }}>
+                <p className="text-[0.76rem] text-tinta-2">{c.nombre}</p>
+                <p className="cifra mt-1 text-[1.6rem] font-medium leading-none tracking-[-0.03em]" style={{ color: c.color }}>{c.n}</p>
               </div>
             ))}
           </div>
-          <ul className="flex flex-1 flex-col">
+          {/* Las filas se reparten todo el alto de la tarjeta */}
+          <ul className="mt-2 flex flex-1 flex-col">
             {errores.datos.map((e, i) => (
-              <li key={i} className="flex items-baseline justify-between gap-4 border-b border-white/[0.05] py-3 text-[0.84rem] last:border-0">
-                <span className="min-w-0 text-tinta first-letter:uppercase">{e.motivo.replace(/\.0$/, '')}</span>
-                <span className="shrink-0 text-[0.76rem] text-tinta-3">{haceCuanto(e.detectado)}</span>
+              <li key={i} className="flex flex-1 items-center justify-between gap-4 border-b border-white/[0.05] py-3 text-[0.84rem] last:border-0">
+                <span className="min-w-0 flex-1 text-tinta first-letter:uppercase">{e.motivo.replace(/\.0$/, '')}</span>
+                <ChipColor color={colorTopico(e.topico)}>{nombreTopico(e.topico)}</ChipColor>
+                <span className="w-[5.5rem] shrink-0 text-right text-[0.76rem] text-tinta-3">{haceCuanto(e.detectado)}</span>
               </li>
             ))}
           </ul>
@@ -235,7 +223,7 @@ function Rechazos() {
             <ul className="flex flex-col gap-2">
               {errores.datos.map((e, i) => (
                 <li key={i}>
-                  <span className="text-tinta">{nombreTopico(e.topico)}</span>
+                  <span style={{ color: colorTopico(e.topico) }}>{nombreTopico(e.topico)}</span>
                   <span className="mt-0.5 block break-all text-[0.74rem] text-tinta-3">{e.mensaje}</span>
                 </li>
               ))}
@@ -273,9 +261,9 @@ function Telegram() {
           Abrir <Icono d={ICONOS.flecha} className="size-3.5" grosor={1.8} />
         </a>
       </div>
-      <ul className="mt-4 flex flex-1 flex-col justify-between">
+      <ul className="mt-2 flex flex-1 flex-col">
         {COMANDOS.map(([c, d]) => (
-          <li key={c} className="flex items-baseline gap-3 border-b border-white/[0.05] py-2.5 last:border-0">
+          <li key={c} className="flex flex-1 items-center gap-3 border-b border-white/[0.05] py-2.5 last:border-0">
             <span className="w-[8.5rem] shrink-0 text-[0.8rem] font-medium text-tinta">{c}</span>
             <span className="text-[0.78rem] text-tinta-2">{d}</span>
           </li>

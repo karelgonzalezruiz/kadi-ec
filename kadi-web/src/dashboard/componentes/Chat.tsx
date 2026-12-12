@@ -1,7 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { type FormEvent, type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ContenedorK } from '../../componentes/marca/ContenedorK'
-import { IsotipoPlano } from '../../componentes/marca/Logo'
 import { ErrorApi, pedirJson } from '../datos/consulta'
 import type { RespuestaChat } from '../datos/tipos'
 import { useTablero } from '../estado'
@@ -189,9 +188,7 @@ export function Chat() {
             style={{ borderRadius: 26 }}>
             <motion.div className="flex min-h-0 flex-1 flex-col" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.18 } }} exit={{ opacity: 0, transition: { duration: 0.1 } }}>
               <header className="flex items-center gap-3 border-b border-white/[0.07] px-5 py-4">
-                <span className="grid size-9 place-items-center rounded-full border border-white/12 bg-white/[0.06]">
-                  <IsotipoPlano className="w-[1.05rem]" />
-                </span>
+                <ContenedorK className="size-10 shrink-0" apagado={sinOllama} />
                 <div className="min-w-0 flex-1">
                   <p className="text-[0.92rem] font-medium">Pregúntale a KADI</p>
                 </div>

@@ -31,7 +31,7 @@ export function Tarjeta({ titulo, subtitulo, accion, className = '', children }:
 export function Detalle({ resumen, children }: { resumen: string; children: ReactNode }) {
   return (
     <details className="group mt-4 border-t border-white/[0.06] pt-3 text-[0.78rem]">
-      <summary className="flex cursor-pointer list-none items-center gap-2 text-tinta-3 transition-colors hover:text-tinta [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center gap-2 text-tinta-3 outline-none transition-colors hover:text-tinta focus-visible:text-tinta focus-visible:underline focus-visible:underline-offset-4 [&::-webkit-details-marker]:hidden">
         <svg viewBox="0 0 10 6" aria-hidden className="h-[6px] w-[10px] -rotate-90 transition-transform duration-200 group-open:rotate-0">
           <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
         </svg>
