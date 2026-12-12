@@ -161,6 +161,10 @@ section[tabindex='-1']:focus { outline: none; }
   to { transform: translateX(60px); opacity: 0; }
 }
 /* Latido de las provincias en riesgo alto */
+/* Mensajes que corren por las particiones de la placa de streaming: avanza un ciclo del trazo (68) */
+@keyframes mensajes {
+  to { stroke-dashoffset: -68; }
+}
 @keyframes late {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.45; }
