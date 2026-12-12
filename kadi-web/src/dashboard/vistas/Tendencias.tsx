@@ -48,7 +48,7 @@ function CasosSemanales({ serie }: { serie: PuntoSerieCompleto[] | undefined }) 
         </div>
       }>
       <div className="mb-2 flex items-baseline justify-between text-[0.76rem]">
-        <Leyenda items={[{ color: '#fff', nombre: 'Casos por semana', trazo: 'barra' }, { color: COLOR.azul, nombre: 'Lluvia media del país (der.)', trazo: 'linea' }]} />
+        <Leyenda items={[{ color: '#fff', nombre: 'Casos por semana (blanco)', trazo: 'barra' }, { color: COLOR.azul, nombre: 'Lluvia media del país (azul)', trazo: 'linea' }]} />
         <AnimatePresence mode="wait" initial={false}>
           <motion.span key={enfocada ? `${enfocada.anio}-${enfocada.semana}` : 'total'} initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -3 }}
             transition={{ duration: 0.12 }} className="text-tinta-3">
@@ -70,7 +70,7 @@ function CasosSemanales({ serie }: { serie: PuntoSerieCompleto[] | undefined }) 
               <thead>
                 <tr className="mono border-b border-white/[0.07] text-[0.66rem] uppercase tracking-[0.06em] text-tinta-3">
                   {['Año', 'Semanas', 'Casos', 'Semanas con brote', 'Máx. provincias en brote', 'Lluvia media'].map((t, i) => (
-                    <th key={t} className={`py-2.5 pr-3 font-normal ${i > 0 ? 'text-right' : ''}`}>{t}</th>
+                    <th key={t} className={`py-2.5 pr-3 font-normal ${i > 0 ? 'text-center' : ''}`}>{t}</th>
                   ))}
                 </tr>
               </thead>
@@ -78,10 +78,10 @@ function CasosSemanales({ serie }: { serie: PuntoSerieCompleto[] | undefined }) 
                 {[...resumen.datos].reverse().map(r => (
                   <tr key={r.anio} className="border-b border-white/[0.04] last:border-0">
                     <td className="cifra py-2.5 pr-3 text-tinta">{r.anio}</td>
-                    <td className="cifra py-2.5 pr-3 text-right text-tinta-2">{r.semanas}</td>
-                    <td className="cifra py-2.5 pr-3 text-right text-tinta">{numero(r.casos)}</td>
-                    <td className="cifra py-2.5 pr-3 text-right text-tinta-2">{r.semanas_con_brote}</td>
-                    <td className="cifra py-2.5 pr-3 text-right text-tinta-2">{r.max_provincias_en_brote}</td>
+                    <td className="cifra py-2.5 px-3 text-center text-tinta-2">{r.semanas}</td>
+                    <td className="cifra py-2.5 px-3 text-center text-tinta">{numero(r.casos)}</td>
+                    <td className="cifra py-2.5 px-3 text-center text-tinta-2">{r.semanas_con_brote}</td>
+                    <td className="cifra py-2.5 px-3 text-center text-tinta-2">{r.max_provincias_en_brote}</td>
                     <td className="cifra py-2.5 pr-3 text-right text-tinta-2">{r.lluvia_media_mm != null ? `${numero(r.lluvia_media_mm, 1)} mm` : '—'}</td>
                   </tr>
                 ))}
@@ -104,13 +104,13 @@ function DengueYLepto() {
   return (
     <Tarjeta className="col-span-12 xl:col-span-6" titulo="Dengue frente a leptospirosis"
       subtitulo="Casos semanales del último año en todo el país. Cada enfermedad usa su propia escala."
-      accion={<Leyenda items={[{ color: '#fff', nombre: 'Dengue (izq.)' }, { color: COLOR.cian, nombre: 'Leptospirosis (der.)' }]} />}>
+      accion={<Leyenda items={[{ color: '#fff', nombre: 'Dengue (blanco)', trazo: 'linea' }, { color: COLOR.azul, nombre: 'Leptospirosis (azul)', trazo: 'linea' }]} />}>
       {dengue.error || lepto.error ? <ErrorCarga error={(dengue.error ?? lepto.error)!} reintentar={() => { dengue.reintentar(); lepto.reintentar() }} />
         : !dengue.datos || !lepto.datos ? <Esqueleto className="h-72" /> : (
           <div className="h-[18rem]">
             <DosSeries etiquetas={filas.map((p, i) => ({ texto: `Semana ${p.semana} · ${p.anio}`, eje: p.semana === 1 ? String(p.anio) : p.semana % 13 === 0 && i > 2 ? `S${p.semana}` : undefined }))}
               a={{ nombre: 'Dengue', color: '#fff', valores: filas.map(p => p.casos) }}
-              b={{ nombre: 'Leptospirosis', color: COLOR.cian, valores: filas.map(p => mapaL.get(`${p.anio}-${p.semana}`) ?? 0) }} />
+              b={{ nombre: 'Leptospirosis', color: COLOR.azul, valores: filas.map(p => mapaL.get(`${p.anio}-${p.semana}`) ?? 0) }} />
           </div>
         )}
     </Tarjeta>

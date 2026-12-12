@@ -4,13 +4,29 @@ import { porcentaje } from '../../datos/formato'
 import { useTablero } from '../estado'
 import { COLOR_NIVEL } from '../graficos/util'
 
+interface Props {
+  /** Sin valor ni alCambiar, maneja la provincia de todo el tablero */
+  valor?: string | null
+  alCambiar?: (cod: string) => void
+  excluir?: string[]
+  /** Color de la serie que representa (comparaciones) */
+  color?: string
+  tamano?: 'normal' | 'chico'
+  /** Abre la lista hacia arriba (para selectores al pie de una tarjeta) */
+  arriba?: boolean
+  etiqueta?: string
+}
+
 /** Botón con la provincia elegida que abre una lista con buscador (las 24, por riesgo). */
-export function SelectorProvincia() {
-  const { riesgo, provincia, elegirProvincia } = useTablero()
+export function SelectorProvincia({ valor, alCambiar, excluir = [], color, tamano = 'normal', arriba = false, etiqueta = 'Provincia' }: Props = {}) {
+  const tablero = useTablero()
+  const { riesgo } = tablero
+  const provincia = alCambiar ? valor ?? null : tablero.provincia
+  const elegirProvincia = alCambiar ?? tablero.elegirProvincia
   const [abierto, setAbierto] = useState(false)
   const [filtro, setFiltro] = useState('')
   const caja = useRef<HTMLDivElement>(null)
-  const datos = [...(riesgo.datos ?? [])].sort((a, b) => a.ranking - b.ranking)
+  const datos = [...(riesgo.datos ?? [])].filter(r => !excluir.includes(r.cod_provincia)).sort((a, b) => a.ranking - b.ranking)
   const actual = datos.find(r => r.cod_provincia === provincia)
   const normal = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
   const visibles = datos.filter(r => normal(r.provincia).includes(normal(filtro)))
@@ -28,10 +44,11 @@ export function SelectorProvincia() {
 
   return (
     <div ref={caja} className="relative">
-      <button type="button" onClick={() => setAbierto(a => !a)} aria-expanded={abierto} aria-haspopup="listbox"
-        className="flex h-10 items-center gap-3 rounded-full border border-white/[0.1] bg-white/[0.04] pl-4 pr-3 text-[0.88rem] transition-colors hover:border-white/20">
-        {actual && <span className="size-2 rounded-full" style={{ background: COLOR_NIVEL[actual.nivel] }} />}
-        <span className="font-medium">{actual?.provincia ?? 'Elegir provincia'}</span>
+      <button type="button" onClick={() => setAbierto(a => !a)} aria-expanded={abierto} aria-haspopup="listbox" aria-label={`${etiqueta}: ${actual?.provincia ?? 'sin elegir'}`}
+        className={`flex items-center rounded-full border border-white/[0.1] bg-white/[0.04] transition-colors hover:border-white/20 ${tamano === 'chico' ? 'h-8 gap-2 pl-3 pr-2.5 text-[0.76rem]' : 'h-10 gap-3 pl-4 pr-3 text-[0.88rem]'}`}>
+        {color ? <span className="h-0.5 w-3.5 rounded-full" style={{ background: color }} />
+          : actual && <span className="size-2 rounded-full" style={{ background: COLOR_NIVEL[actual.nivel] }} />}
+        <span className="max-w-[11rem] truncate font-medium">{actual?.provincia ?? 'Elegir provincia'}</span>
         {actual && <span className="cifra text-tinta-3">{porcentaje(actual.probabilidad)}</span>}
         <svg viewBox="0 0 16 16" className={`size-3.5 text-tinta-3 transition-transform ${abierto ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth={1.6} aria-hidden>
           <path d="M4 6l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
@@ -39,9 +56,9 @@ export function SelectorProvincia() {
       </button>
       <AnimatePresence>
         {abierto && (
-          <motion.div initial={{ opacity: 0, y: -6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: 0.98 }}
-            transition={{ duration: 0.16 }} style={{ originY: 0 }}
-            className="vidrio-denso absolute left-0 top-12 z-40 w-[19rem] overflow-hidden rounded-[1rem]">
+          <motion.div initial={{ opacity: 0, y: arriba ? 6 : -6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: arriba ? 6 : -6, scale: 0.98 }}
+            transition={{ duration: 0.16 }} style={{ originY: arriba ? 1 : 0 }}
+            className={`vidrio-denso absolute left-0 z-40 w-[19rem] overflow-hidden rounded-[1rem] ${arriba ? `bottom-full mb-2` : tamano === 'chico' ? 'top-10' : 'top-12'}`}>
             <input autoFocus value={filtro} onChange={e => setFiltro(e.target.value)} placeholder="Buscar provincia…" aria-label="Buscar provincia"
               onKeyDown={e => { if (e.key === 'Enter' && visibles[0]) elegir(visibles[0].cod_provincia) }}
               className="w-full border-b border-white/[0.08] bg-transparent px-4 py-3 text-[0.84rem] outline-none placeholder:text-tinta-3" />

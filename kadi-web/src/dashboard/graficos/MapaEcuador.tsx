@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { type PointerEvent, useId, useMemo, useRef, useState } from 'react'
 import { numero, porcentaje } from '../../datos/formato'
 import type { ProvinciasGeo, RiesgoProvincia } from '../datos/tipos'
+import { ZONAS_NO_DELIMITADAS } from '../datos/zonas'
 import { COLOR_NIVEL, NOMBRE_NIVEL, NOMBRE_REGION, useTamano } from './util'
 
 type Rasgo = ProvinciasGeo['features'][number]
@@ -18,6 +19,18 @@ function enSentidoD3(f: Rasgo): Rasgo {
 }
 
 const GALAPAGOS = '20'
+
+/** Suma a la provincia las zonas no delimitadas que se le asignan, para que el mapa no tenga huecos. */
+function conZonas(f: Rasgo): Rasgo {
+  const zonas = ZONAS_NO_DELIMITADAS.filter(z => z.cod_provincia === f.properties.cod_provincia)
+  if (!zonas.length) return f
+  const propias = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates
+  const extra = zonas.map(z => {
+    const r = enSentidoD3({ ...f, geometry: { type: 'Polygon', coordinates: [z.anillo] } } as Rasgo).geometry
+    return (r.type === 'Polygon' ? r.coordinates : r.coordinates[0])
+  })
+  return { ...f, geometry: { type: 'MultiPolygon', coordinates: [...propias, ...extra] } as Rasgo['geometry'] }
+}
 
 interface Props {
   geo: ProvinciasGeo
@@ -43,7 +56,7 @@ export function MapaEcuador({ geo, riesgo, hover, setHover, seleccion, alElegir,
   const recorte = `islas${useId().replace(/[^a-zA-Z0-9]/g, '')}`
 
   const porCod = useMemo(() => new Map(riesgo.map(r => [r.cod_provincia, r])), [riesgo])
-  const rasgos = useMemo(() => geo.features.map(enSentidoD3), [geo])
+  const rasgos = useMemo(() => geo.features.map(f => conZonas(enSentidoD3(f))), [geo])
 
   const dibujo = useMemo(() => {
     if (!ancho || !alto) return null

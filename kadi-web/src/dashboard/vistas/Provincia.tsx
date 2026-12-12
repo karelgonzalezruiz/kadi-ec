@@ -203,12 +203,8 @@ function Fuentes({ cod, serie }: { cod: string; serie: PuntoSerieCompleto[] | un
             <div className="mt-3 flex flex-wrap items-center gap-2 text-[0.72rem] text-tinta-3">
               Comparar con
               {[1, 2].map(i => (
-                <select key={i} value={elegidas[i] ?? ''} aria-label={`Provincia de comparación ${i}`}
-                  onChange={e => setComparar(c => i === 1 ? [e.target.value, c[1]] : [c[0], e.target.value])}
-                  className="w-[9rem] truncate rounded-full border border-white/[0.1] bg-black px-2.5 py-1 text-[0.72rem] outline-none"
-                  style={{ color: COLORES_COMPARACION[i] }}>
-                  {otras.map(r => <option key={r.cod_provincia} value={r.cod_provincia} className="text-tinta">{r.provincia}</option>)}
-                </select>
+                <SelectorProvincia key={i} tamano="chico" arriba etiqueta={`Provincia de comparación ${i}`} color={COLORES_COMPARACION[i]}
+                  valor={elegidas[i]} excluir={[cod]} alCambiar={v => setComparar(c => i === 1 ? [v, c[1]] : [c[0], v])} />
               ))}
             </div>
           </>
@@ -223,8 +219,8 @@ function Fuentes({ cod, serie }: { cod: string; serie: PuntoSerieCompleto[] | un
               <tr className="mono border-b border-white/[0.07] text-[0.66rem] uppercase tracking-[0.06em] text-tinta-3">
                 <th className="py-2.5 pr-3 font-normal">Fuente</th>
                 <th className="py-2.5 pr-3 font-normal">Variable</th>
-                <th className="py-2.5 pr-3 text-right font-normal">Esta semana</th>
-                <th className="py-2.5 pr-3 text-right font-normal">Normal</th>
+                <th className="py-2.5 px-3 text-center font-normal">Esta semana</th>
+                <th className="py-2.5 px-3 text-center font-normal">Normal</th>
                 <th className="w-[30%] py-2.5 font-normal">Percentil</th>
               </tr>
             </thead>
@@ -235,8 +231,8 @@ function Fuentes({ cod, serie }: { cod: string; serie: PuntoSerieCompleto[] | un
                   <tr key={f.variable} className="border-b border-white/[0.04] last:border-0">
                     <td className="py-3 pr-3"><span className="mono rounded-full border border-white/[0.08] px-2 py-0.5 text-[0.68rem] text-tinta-2">{f.fuente}</span></td>
                     <td className="py-3 pr-3 text-tinta-2">{f.variable}</td>
-                    <td className="cifra py-3 pr-3 text-right text-tinta">{f.actual}</td>
-                    <td className="cifra py-3 pr-3 text-right text-tinta-3">{f.normal}</td>
+                    <td className="cifra py-3 px-3 text-center text-tinta">{f.actual}</td>
+                    <td className="cifra py-3 px-3 text-center text-tinta-3">{f.normal}</td>
                     <td className="py-3">
                       <div className="flex items-center gap-3">
                         <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.06]">

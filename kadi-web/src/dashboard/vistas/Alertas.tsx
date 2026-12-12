@@ -161,7 +161,7 @@ function Historial({ historial, error, reintentar }: { historial: Alerta[] | und
               <thead>
                 <tr className="mono border-b border-white/[0.07] text-[0.66rem] uppercase tracking-[0.06em] text-tinta-3">
                   {['Recibida', 'Provincia', 'Enfermedad', 'Semana', 'Anticipación', 'Probabilidad', 'Nivel', 'Lo que más pesa'].map((t, i) => (
-                    <th key={t} className={`py-2.5 pr-4 font-normal ${i === 3 || i === 4 || i === 5 ? 'text-right' : ''}`}>{t}</th>
+                    <th key={t} className={`py-2.5 pr-4 font-normal ${i === 3 || i === 4 || i === 5 ? 'text-center' : ''}`}>{t}</th>
                   ))}
                 </tr>
               </thead>
@@ -171,9 +171,9 @@ function Historial({ historial, error, reintentar }: { historial: Alerta[] | und
                     <td className="cifra py-2.5 pr-4 text-tinta-3">{fecha.format(new Date(cuando(a)))}</td>
                     <td className="py-2.5 pr-4"><button type="button" onClick={() => elegirProvincia(a.cod_prov, true)} className="text-tinta hover:underline">{a.provincia}</button></td>
                     <td className="py-2.5 pr-4 text-tinta-2">{NOMBRE_ENF[a.enfermedad]}</td>
-                    <td className="cifra py-2.5 pr-4 text-right text-tinta-2">{a.semana_epi} · {a.anio}</td>
-                    <td className="cifra py-2.5 pr-4 text-right text-tinta-2">{a.horizonte_semanas} sem</td>
-                    <td className="cifra py-2.5 pr-4 text-right text-tinta">{porcentaje(a.probabilidad)}</td>
+                    <td className="cifra py-2.5 pr-4 text-center text-tinta-2">{a.semana_epi} · {a.anio}</td>
+                    <td className="cifra py-2.5 pr-4 text-center text-tinta-2">{a.horizonte_semanas} sem</td>
+                    <td className="cifra py-2.5 pr-4 text-center text-tinta">{porcentaje(a.probabilidad)}</td>
                     <td className="py-2.5 pr-4"><ChipNivel nivel={a.nivel} /></td>
                     <td className="mono max-w-[16rem] truncate py-2.5 text-[0.68rem] text-tinta-3" title={a.factores.join(', ')}>{a.factores.slice(0, 2).join(' · ')}</td>
                   </tr>

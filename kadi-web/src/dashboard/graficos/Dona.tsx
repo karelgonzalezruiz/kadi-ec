@@ -9,7 +9,7 @@ export interface Porcion { clave: string; nombre: string; valor: number; color: 
  * Dona con la cifra total al centro y barras a la derecha (como «Traffic by device»). Al pasar el mouse por una
  * porción o una barra, esa porción se separa y el centro muestra su cifra.
  */
-export function Dona({ porciones, total, unidad }: { porciones: Porcion[]; total: number; unidad: string }) {
+export function Dona({ porciones, total, unidad, vertical = false }: { porciones: Porcion[]; total: number; unidad: string; vertical?: boolean }) {
   const [activa, setActiva] = useState<string | null>(null)
   const reducido = useReducedMotion()
   const lienzo = useRef<SVGSVGElement>(null)
@@ -21,8 +21,8 @@ export function Dona({ porciones, total, unidad }: { porciones: Porcion[]; total
   const enfocada = porciones.find(p => p.clave === activa)
 
   return (
-    <div className="flex flex-1 items-center gap-7">
-      <div className="relative aspect-square w-[44%] max-w-[13rem] shrink-0">
+    <div className={`flex flex-1 items-center ${vertical ? 'flex-col justify-between gap-8 pt-2' : 'gap-7'}`}>
+      <div className={`relative aspect-square shrink-0 ${vertical ? 'w-[62%] max-w-[15rem]' : 'w-[44%] max-w-[13rem]'}`}>
         <svg ref={lienzo} viewBox="-110 -110 220 220" className="size-full overflow-visible" role="img"
           aria-label={porciones.map(p => `${p.nombre}: ${p.valor}`).join(', ')}>
           <circle r={(R + r) / 2} fill="none" stroke="rgb(255 255 255 / 0.04)" strokeWidth={R - r} />
@@ -42,7 +42,7 @@ export function Dona({ porciones, total, unidad }: { porciones: Porcion[]; total
         </div>
       </div>
 
-      <ul className="flex min-w-0 flex-1 flex-col gap-4">
+      <ul className={`flex min-w-0 flex-col gap-4 ${vertical ? 'w-full' : 'flex-1'}`}>
         {porciones.map(p => (
           <li key={p.clave} onPointerEnter={() => setActiva(p.clave)} onPointerLeave={() => setActiva(null)}
             className={`cursor-default transition-opacity duration-200 ${activa && activa !== p.clave ? 'opacity-40' : ''}`}>

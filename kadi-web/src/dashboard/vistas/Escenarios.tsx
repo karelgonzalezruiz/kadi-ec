@@ -4,67 +4,126 @@ import { numero, porcentaje } from '../../datos/formato'
 import { SelectorProvincia } from '../componentes/SelectorProvincia'
 import { ErrorCarga, Esqueleto, Tarjeta } from '../componentes/Tarjeta'
 import { TextoRico } from '../componentes/texto'
-import { pedirJson, useConsulta } from '../datos/consulta'
-import type { Aporte, Explicacion, Simulacion, TextoExplicacion } from '../datos/tipos'
+import { consultar, pedirJson, useConsulta } from '../datos/consulta'
+import type { Explicacion, Simulacion, TextoExplicacion } from '../datos/tipos'
 import { useTablero } from '../estado'
-import { Leyenda } from '../graficos/base'
 import { COLOR, COLOR_NIVEL, NOMBRE_NIVEL } from '../graficos/util'
 
-const VISIBLES = 9
-
-function valorAporte(a: Aporte) {
-  const v = Math.abs(a.valor) >= 100 ? numero(a.valor) : numero(a.valor, Math.abs(a.valor) >= 10 ? 1 : 2)
-  const p = Math.abs(a.promedio) >= 100 ? numero(a.promedio) : numero(a.promedio, Math.abs(a.promedio) >= 10 ? 1 : 2)
-  return { v, p }
+interface Control {
+  clave: string
+  nombre: string
+  fuente: string
+  variable: string
+  /** Los dos extremos del deslizador, como parámetros del simulador */
+  extremos: [Record<string, string>, Record<string, string>]
+  textos: [string, string]
+  formato: (v: number) => string
 }
 
-/** Barras divergentes: a la derecha lo que sube el riesgo (rojo), a la izquierda lo que lo baja (verde). */
-function Aportes({ explicacion }: { explicacion: Explicacion }) {
-  const [todas, setTodas] = useState(false)
-  const [activa, setActiva] = useState<string | null>(null)
-  const ordenadas = [...explicacion.aportes].sort((a, b) => Math.abs(b.aporte) - Math.abs(a.aporte))
-  const filas = todas ? ordenadas : ordenadas.slice(0, VISIBLES)
-  const max = Math.max(0.01, ...ordenadas.map(a => Math.abs(a.aporte)))
+const CONTROLES: Control[] = [
+  { clave: 'agua', nombre: 'Agua estancada', fuente: 'Sentinel-1', variable: 'agua_estancada_pct', extremos: [{ agua_pct: '0' }, { agua_pct: '30' }],
+    textos: ['sin agua estancada', 'con 30 % bajo agua'], formato: v => `${numero(v, 2)} %` },
+  { clave: 'lluvia', nombre: 'Lluvia', fuente: 'CHIRPS', variable: 'lluvia_mm', extremos: [{ factor_lluvia: '0' }, { factor_lluvia: '5' }],
+    textos: ['sin lluvia', 'con 5 veces la lluvia'], formato: v => `${numero(v, 1)} mm` },
+  { clave: 'temperatura', nombre: 'Temperatura', fuente: 'Open-Meteo', variable: 'temp_media_c', extremos: [{ delta_temperatura: '-5' }, { delta_temperatura: '5' }],
+    textos: ['5 °C menos', '5 °C más'], formato: v => `${numero(v, 1)} °C` },
+  { clave: 'humedad', nombre: 'Humedad', fuente: 'Open-Meteo', variable: 'humedad_media_pct', extremos: [{ delta_humedad: '-25' }, { delta_humedad: '25' }],
+    textos: ['25 puntos menos', '25 puntos más'], formato: v => `${numero(v, 0)} %` },
+]
+
+const familia = (v: string) => /^(lluvia|agua|temp|humedad)/.test(v) ? 'clima' : /^(vecinos|densidad|sin_|cos_)/.test(v) ? 'otros' : 'casos'
+
+interface Efecto { clave: string; bajo: number; alto: number }
+
+/** Lo que cambia el riesgo si cada variable del simulador va de su mínimo a su máximo (pide los 8 escenarios a la API). */
+function useEfectos(enfermedad: string, cod: string) {
+  const [estado, setEstado] = useState<{ clave: string; base?: number; efectos?: Efecto[]; error?: Error } | null>(null)
+  const clave = `${enfermedad}|${cod}`
+  useEffect(() => {
+    let vigente = true
+    const pedir = (q: Record<string, string>) => consultar<Simulacion>(`/api/simulador?${new URLSearchParams({ enfermedad, provincia: cod, ...q })}`)
+    Promise.all(CONTROLES.map(c => Promise.all(c.extremos.map(pedir)))).then(
+      res => {
+        if (!vigente) return
+        const base = res[0][0].observado.probabilidad
+        setEstado({ clave, base, efectos: res.map(([b, a], i) => ({ clave: CONTROLES[i].clave, bajo: b.simulado.probabilidad - base, alto: a.simulado.probabilidad - base })) })
+      },
+      error => { if (vigente) setEstado({ clave, error }) })
+    return () => { vigente = false }
+  }, [clave, enfermedad, cod])
+  return estado?.clave === clave ? estado : null
+}
+
+const pp = (v: number) => `${v > 0.00049 ? '+' : v < -0.00049 ? '−' : ''}${numero(Math.abs(v) * 100, 1)} pp`
+
+/** Las variables que se pueden mover en el simulador: cuánto cambia el riesgo entre sus dos extremos. */
+function Variables({ explicacion, cod }: { explicacion: Explicacion; cod: string }) {
+  const { enfermedad } = useTablero()
+  const efectos = useEfectos(enfermedad, cod)
+  const porVariable = new Map(explicacion.aportes.map(a => [a.variable, a]))
+  const total = explicacion.aportes.reduce((s, a) => s + Math.abs(a.aporte), 0) || 1
+  const parte = (f: string) => explicacion.aportes.filter(a => familia(a.variable) === f).reduce((s, a) => s + Math.abs(a.aporte), 0) / total
+  const partes = [{ f: 'casos', nombre: 'Casos y brotes recientes', color: '#fff' }, { f: 'clima', nombre: 'Clima y agua', color: COLOR.azul }, { f: 'otros', nombre: 'Vecinas, población y época', color: COLOR.grisApagado }]
+    .map(p => ({ ...p, valor: parte(p.f) }))
+  const max = Math.max(0.02, ...(efectos?.efectos ?? []).flatMap(e => [Math.abs(e.bajo), Math.abs(e.alto)]))
+  const quieto = efectos?.efectos?.every(e => Math.abs(e.bajo) < 0.0005 && Math.abs(e.alto) < 0.0005)
+
   return (
-    <div className="flex flex-col">
-      <div className="mono mb-2 grid grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] text-[0.64rem] uppercase tracking-[0.06em] text-tinta-3">
-        <span />
-        <span className="flex justify-between"><span>← baja el riesgo</span><span>sube el riesgo →</span></span>
-      </div>
-      <ul className="flex flex-col">
-        {filas.map((a, i) => {
-          const { v, p } = valorAporte(a)
-          const sube = a.aporte > 0
-          const ancho = (Math.abs(a.aporte) / max) * 40
-          return (
-            <li key={a.variable} onPointerEnter={() => setActiva(a.variable)} onPointerLeave={() => setActiva(null)}
-              className={`grid grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] items-center gap-4 rounded-[0.6rem] px-2 py-2 transition-colors ${activa === a.variable ? 'bg-white/[0.04]' : ''}`}>
-              <div className="min-w-0">
-                <p className="truncate text-[0.8rem] text-tinta-2 first-letter:uppercase" title={a.descripcion}>{a.descripcion}</p>
-                <p className="mono mt-0.5 text-[0.66rem] text-tinta-3">
-                  {activa === a.variable ? <>esta semana <span className="text-tinta">{v}</span> · promedio {p}</> : a.variable}
-                </p>
-              </div>
-              <div className="relative h-6">
-                <span className="absolute inset-y-0 left-1/2 w-px bg-white/15" />
-                <motion.span className="absolute top-1/2 h-3 -translate-y-1/2 rounded-[3px]"
-                  style={{ background: sube ? COLOR.rojo : COLOR.verde, [sube ? 'left' : 'right']: '50%', originX: sube ? 0 : 1 }}
-                  initial={{ width: 0 }} animate={{ width: `${Math.max(0.6, ancho)}%` }}
-                  transition={{ duration: 0.7, delay: i * 0.04, ease: [0.22, 1, 0.36, 1] }} />
-                <span className="mono absolute top-1/2 -translate-y-1/2 text-[0.66rem] text-tinta-2"
-                  style={sube ? { left: `calc(50% + ${ancho}% + 6px)` } : { right: `calc(50% + ${ancho}% + 6px)` }}>
-                  {sube ? '+' : '−'}{numero(Math.abs(a.aporte), 2)}
-                </span>
-              </div>
-            </li>
-          )
-        })}
-      </ul>
-      {ordenadas.length > VISIBLES && (
-        <button type="button" onClick={() => setTodas(t => !t)} className="mt-3 self-start text-[0.76rem] text-tinta-3 transition-colors hover:text-tinta">
-          {todas ? 'Ver solo las principales' : `Ver las ${ordenadas.length} variables`}
-        </button>
+    <div className="flex flex-1 flex-col justify-between gap-6">
+      {efectos?.error ? <p className="text-[0.8rem] text-tinta-2">{efectos.error.message}</p> : !efectos?.efectos ? <Esqueleto className="h-72" /> : quieto ? (
+        <p className="rounded-[0.9rem] border border-white/[0.06] bg-white/[0.02] px-4 py-4 text-[0.86rem] leading-relaxed text-tinta-2">
+          El modelo de leptospirosis se guía por los casos y brotes recientes. La lluvia, el agua estancada, la temperatura y la humedad no cambian su pronóstico,
+          así que aquí ninguna de las cuatro mueve el riesgo.
+        </p>
+      ) : (
+        <ul className="flex flex-col">
+          {CONTROLES.map((c, i) => {
+            const e = efectos.efectos!.find(x => x.clave === c.clave)!
+            const a = porVariable.get(c.variable)
+            return (
+              <li key={c.clave} className="grid grid-cols-[minmax(0,0.8fr)_minmax(0,1.4fr)] items-center gap-5 border-b border-white/[0.05] py-4 last:border-0">
+                <div className="min-w-0">
+                  <p className="text-[0.86rem] text-tinta">{c.nombre} <span className="mono ml-1 text-[0.62rem] text-tinta-3">{c.fuente}</span></p>
+                  {a && <p className="mt-1 text-[0.72rem] text-tinta-3">esta semana <span className="cifra text-tinta-2">{c.formato(a.valor)}</span> · promedio del país {c.formato(a.promedio)}</p>}
+                </div>
+                <div>
+                  {[{ v: e.bajo, t: c.textos[0] }, { v: e.alto, t: c.textos[1] }].map(({ v, t }, k) => {
+                    const ancho = (Math.abs(v) / max) * 36
+                    return (
+                      <div key={k} className="grid grid-cols-[8.5rem_minmax(0,1fr)] items-center gap-3 py-1">
+                        <span className="truncate text-right text-[0.7rem] text-tinta-3">{t}</span>
+                        <div className="relative h-4">
+                          <span className="absolute inset-y-0 left-1/2 w-px bg-white/15" />
+                          <motion.span className="absolute top-1/2 h-2.5 -translate-y-1/2 rounded-[3px]"
+                            style={{ background: v > 0 ? COLOR.rojo : COLOR.verde, [v > 0 ? 'left' : 'right']: '50%' }}
+                            initial={{ width: 0 }} animate={{ width: `${Math.max(0.4, ancho)}%` }}
+                            transition={{ duration: 0.7, delay: i * 0.06 + k * 0.03, ease: [0.22, 1, 0.36, 1] }} />
+                          <span className="cifra absolute top-1/2 -translate-y-1/2 whitespace-nowrap text-[0.7rem] text-tinta-2"
+                            style={v > 0 ? { left: `calc(50% + ${ancho}% + 6px)` } : { right: `calc(50% + ${ancho}% + 6px)` }}>{pp(v)}</span>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </li>
+            )
+          })}
+        </ul>
       )}
+      <div>
+        <p className="text-[0.74rem] text-tinta-3">De dónde sale el pronóstico de esta semana</p>
+        <div className="mt-2 flex h-2.5 overflow-hidden rounded-full bg-white/[0.06]">
+          {partes.map((p, i) => (
+            <motion.span key={p.f} style={{ background: p.color }} initial={{ width: 0 }} animate={{ width: `${p.valor * 100}%` }}
+              transition={{ duration: 0.8, delay: 0.2 + i * 0.1, ease: [0.22, 1, 0.36, 1] }} className="h-full" />
+          ))}
+        </div>
+        <div className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1 text-[0.72rem] text-tinta-3">
+          {partes.map(p => (
+            <span key={p.f} className="flex items-center gap-2"><span className="h-2 w-3 rounded-[2px]" style={{ background: p.color }} />{p.nombre} <span className="cifra text-tinta-2">{numero(p.valor * 100, 0)} %</span></span>
+          ))}
+        </div>
+      </div>
     </div>
   )
 }
@@ -205,11 +264,11 @@ export default function Escenarios() {
           <p className="text-[0.78rem] text-tinta-3">En leptospirosis el modelo no usa el clima: el simulador no moverá el riesgo.</p>
         )}
       </div>
-      <Tarjeta className="col-span-12 xl:col-span-7" titulo="Por qué ese riesgo"
-        subtitulo="Cuánto suma o resta cada variable al riesgo según la regresión logística (en log-odds). Pasa el mouse para ver su valor."
-        accion={<Leyenda items={[{ color: COLOR.rojo, nombre: 'Sube', trazo: 'barra' }, { color: COLOR.verde, nombre: 'Baja', trazo: 'barra' }]} />}>
+      <Tarjeta className="col-span-12 xl:col-span-7" titulo="Lo que se puede mover"
+        subtitulo={`Cuánto cambia el riesgo de ${r?.provincia ?? 'la provincia'} si cada variable del simulador llega a un extremo, con las demás como están.`}
+        accion={<span className="flex gap-3 text-[0.72rem] text-tinta-3"><span className="flex items-center gap-1.5"><span className="h-2 w-3 rounded-[2px] bg-rojo" />sube (rojo)</span><span className="flex items-center gap-1.5"><span className="h-2 w-3 rounded-[2px] bg-verde" />baja (verde)</span></span>}>
         {explicacion.error ? <ErrorCarga error={explicacion.error} reintentar={explicacion.reintentar} />
-          : explicacion.datos ? <Aportes explicacion={explicacion.datos} /> : <Esqueleto className="h-96" />}
+          : explicacion.datos && provincia ? <Variables explicacion={explicacion.datos} cod={provincia} /> : <Esqueleto className="h-96" />}
       </Tarjeta>
       <Tarjeta className="col-span-12 xl:col-span-5" titulo="¿Y si llueve?" subtitulo={`Cambia el clima de ${r?.provincia ?? 'la provincia'} y mira cómo responde el riesgo.`}>
         {provincia && <Simulador key={`${enfermedad}${provincia}`} cod={provincia} aguaObservada={r?.agua_estancada_pct ?? null} />}

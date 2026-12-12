@@ -127,9 +127,9 @@ function PorNivel() {
   const { riesgo } = useTablero()
   const datos = [...(riesgo.datos ?? [])].sort((a, b) => a.ranking - b.ranking)
   return (
-    <Tarjeta className="col-span-12 xl:col-span-5" titulo="Provincias por nivel" subtitulo="Cuántas provincias hay en cada nivel de riesgo esta semana.">
+    <Tarjeta className="col-span-12 xl:col-span-4" titulo="Provincias por nivel" subtitulo="Cuántas provincias hay en cada nivel de riesgo esta semana.">
       {riesgo.cargando ? <Esqueleto className="h-52" /> : (
-        <Dona total={datos.length} unidad="provincias"
+        <Dona vertical total={datos.length} unidad="provincias"
           porciones={NIVELES.map(n => {
             const del = datos.filter(r => r.nivel === n)
             return { clave: n, nombre: NOMBRE_NIVEL[n], valor: del.length, color: COLOR_NIVEL[n], detalle: lista(del.map(r => r.provincia)) }
@@ -173,13 +173,16 @@ function PoblacionExpuesta() {
       return { origen, destino, valor }
     })
     const enAlto = [...suma].filter(([k]) => k.startsWith('r-') && k.endsWith('d-alto')).reduce((s, [, v]) => s + v, 0)
-    return { nodos, enlaces, total, enAlto }
+    const porRegion = (r: string) => [...suma].filter(([k]) => k.startsWith(`r-${r}|`)).reduce((s, [, v]) => s + v, 0)
+    const mayor = regiones.map(r => ({ r, valor: suma.get(`r-${r}|d-alto`) ?? 0 })).sort((a, b) => b.valor - a.valor)[0]
+    const ejemplo = mayor && mayor.valor > 0 ? { nombre: NOMBRE_REGION[mayor.r], region: porRegion(mayor.r), valor: mayor.valor } : null
+    return { nodos, enlaces, total, enAlto, ejemplo }
   }, [riesgo.datos, riesgoOtra.datos, geo.datos, enfermedad])
 
   const error = riesgoOtra.error ?? geo.error
   return (
-    <Tarjeta className="col-span-12 xl:col-span-7" titulo="Población expuesta"
-      subtitulo="Habitantes de cada región según el nivel de riesgo de dengue y de leptospirosis de su provincia (proyección del INEC)."
+    <Tarjeta className="col-span-12 xl:col-span-8" titulo="Población expuesta"
+      subtitulo="Cada franja es gente: sale de la región donde vive, pasa por el riesgo de dengue de su provincia y termina en el de leptospirosis. El grosor es la población (proyección del INEC)."
       accion={flujo && (
         <div className="text-right">
           <p className="cifra text-[1.25rem] leading-none tracking-[-0.03em]">{habitantes(flujo.enAlto)}</p>
@@ -188,15 +191,23 @@ function PoblacionExpuesta() {
       )}>
       {error ? <ErrorCarga error={error} reintentar={() => { riesgoOtra.reintentar(); geo.reintentar() }} />
         : flujo ? (
-          <div className="h-[19rem]">
-            <Sankey nodos={flujo.nodos} enlaces={flujo.enlaces} columnas={['Región', 'Dengue', 'Leptospirosis']} formato={habitantes}
+          <div className="flex flex-1 flex-col gap-4">
+          <div className="min-h-[24rem] flex-1">
+            <Sankey nodos={flujo.nodos} enlaces={flujo.enlaces} columnas={['Dónde vive', 'Riesgo de dengue', 'Riesgo de leptospirosis']} formato={habitantes}
               describir={(o, d) => {
                 const col = d.id.startsWith('d-') ? 'dengue' : 'leptospirosis'
                 const desde = o.id.startsWith('d-') ? `Dengue ${o.nombre.toLowerCase()}` : o.nombre
                 return `${desde} → ${col} ${d.nombre.toLowerCase()}`
               }} />
           </div>
-        ) : <Esqueleto className="h-[19rem]" />}
+          {flujo.ejemplo && (
+            <p className="text-[0.78rem] leading-relaxed text-tinta-3">
+              Por ejemplo: de los <span className="cifra text-tinta-2">{habitantes(flujo.ejemplo.region)}</span> que viven en la {flujo.ejemplo.nombre},{' '}
+              <span className="cifra text-tinta-2">{habitantes(flujo.ejemplo.valor)}</span> están en provincias con riesgo alto de dengue. Pasa el mouse por una franja para ver su valor.
+            </p>
+          )}
+          </div>
+        ) : <Esqueleto className="h-[24rem]" />}
     </Tarjeta>
   )
 }
