@@ -17,8 +17,8 @@ function Columna({ titulo, children }: { titulo: string; children: ReactNode }) 
 /** Pie con columnas y el logo gigante difuminado, cortado por el borde inferior. */
 export function Pie() {
   return (
-    <footer className="relative overflow-hidden border-t border-white/[0.07] px-[clamp(20px,5vw,96px)] pt-20">
-      <div className="mx-auto grid max-w-[max(1680px,80vw)] grid-cols-2 gap-10 md:grid-cols-4">
+    <footer className="relative overflow-hidden border-t border-white/[0.07] px-[clamp(20px,4vw,80px)] pt-20">
+      <div className="mx-auto grid max-w-[max(1920px,88vw)] grid-cols-2 gap-10 md:grid-cols-4">
         <div className="col-span-2">
           <IsotipoMetal className="h-9" />
           <p className="mt-6 max-w-[22em] text-[15px] leading-relaxed text-texto-2 2xl:text-[17px]">
@@ -37,7 +37,7 @@ export function Pie() {
           <li><a href="https://github.com/karelgonzalezruiz/kadi-ec" target="_blank" rel="noreferrer" className={ENLACE}>Código en GitHub ↗</a></li>
         </Columna>
       </div>
-      <div aria-hidden className="mx-auto mt-24 max-w-[max(1680px,80vw)] translate-y-[22%]">
+      <div aria-hidden className="mx-auto mt-24 max-w-[max(1920px,88vw)] translate-y-[22%]">
         <LogoPie className="block w-full" />
       </div>
     </footer>

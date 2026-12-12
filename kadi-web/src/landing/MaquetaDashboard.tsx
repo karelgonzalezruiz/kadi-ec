@@ -27,7 +27,7 @@ export function MaquetaDashboard() {
     <div ref={caja} className="relative w-full overflow-hidden" style={{ height: ALTO * escala }}
       aria-label="Vista previa del dashboard de KADI" role="img">
       {escala > 0 && (
-        <iframe src="/dashboard/provincia?maqueta" title="Vista previa del dashboard" tabIndex={-1} aria-hidden loading="eager"
+        <iframe src="/dashboard/provincia?maqueta" title="Vista previa del dashboard" tabIndex={-1} aria-hidden loading="eager" scrolling="no"
           onLoad={() => setTimeout(() => setLista(true), 400)}
           className="pointer-events-none absolute left-0 top-0 origin-top-left border-0 bg-transparent transition-opacity duration-700"
           style={{ width: ANCHO, height: ALTO, transform: `scale(${escala})`, opacity: lista ? 1 : 0, colorScheme: 'dark' }} />

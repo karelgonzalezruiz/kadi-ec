@@ -72,8 +72,11 @@ export default function Dashboard() {
     const anterior = document.title
     document.title = 'Dashboard · KADI'
     if (MAQUETA) {
+      // Dentro del iframe del hero: sin fondo y sin barra de desplazamiento.
       document.documentElement.style.background = 'transparent'
+      document.documentElement.style.overflow = 'hidden'
       document.body.style.background = 'transparent'
+      document.body.style.overflow = 'hidden'
     }
     return () => { document.title = anterior }
   }, [])

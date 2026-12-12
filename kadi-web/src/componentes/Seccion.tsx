@@ -12,8 +12,8 @@ interface Props {
 /** Sección de la landing con el ancho de lectura común. */
 export function Seccion({ id, children, className = '' }: Props) {
   return (
-    <section id={id} className={`relative scroll-mt-24 px-[clamp(20px,5vw,96px)] py-[clamp(64px,5.5vw,128px)] ${className}`}>
-      <div className="mx-auto max-w-[max(1680px,80vw)]">
+    <section id={id} className={`relative scroll-mt-24 px-[clamp(20px,4vw,80px)] py-[clamp(64px,5.5vw,128px)] ${className}`}>
+      <div className="mx-auto max-w-[max(1920px,88vw)]">
         {children}
       </div>
     </section>

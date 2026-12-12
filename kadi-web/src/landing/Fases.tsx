@@ -69,8 +69,8 @@ export function Fases() {
         <span key={f.numero} id={`fase-${f.numero}`} aria-hidden className="absolute left-0 hidden lg:block" style={{ top: `${i * 100}vh` }} />
       ))}
 
-      <div className="px-[clamp(20px,5vw,96px)] lg:sticky lg:top-0 lg:flex lg:h-dvh lg:items-center">
-        <div className="mx-auto grid w-full max-w-[max(1680px,80vw)] grid-cols-1 items-center gap-12 py-24 lg:grid-cols-12 lg:py-0">
+      <div className="px-[clamp(20px,4vw,80px)] lg:sticky lg:top-0 lg:flex lg:h-dvh lg:items-center">
+        <div className="mx-auto grid w-full max-w-[max(1920px,88vw)] grid-cols-1 items-center gap-12 py-24 lg:grid-cols-12 lg:py-0">
           <div className="lg:col-span-5">
             <Encabezado numero="04" nombre="Fases" alinear="izquierda">De la gaceta a la alerta, en cinco capas</Encabezado>
 

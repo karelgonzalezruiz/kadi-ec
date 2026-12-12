@@ -19,18 +19,19 @@ export const INDICES = [
 const ENLACE = 'flex h-10 items-center gap-1.5 text-[15px] transition-colors duration-200 hover:text-white ' +
   'focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white 2xl:text-[16.5px]'
 
-const ANCHO = 'mx-auto max-w-[max(1680px,80vw)] px-[clamp(20px,5vw,96px)]'
+const ANCHO = 'mx-auto max-w-[max(1920px,88vw)] px-[clamp(20px,4vw,80px)]'
 
 /** Barra a lo ancho, estilo Autonomix: el logo a la izquierda y, a la derecha, los índices y el dashboard.
- *  Como en Autonomix, no tiene fondo y la capa fija se funde con «difference»: el logo, los índices y el botón
- *  se invierten píxel a píxel sobre lo que pasa por debajo. Los menús desplegables viven fuera de esa capa. */
+ *  Arriba del todo es transparente; al bajar se vuelve cristal oscuro difuminado, como la de Sypnase. */
 export function Barra() {
   const activa = useSeccionActiva(INDICES.map(i => i.id))
+  const [conFondo, setConFondo] = useState(false)
   const [menuMovil, setMenuMovil] = useState(false)
   const anterior = useRef(0)
   const { scrollY } = useScroll()
 
   useMotionValueEvent(scrollY, 'change', y => {
+    setConFondo(y > 24)
     const direccion = direccionScroll(anterior.current, y)
     if (direccion === null) return
     anterior.current = y
@@ -42,14 +43,17 @@ export function Barra() {
 
   return (
     <Menu.Root delayDuration={80} aria-label="Secciones">
-      <header className="pointer-events-none fixed inset-x-0 top-0 z-50 text-white mix-blend-difference">
+      <header className="fixed inset-x-0 top-0 z-50 text-white">
+        <div aria-hidden className={`absolute inset-0 -z-10 border-b transition-[background-color,border-color,backdrop-filter] duration-500 ${conFondo
+          ? 'border-white/[0.07] bg-black/60 backdrop-blur-xl backdrop-saturate-150'
+          : 'border-transparent bg-transparent'}`} />
         <div className={`${ANCHO} flex h-20 items-center justify-between 2xl:h-24`}>
           <a href="#inicio" aria-label="KADI, ir al inicio" onClick={e => { e.preventDefault(); ir('inicio') }}
-            className="pointer-events-auto">
+            className="focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
             <LogoPlano className="h-[19px] 2xl:h-[23px]" />
           </a>
 
-          <div className="pointer-events-auto flex items-center gap-[clamp(20px,2.4vw,44px)]">
+          <div className="flex items-center gap-[clamp(20px,2.4vw,44px)]">
             <Menu.List className="hidden items-center gap-[clamp(20px,2.2vw,40px)] md:flex">
               {INDICES.map(({ id, texto }) => id === 'fases' ? (
                 <Menu.Item key={id}>
@@ -86,7 +90,7 @@ export function Barra() {
         </div>
       </header>
 
-      {/* Fuera de la capa que se invierte: el menú de Fases y el menú del teléfono. */}
+      {/* El menú de Fases y el del teléfono, bajo la barra. */}
       <div className="fixed inset-x-0 top-20 z-50 2xl:top-24">
         <div className={`${ANCHO} relative flex justify-end`}>
           <div className="absolute right-[clamp(150px,14vw,300px)] top-0">

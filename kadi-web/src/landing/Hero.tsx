@@ -37,9 +37,9 @@ export function Hero({ retraso = 0 }: { retraso?: number }) {
     <section id="inicio" onPointerMove={mover} onPointerLeave={() => { px.set(0); py.set(0) }}
       className="relative flex min-h-dvh flex-col overflow-hidden">
 
-      <div className="relative mx-auto grid w-full max-w-[max(1680px,80vw)] flex-1 grid-cols-1 items-center gap-14 px-[clamp(20px,5vw,96px)] pb-16 pt-32 lg:grid-cols-12 lg:pt-28">
-        <div className="relative z-10 lg:col-span-7">
-          <h1 className="titular whitespace-nowrap text-[clamp(34px,4.5vw,176px)]">
+      <div className="relative mx-auto grid w-full max-w-[max(1920px,88vw)] flex-1 grid-cols-1 items-center gap-14 px-[clamp(20px,4vw,80px)] pb-16 pt-32 lg:grid-cols-12 lg:pt-28">
+        <div className="relative z-10 lg:col-span-6">
+          <h1 className="titular whitespace-nowrap text-[clamp(34px,4vw,160px)]">
             {LINEAS.map((linea, i) => (
               <span key={linea} className="block overflow-hidden pb-[0.08em]">
                 <motion.span className="block" initial={{ y: '105%' }} animate={{ y: 0 }}
@@ -69,9 +69,9 @@ export function Hero({ retraso = 0 }: { retraso?: number }) {
           </motion.div>
         </div>
 
-        {/* La maqueta sale por el borde derecho, como una pantalla que sigue más allá */}
-        <div className="relative lg:col-span-5 lg:h-full">
-          <div className="lg:absolute lg:left-[2%] lg:top-1/2 lg:w-[min(64vw,1500px)] lg:-translate-y-1/2" style={{ perspective: 2400 }}>
+        {/* La maqueta entera en su columna, apenas inclinada */}
+        <div className="relative lg:col-span-6">
+          <div style={{ perspective: 2400 }}>
             <motion.div style={reducido ? { rotateY: GIRO_Y, rotateX: GIRO_X } : { rotateY: giroY, rotateX: giroX }}
               className="relative origin-left"
               initial={reducido ? false : { opacity: 0, y: 60 }} animate={{ opacity: 1, y: 0 }}
