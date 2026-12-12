@@ -32,21 +32,22 @@ async function deLaApi(pedir: typeof fetch, senal: AbortSignal): Promise<Copia> 
   ])
   if (dengue.length === 0 || leptospirosis.length === 0) throw new Error('la API no tiene predicciones')
 
-  // La provincia con más riesgo de dengue: su último año de casos y lluvia, y su riesgo a 2, 3 y 4 semanas.
+  // La provincia con más riesgo de dengue: sus casos desde 2020, su riesgo a 2, 3 y 4 semanas y por qué lo tiene.
   const top = dengue[0]
-  const desde = `${top.anio - 1}-${String(Math.min(top.semana, 52)).padStart(2, '0')}`
-  const [serie, ...porHorizonte] = await Promise.all([
-    json<PuntoSerie[]>(`/api/series?enfermedad=dengue&horizonte=${top.horizonte}&provincia=${top.cod_provincia}&desde=${desde}`),
+  const [explicacion, serie, ...porHorizonte] = await Promise.all([
+    json<Pick<DetalleProvincia, 'aportes'>>(`/api/explicacion?enfermedad=dengue&horizonte=${top.horizonte}&provincia=${top.cod_provincia}`),
+    json<PuntoSerie[]>(`/api/series?enfermedad=dengue&horizonte=${top.horizonte}&provincia=${top.cod_provincia}&desde=2020-01`),
     ...HORIZONTES.map(h => json<RiesgoProvincia[]>(`/api/riesgo?enfermedad=dengue&horizonte=${h}`)),
   ])
   const detalle: DetalleProvincia = {
     cod_provincia: top.cod_provincia,
     provincia: top.provincia,
-    serie,
+    serie: serie.map(({ inicio, casos, umbral }) => ({ inicio, casos, umbral })),
     probabilidades: HORIZONTES.map((horizonte, i) => ({
       horizonte,
       probabilidad: porHorizonte[i].find(f => f.cod_provincia === top.cod_provincia)?.probabilidad ?? null,
     })),
+    aportes: explicacion.aportes.map(({ variable, aporte }) => ({ variable, aporte })),
   }
   return { riesgo: { dengue, leptospirosis }, provincias, estado, metricas, detalle }
 }

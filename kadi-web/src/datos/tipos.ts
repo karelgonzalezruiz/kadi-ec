@@ -51,12 +51,15 @@ export interface PuntoSerie {
   estimada: boolean
 }
 
-/** Lo que muestra la maqueta del dashboard: la provincia con más riesgo de dengue. */
+/** La provincia con más riesgo de dengue, la que la landing usa de ejemplo. */
 export interface DetalleProvincia {
   cod_provincia: string
   provincia: string
-  serie: PuntoSerie[]
+  /** Todas las semanas desde 2020 */
+  serie: Pick<PuntoSerie, 'inicio' | 'casos' | 'umbral'>[]
   probabilidades: { horizonte: number; probabilidad: number | null }[]
+  /** Cuánto sube (+) o baja (−) el riesgo cada variable del modelo, frente a una semana típica */
+  aportes: { variable: string; aporte: number }[]
 }
 
 export interface Metrica {
