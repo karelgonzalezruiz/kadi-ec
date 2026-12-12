@@ -21,28 +21,13 @@ function Etiqueta({ visible, children }: { visible: boolean; children: string })
   )
 }
 
-function Punto({ color, texto, visible }: { color: string; texto: string; visible: boolean }) {
-  return (
-    <div className="flex h-7 items-center gap-3 px-[1.05rem]" title={texto}>
-      <span className="relative grid size-2 place-items-center">
-        <span className="size-2 rounded-full" style={{ background: color, boxShadow: `0 0 10px ${color}` }} />
-      </span>
-      <Etiqueta visible={visible}>{texto}</Etiqueta>
-    </div>
-  )
-}
-
 /**
  * Riel de navegación fijo a la izquierda, en el margen negro: la K vuelve a la landing, un icono por sección y
  * abajo el estado del sistema. Al pasar el mouse se despliega con los nombres. En pantallas angostas va abajo.
  */
 export function Riel() {
-  const { seccion, ir, riesgo, enVivo } = useTablero()
+  const { seccion, ir } = useTablero()
   const [abierto, setAbierto] = useState(false)
-
-  const api = riesgo.error ? { color: 'var(--color-rojo)', texto: 'API sin respuesta' }
-    : riesgo.datos ? { color: 'var(--color-verde)', texto: 'API conectada' } : { color: 'var(--color-tinta-3)', texto: 'Conectando…' }
-  const vivo = enVivo.conectado ? { color: 'var(--color-verde)', texto: 'En vivo' } : { color: 'var(--color-tinta-3)', texto: 'En vivo: sin conexión' }
 
   return (
     <>
@@ -78,9 +63,6 @@ export function Riel() {
           })}
         </ul>
 
-        <span className="mx-3 my-1 h-px bg-white/[0.08]" />
-        <Punto {...api} visible={abierto} />
-        <Punto {...vivo} visible={abierto} />
       </motion.nav>
 
       {/* Teléfono y tableta: la misma navegación en una barra abajo */}

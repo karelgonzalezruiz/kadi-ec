@@ -47,7 +47,7 @@ function RadarModelos({ filas }: { filas: MetricaModelo[] }) {
         </label>
       }>
       <Segmentado tamano="chico" etiqueta="Modelo al frente" valor={foco} alCambiar={setEnfocada}
-        opciones={sinBase.map(f => ({ valor: f.modelo, texto: info(f.modelo).nombre }))} />
+        opciones={sinBase.map(f => ({ valor: f.modelo, texto: f.modelo === 'regresion_logistica' ? 'Logística' : info(f.modelo).nombre, titulo: info(f.modelo).nombre }))} />
       <Radar ejes={EJES} enfocada={foco} relleno={relleno}
         series={sinBase.map(f => ({ clave: f.modelo, nombre: info(f.modelo).nombre, color: info(f.modelo).color,
           valores: EJES.map(e => (f[e.clave as keyof MetricaModelo] as number) * 100) }))} />
@@ -70,8 +70,8 @@ function Curvas({ enfermedad, horizonte }: { enfermedad: string; horizonte: numb
         </div>
       }>
       {curvas.error ? <ErrorCarga error={curvas.error} reintentar={curvas.reintentar} /> : !c ? <Esqueleto className="h-80" /> : (
-        <div className="grid flex-1 gap-5 lg:grid-cols-[minmax(0,1fr)_11rem]">
-          <div className="h-[21rem]"><Curva conjunto={c} tipo={tipo} /></div>
+        <div className="grid flex-1 gap-5 lg:grid-cols-[minmax(0,1fr)_11rem] lg:[grid-template-rows:1fr]">
+          <div className="h-full min-h-[21rem]"><Curva conjunto={c} tipo={tipo} /></div>
           <dl className="flex flex-col justify-center gap-5">
             <div>
               <dt className="text-[0.74rem] text-tinta-3">Área bajo la curva</dt>
@@ -105,7 +105,7 @@ function Matriz({ m }: { m: MetricaModelo }) {
   const [activa, setActiva] = useState<string | null>(null)
   return (
     <Tarjeta className="col-span-12 xl:col-span-5" titulo="Aciertos y errores"
-      subtitulo={`Semanas-provincia de 2025 y 2026, avisando desde ${pct(m.umbral)}. ${m.detectados} de ${m.episodios} brotes tuvieron aviso previo.`}>
+      subtitulo={`Semanas-provincia de 2025 y 2026, avisando desde ${pct(m.umbral)}. En salud pública un brote sin aviso cuesta más que una falsa alarma: por eso se prioriza el recall.`}>
       <div className="mono mb-2 grid grid-cols-[4.5rem_1fr_1fr] gap-2 text-center text-[0.64rem] uppercase tracking-[0.06em] text-tinta-3">
         <span /><span>Hubo brote</span><span>No hubo</span>
       </div>

@@ -218,7 +218,7 @@ function Fuentes({ cod, serie }: { cod: string; serie: PuntoSerieCompleto[] | un
       <Tarjeta className="col-span-12 xl:col-span-7" titulo="Lo que vio cada fuente"
         subtitulo={propia ? `Semana ${propia.ultima.semana} de ${propia.ultima.anio} en ${nombre(cod)}, frente a su mediana desde 2020.` : 'La última semana con datos.'}>
         {!propia ? <Esqueleto className="h-72" /> : (
-          <table className="w-full text-left text-[0.8rem]">
+          <div className="flex flex-1 flex-col"><table className="h-full w-full flex-1 text-left text-[0.8rem]">
             <thead>
               <tr className="mono border-b border-white/[0.07] text-[0.66rem] uppercase tracking-[0.06em] text-tinta-3">
                 <th className="py-2.5 pr-3 font-normal">Fuente</th>
@@ -248,10 +248,10 @@ function Fuentes({ cod, serie }: { cod: string; serie: PuntoSerieCompleto[] | un
                   </tr>
                 ))}
             </tbody>
-          </table>
+          </table></div>
         )}
         {propia && (
-          <p className="mt-auto pt-5 text-[0.74rem] leading-relaxed text-tinta-3">
+          <p className="pt-5 text-[0.74rem] leading-relaxed text-tinta-3">
             El percentil dice qué parte de las semanas desde 2020 tuvo un valor igual o menor: 100 es lo más alto registrado.
             El modelo pesa sobre todo los casos y brotes recientes; el clima mueve poco el dengue y nada la leptospirosis.
           </p>

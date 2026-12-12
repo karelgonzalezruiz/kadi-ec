@@ -106,7 +106,7 @@ function Pulso({ historial }: { historial: Alerta[] | undefined }) {
           <p className="mt-1.5 text-[0.74rem] text-tinta-3">alertas guardadas · última {haceCuanto(enVivo.alertas[0]?.recibida ?? estado.datos?.ultima_alerta)}</p>
         </div>
       </div>
-      <div className="mt-6 flex h-52 items-end gap-[3px]">
+      <div className="mt-6 flex min-h-52 flex-1 items-end gap-[3px]">
         {ultimas.map((a, i) => {
           const ultima = i === ultimas.length - 1
           return (
@@ -200,19 +200,20 @@ function Rechazos() {
   return (
     <Tarjeta className="col-span-12 xl:col-span-7" titulo="Mensajes rechazados"
       subtitulo="Lo que el streaming apartó a la cola de errores (ingesta-errores) porque venía fuera de rango o mal formado."
-      accion={resumen.datos && (
-        <div className="flex flex-wrap justify-end gap-1.5">
-          {Object.entries(resumen.datos).map(([t, n]) => (
-            <span key={t} className="mono rounded-full border border-white/[0.08] px-2.5 py-1 text-[0.66rem] text-tinta-2">{t} <span className="text-tinta">{n}</span></span>
-          ))}
-        </div>
-      )}>
+    >
       {errores.error ? <ErrorCarga error={errores.error} reintentar={errores.reintentar} /> : !errores.datos ? <Esqueleto className="h-64" /> : errores.datos.length === 0 ? (
         <p className="py-6 text-[0.84rem] text-tinta-2">Ningún mensaje rechazado: todo lo que entró a Kafka pasó la validación.</p>
       ) : (
         <>
-          <p className="mb-3 text-[0.78rem] text-tinta-3"><span className="cifra text-tinta">{total}</span> mensajes rechazados en total.</p>
-          <ul className="flex flex-col gap-2">
+          <div className="mb-4 grid grid-cols-3 gap-2">
+            {[['Rechazados', total], ...Object.entries(resumen.datos ?? {})].map(([t, n]) => (
+              <div key={t} className="rounded-[0.8rem] border border-white/[0.06] bg-white/[0.02] px-3.5 py-3">
+                <p className="text-[0.7rem] text-tinta-3">{t}</p>
+                <p className="cifra mt-1 text-[1.4rem] font-medium leading-none tracking-[-0.03em] text-tinta">{n}</p>
+              </div>
+            ))}
+          </div>
+          <ul className="flex flex-1 flex-col justify-between gap-2">
             {errores.datos.map((e, i) => (
               <li key={i} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 rounded-[0.8rem] border border-white/[0.06] bg-white/[0.02] px-3.5 py-3">
                 <span className="mono mt-0.5 rounded-full bg-amarillo/12 px-2 py-0.5 text-[0.64rem] text-amarillo">{e.topico}</span>
@@ -256,7 +257,7 @@ function Telegram() {
           Abrir <Icono d={ICONOS.flecha} className="size-3.5" grosor={1.8} />
         </a>
       </div>
-      <ul className="mt-4 flex flex-col">
+      <ul className="mt-4 flex flex-1 flex-col justify-between">
         {COMANDOS.map(([c, d]) => (
           <li key={c} className="flex items-baseline gap-3 border-b border-white/[0.05] py-2.5 last:border-0">
             <span className="mono w-[8.5rem] shrink-0 text-[0.74rem] text-tinta">{c}</span>

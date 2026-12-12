@@ -112,7 +112,7 @@ function Simulador({ cod, aguaObservada }: { cod: string; aguaObservada: number 
   const sinCambios = esc.lluvia === 1 && esc.agua == null && esc.temperatura === 0 && esc.humedad === 0
 
   return (
-    <div className="flex flex-1 flex-col gap-5">
+    <div className="flex flex-1 flex-col justify-between gap-5">
       <div className="grid grid-cols-2 gap-3">
         {sim ? (['observado', 'simulado'] as const).map(k => {
           const e = sim[k]
@@ -157,9 +157,9 @@ function Simulador({ cod, aguaObservada }: { cod: string; aguaObservada: number 
   )
 }
 
-const PASOS = ['Leyendo los aportes del modelo', 'Revisando los casos y brotes', 'Comparando con las provincias vecinas', 'Redactando con Qwen', 'Verificando las cifras']
+const PASOS = ['Leyendo los aportes del modelo', 'Revisando los casos y brotes', 'Comparando con las provincias vecinas', 'Redactando el resumen', 'Revisando las cifras']
 
-/** El párrafo que redacta Ollama (5 a 20 s); si no responde, la API devuelve la plantilla. */
+/** El resumen en palabras (lo redacta Ollama en 5 a 20 s; si no responde, la API devuelve la plantilla). */
 function Redaccion({ cod }: { cod: string }) {
   const { enfermedad, riesgo, elegirProvincia } = useTablero()
   const texto = useConsulta<TextoExplicacion>(`/api/explicacion/texto?enfermedad=${enfermedad}&provincia=${cod}`)
@@ -172,13 +172,8 @@ function Redaccion({ cod }: { cod: string }) {
   const provincias = useMemo(() => (riesgo.datos ?? []).map(r => ({ nombre: r.provincia, cod: r.cod_provincia })), [riesgo.datos])
 
   return (
-    <Tarjeta className="col-span-12" titulo="La explicación, en palabras"
-      subtitulo="Las razones salen de los datos con frases fijas; Qwen redacta el resto y el sistema revisa que no cambie ninguna cifra."
-      accion={texto.datos && (
-        <span className={`mono rounded-full px-2.5 py-1 text-[0.68rem] ${texto.datos.fuente === 'ollama' ? 'bg-verde/12 text-verde' : 'bg-white/[0.06] text-tinta-2'}`}>
-          {texto.datos.fuente === 'ollama' ? `Redactada por ${texto.datos.modelo ?? 'Qwen'}` : 'Plantilla del sistema'}
-        </span>
-      )}>
+    <Tarjeta className="col-span-12" titulo="En resumen"
+      subtitulo="Por qué la provincia tiene ese riesgo y qué conviene hacer.">
       {texto.error ? <ErrorCarga error={texto.error} reintentar={texto.reintentar} /> : texto.datos ? (
         <div className="max-w-[60rem] text-[0.95rem] leading-relaxed text-tinta/90">
           <TextoRico texto={texto.datos.texto} provincias={provincias} alElegir={c => elegirProvincia(c)} />

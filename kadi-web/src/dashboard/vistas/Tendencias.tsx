@@ -30,7 +30,7 @@ function CasosSemanales({ serie }: { serie: PuntoSerieCompleto[] | undefined }) 
 
   return (
     <Tarjeta className="col-span-12" titulo={`Casos de ${NOMBRE[enfermedad].toLowerCase()} en el Ecuador`}
-      subtitulo="Todos los casos notificados al MSP cada semana. Pasa el mouse por una barra para ver su semana."
+      subtitulo="Casos notificados al MSP cada semana frente a la lluvia media del país (CHIRPS). Pasa el mouse por una barra para ver su semana."
       accion={
         <div className="flex items-start gap-3">
           <Segmentado tamano="chico" etiqueta="Periodo" valor={semanas} alCambiar={v => { setSemanas(v); setIndice(null) }}
@@ -48,11 +48,12 @@ function CasosSemanales({ serie }: { serie: PuntoSerieCompleto[] | undefined }) 
         </div>
       }>
       <div className="mb-2 flex items-baseline justify-between text-[0.76rem]">
-        <span className="flex items-center gap-2 text-tinta-3"><span className="size-2 rounded-[2px] bg-azul" />Casos por semana</span>
+        <Leyenda items={[{ color: '#fff', nombre: 'Casos por semana', trazo: 'barra' }, { color: COLOR.azul, nombre: 'Lluvia media del país (der.)', trazo: 'linea' }]} />
         <AnimatePresence mode="wait" initial={false}>
           <motion.span key={enfocada ? `${enfocada.anio}-${enfocada.semana}` : 'total'} initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -3 }}
             transition={{ duration: 0.12 }} className="text-tinta-3">
-            {enfocada ? <>Semana {enfocada.semana} de {enfocada.anio} <span className="cifra ml-1 text-tinta">{numero(enfocada.casos)} casos</span></>
+            {enfocada ? <>Semana {enfocada.semana} de {enfocada.anio} <span className="cifra ml-1 text-tinta">{numero(enfocada.casos)} casos</span>
+              {enfocada.lluvia_mm != null && <span className="cifra ml-2 text-azul">{numero(enfocada.lluvia_mm, 1)} mm</span>}</>
               : <>Total del periodo <span className="cifra ml-1 text-tinta">{numero(total)}</span></>}
           </motion.span>
         </AnimatePresence>

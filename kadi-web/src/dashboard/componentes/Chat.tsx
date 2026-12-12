@@ -10,21 +10,10 @@ import { type Mencion, provinciasEn, TextoRico } from './texto'
 interface Mensaje {
   rol: 'usuario' | 'asistente'
   texto: string
-  herramientas?: string[]
   verificada?: boolean
   /** La explicación de plantilla que se ofrece cuando no hay Ollama */
   plantilla?: boolean
   error?: boolean
-}
-
-const HERRAMIENTAS: Record<string, string> = {
-  riesgo_provincias: 'Riesgo por provincia',
-  explicar_riesgo: 'Por qué ese riesgo',
-  serie_casos: 'Serie de casos',
-  casos_por_anio: 'Casos por año',
-  metricas_modelo: 'Métricas del modelo',
-  simular_escenario: 'Simulador',
-  alertas_recientes: 'Alertas recientes',
 }
 
 /** Lo que el chat va diciendo mientras Qwen consulta (tarda de 10 a 60 s). */
@@ -101,7 +90,7 @@ export function Chat() {
         signal: control.signal,
       })
       setSinOllama(false)
-      setMensajes(m => [...m, { rol: 'asistente', texto: r.respuesta, herramientas: r.herramientas, verificada: r.verificada }])
+      setMensajes(m => [...m, { rol: 'asistente', texto: r.respuesta, verificada: r.verificada }])
       setResaltadas(provinciasEn(r.respuesta, provincias).map(p => p.cod))
     } catch (e) {
       if (control.signal.aborted) {
@@ -109,7 +98,7 @@ export function Chat() {
       } else if (e instanceof ErrorApi && e.estado === 503) {
         setSinOllama(true)
         setMensajes(m => [...m, { rol: 'asistente', error: true,
-          texto: 'El chat necesita Ollama, que no está encendido ahora. Mientras tanto puedo mostrarte la explicación que el sistema arma con sus frases fijas.' }])
+          texto: 'El chat no está disponible en este momento. Mientras tanto puedo mostrarte la explicación del riesgo de la provincia.' }])
       } else {
         setMensajes(m => [...m, { rol: 'asistente', error: true, texto: `No pude responder: ${(e as Error).message}.` }])
       }
@@ -125,7 +114,7 @@ export function Chat() {
     setPensando(true)
     try {
       const r = await pedirJson<{ texto: string; fuente: string }>(`/api/explicacion/texto?enfermedad=${enfermedad}&provincia=${provincia}`)
-      setMensajes(m => [...m, { rol: 'asistente', texto: r.texto, plantilla: r.fuente !== 'ollama', herramientas: ['explicar_riesgo'], verificada: true }])
+      setMensajes(m => [...m, { rol: 'asistente', texto: r.texto, plantilla: true }])
     } catch (e) {
       setMensajes(m => [...m, { rol: 'asistente', error: true, texto: `Tampoco pude leer la explicación: ${(e as Error).message}.` }])
     } finally {
@@ -186,7 +175,7 @@ export function Chat() {
             <span aria-hidden className={`absolute inset-[3px] rounded-full ${sinOllama ? 'bg-white/[0.03]' : 'bg-[radial-gradient(circle_at_30%_25%,rgb(255_255_255/0.22),rgb(255_255_255/0.04)_60%)]'}`} />
             <IsotipoPlano className={`relative h-[0.9rem] translate-x-[1.5px] ${sinOllama ? 'opacity-40' : ''}`} />
             <span className="vidrio-denso pointer-events-none absolute right-full mr-3 flex items-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5 text-[0.76rem] text-tinta opacity-0 transition-opacity duration-200 group-hover:opacity-100">
-              {sinOllama ? 'Chat sin Ollama' : 'Pregúntale a KADI'}
+              {sinOllama ? 'Chat no disponible' : 'Pregúntale a KADI'}
               <kbd className="mono rounded border border-white/15 px-1.5 text-[0.68rem] text-tinta-2">/</kbd>
             </span>
           </motion.button>
@@ -205,10 +194,6 @@ export function Chat() {
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-[0.92rem] font-medium">Pregúntale a KADI</p>
-                  <p className="flex items-center gap-1.5 text-[0.72rem] text-tinta-3">
-                    <span className={`size-1.5 rounded-full ${sinOllama ? 'bg-tinta-3' : 'bg-verde'}`} />
-                    {sinOllama ? 'Ollama apagado' : 'Qwen en Ollama · responde con los datos de KADI'}
-                  </p>
                 </div>
                 {mensajes.length > 0 && !pensando && (
                   <button type="button" onClick={() => { setMensajes([]); setResaltadas([]) }}
@@ -229,7 +214,7 @@ export function Chat() {
                       ¿Qué quieres saber del dengue y la leptospirosis?
                     </p>
                     <p className="text-[0.82rem] text-tinta-3">
-                      Responde consultando el riesgo, los casos, el modelo y las alertas. Las provincias que nombre se iluminan en el mapa.
+                      Las provincias que aparezcan en la respuesta se marcan en el mapa.
                     </p>
                   </div>
                 )}
@@ -250,21 +235,10 @@ export function Chat() {
                         Leer la explicación de {nombreProvincia}
                       </button>
                     )}
-                    {!m.error && (
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {m.herramientas?.map(h => (
-                          <span key={h} className="mono rounded-full border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 text-[0.66rem] text-tinta-3">
-                            {HERRAMIENTAS[h] ?? h}
-                          </span>
-                        ))}
-                        {m.plantilla && <span className="mono px-1 text-[0.66rem] text-tinta-3">Explicación de plantilla</span>}
-                        {m.verificada !== undefined && (
-                          <span className={`mono flex items-center gap-1 px-1 text-[0.66rem] ${m.verificada ? 'text-verde' : 'text-amarillo'}`}>
-                            <span className={`size-1.5 rounded-full ${m.verificada ? 'bg-verde' : 'bg-amarillo'}`} />
-                            {m.verificada ? 'Cifras verificadas con los datos' : 'Revisa las cifras: alguna no sale de los datos'}
-                          </span>
-                        )}
-                      </div>
+                    {!m.error && m.verificada === false && (
+                      <p className="flex items-center gap-1.5 text-[0.72rem] text-amarillo">
+                        <span className="size-1.5 rounded-full bg-amarillo" />Revisa las cifras: alguna no coincide con los datos.
+                      </p>
                     )}
                   </motion.div>
                 ))}
