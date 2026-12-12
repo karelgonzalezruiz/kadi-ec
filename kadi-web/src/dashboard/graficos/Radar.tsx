@@ -24,7 +24,7 @@ export function Radar({ ejes, series, enfocada, relleno }: { ejes: EjeRadar[]; s
 
   return (
     <div className="flex flex-1 flex-col">
-      <svg viewBox="-158 -138 316 270" className="mx-auto mt-2 w-full max-w-[25rem] flex-1 overflow-visible" role="img"
+      <svg viewBox="-158 -138 316 270" className="mx-auto mt-2 w-full max-w-[29rem] flex-1 overflow-visible" role="img"
         aria-label={series.map(s => `${s.nombre}: ${ejes.map((e, i) => `${e.nombre} ${Math.round(s.valores[i])}`).join(', ')}`).join('. ')}>
         {ANILLOS.map(a => (
           <polygon key={a} points={poligono(ejes.map(() => a))} fill={a === 100 ? 'rgb(255 255 255 / 0.02)' : 'none'} stroke="rgb(255 255 255 / 0.08)" />

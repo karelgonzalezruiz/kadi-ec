@@ -86,3 +86,10 @@ html:has(.tablero) {
 .deslizador:hover::-webkit-slider-thumb, .deslizador:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 7px rgb(255 255 255 / 0.16), 0 2px 8px rgb(0 0 0 / 0.6); }
 .deslizador::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 9999px; background: #fff; }
 .deslizador:focus { outline: none; }
+/* «A mano»: los controles laten para invitar a moverlos */
+.guiando .deslizador::-webkit-slider-thumb { animation: invita 1.3s ease-in-out infinite; }
+.guiando .deslizador::-moz-range-thumb { animation: invita 1.3s ease-in-out infinite; }
+@keyframes invita {
+  0%, 100% { box-shadow: 0 0 0 4px rgb(255 255 255 / 0.14), 0 0 10px rgb(255 255 255 / 0.2); }
+  50% { box-shadow: 0 0 0 10px rgb(255 255 255 / 0.22), 0 0 22px rgb(255 255 255 / 0.55); }
+}

@@ -187,14 +187,14 @@ function Fuentes({ cod, serie }: { cod: string; serie: PuntoSerieCompleto[] | un
 
   return (
     <>
-      <Tarjeta className="col-span-12 xl:col-span-5" titulo="Radar de fuentes"
+      <Tarjeta className="col-span-12 xl:col-span-6" titulo="Radar de fuentes"
         subtitulo="Qué tan alta está cada fuente esta semana frente a su historia (0 a 100).">
         {series.length === 0 ? <Esqueleto className="h-80" /> : (
           <>
-            <div className="flex flex-wrap items-center gap-2 text-[0.76rem] text-tinta-3">
-              Comparar con
+            <div className="flex flex-wrap items-center gap-2 text-[0.76rem] text-tinta-3 sm:flex-nowrap">
+              <span className="w-full shrink-0 sm:mr-1 sm:w-auto">Comparar con</span>
               {[1, 2].map(i => (
-                <SelectorProvincia key={i} tamano="chico" etiqueta={`Provincia de comparación ${i}`} color={COLORES_COMPARACION[i]}
+                <SelectorProvincia key={i} lleno tamano="chico" etiqueta={`Provincia de comparación ${i}`} color={COLORES_COMPARACION[i]}
                   valor={elegidas[i]} excluir={[cod]} alCambiar={v => setComparar(c => i === 1 ? [v, c[1]] : [c[0], v])} />
               ))}
             </div>
@@ -206,7 +206,7 @@ function Fuentes({ cod, serie }: { cod: string; serie: PuntoSerieCompleto[] | un
         )}
       </Tarjeta>
 
-      <Tarjeta className="col-span-12 xl:col-span-7" titulo="Lo que vio cada fuente"
+      <Tarjeta className="col-span-12 xl:col-span-6" titulo="Lo que vio cada fuente"
         subtitulo={propia ? `Semana ${propia.ultima.semana} de ${propia.ultima.anio} en ${nombre(cod)}, frente a su mediana desde 2020.` : 'La última semana con datos.'}>
         {!propia ? <Esqueleto className="h-72" /> : (
           <div className="flex flex-1 flex-col"><table className="h-full w-full flex-1 text-left text-[0.8rem]">

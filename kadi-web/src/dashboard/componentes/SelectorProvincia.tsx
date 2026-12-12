@@ -15,10 +15,12 @@ interface Props {
   /** Abre la lista hacia arriba (para selectores al pie de una tarjeta) */
   arriba?: boolean
   etiqueta?: string
+  /** Ocupa todo el ancho que le dan; el nombre se recorta si no cabe */
+  lleno?: boolean
 }
 
 /** Botón con la provincia elegida que abre una lista con buscador (las 24, por riesgo). */
-export function SelectorProvincia({ valor, alCambiar, excluir = [], color, tamano = 'normal', arriba = false, etiqueta = 'Provincia' }: Props = {}) {
+export function SelectorProvincia({ valor, alCambiar, excluir = [], color, tamano = 'normal', arriba = false, etiqueta = 'Provincia', lleno = false }: Props = {}) {
   const tablero = useTablero()
   const { riesgo } = tablero
   const provincia = alCambiar ? valor ?? null : tablero.provincia
@@ -43,21 +45,21 @@ export function SelectorProvincia({ valor, alCambiar, excluir = [], color, taman
   const elegir = (cod: string) => { elegirProvincia(cod); setAbierto(false); setFiltro('') }
 
   return (
-    <div ref={caja} className="relative">
+    <div ref={caja} className={`relative ${lleno ? 'min-w-0 flex-1' : ''}`}>
       <button type="button" onClick={() => setAbierto(a => !a)} aria-expanded={abierto} aria-haspopup="listbox" aria-label={`${etiqueta}: ${actual?.provincia ?? 'sin elegir'}`}
-        className={`flex items-center rounded-full border border-white/[0.1] bg-white/[0.04] transition-colors hover:border-white/20 ${tamano === 'chico' ? 'h-8 gap-2 pl-3 pr-2.5 text-[0.76rem]' : 'h-10 gap-3 pl-4 pr-3 text-[0.88rem]'}`}>
-        {color ? <span className="h-0.5 w-3.5 rounded-full" style={{ background: color }} />
+        className={`flex items-center rounded-full border ${lleno ? 'w-full' : ''} border-white/[0.1] bg-white/[0.04] transition-colors hover:border-white/20 ${tamano === 'chico' ? 'h-8 gap-2 pl-3 pr-2.5 text-[0.76rem]' : 'h-10 gap-3 pl-4 pr-3 text-[0.88rem]'}`}>
+        {color ? <span className="h-0.5 w-3.5 shrink-0 rounded-full" style={{ background: color }} />
           : actual && <span className="size-2 rounded-full" style={{ background: COLOR_NIVEL[actual.nivel] }} />}
-        <span className="max-w-[11rem] truncate font-medium">{actual?.provincia ?? 'Elegir provincia'}</span>
+        <span className={`truncate font-medium ${lleno ? 'min-w-0 flex-1 text-left' : 'max-w-[11rem]'}`}>{actual?.provincia ?? 'Elegir provincia'}</span>
         {actual && <span className="cifra text-tinta-3">{porcentaje(actual.probabilidad)}</span>}
-        <svg viewBox="0 0 16 16" className={`size-3.5 text-tinta-3 transition-transform ${abierto ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth={1.6} aria-hidden>
+        <svg viewBox="0 0 16 16" className={`size-3.5 shrink-0 text-tinta-3 transition-transform ${abierto ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth={1.6} aria-hidden>
           <path d="M4 6l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
       <AnimatePresence>
         {abierto && (
           <motion.div initial={{ opacity: 0, y: arriba ? 6 : -6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: arriba ? 6 : -6, scale: 0.98 }}
-            transition={{ duration: 0.16 }} style={{ originY: arriba ? 1 : 0 }}
+            transition={{ duration: 0.16 }} style={{ originY: arriba ? 1 : 0, background: '#131313' }}
             className={`vidrio-denso absolute left-0 z-40 w-[19rem] overflow-hidden rounded-[1rem] ${arriba ? `bottom-full mb-2` : tamano === 'chico' ? 'top-10' : 'top-12'}`}>
             <input autoFocus value={filtro} onChange={e => setFiltro(e.target.value)} placeholder="Buscar provincia…" aria-label="Buscar provincia"
               onKeyDown={e => { if (e.key === 'Enter' && visibles[0]) elegir(visibles[0].cod_provincia) }}

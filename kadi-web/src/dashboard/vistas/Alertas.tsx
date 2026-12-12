@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { numero, porcentaje } from '../../datos/formato'
+import { LOGOS } from '../../landing/logos'
 import { Icono, ICONOS } from '../componentes/Icono'
 import { ChipColor, ChipNivel, FiltroNivel } from '../componentes/Nivel'
 import { Detalle, ErrorCarga, Esqueleto, Tarjeta } from '../componentes/Tarjeta'
@@ -80,12 +81,18 @@ function juntar(enVivo: Alerta[], historial: Alerta[] | undefined, enfermedad: E
   })
 }
 
-/** Barras de las últimas alertas en orden de llegada; la más nueva brilla (como un explorador de bloques). */
-function Pulso({ historial }: { historial: Alerta[] | undefined }) {
+/** La alerta bajo el cursor: la comparten las barras del pulso y las filas del historial. */
+interface Foco { foco: string | null; setFoco: (clave: string | null) => void }
+
+/** Barras de las últimas alertas en orden de llegada; la más nueva brilla y la que se apunta se marca en el historial. */
+function Pulso({ historial, foco, setFoco }: { historial: Alerta[] | undefined } & Foco) {
   const { enVivo, enfermedad } = useTablero()
   const ahora = useAhora()
   const estado = useConsulta<Estado>('/api/estado')
   const ultimas = juntar(enVivo.alertas, historial, enfermedad).slice(0, 48).reverse()
+  const enfocada = foco ? ultimas.findIndex(a => claveAlerta(a) === foco) : -1
+  // La etiqueta se corre lo mismo que avanza la barra: nunca se sale por los lados
+  const sitio = ((enfocada + 0.5) / ultimas.length) * 100
   return (
     <Tarjeta className="col-span-12" titulo="Pulso de alertas" subtitulo={`Las últimas ${ultimas.length || 48} en orden de llegada; la altura es la probabilidad.`}
       accion={<EnVivo conectado={enVivo.conectado} />}>
@@ -95,16 +102,30 @@ function Pulso({ historial }: { historial: Alerta[] | undefined }) {
           <p className="mt-2 text-[0.8rem] text-tinta-2">Alertas guardadas</p>
           <p className="mt-0.5 text-[0.76rem] text-tinta-3">La última, {haceCuanto(enVivo.alertas[0]?.recibida ?? estado.datos?.ultima_alerta, ahora).toLowerCase()}</p>
         </div>
-        <div className="flex h-40 items-end gap-[3px]">
+        <div className="relative flex h-40 items-end" onPointerLeave={() => setFoco(null)}>
           {ultimas.map((a, i) => {
-            const ultima = i === ultimas.length - 1
+            const clave = claveAlerta(a)
+            const color = COLOR_NIVEL[a.nivel]
+            const activa = foco === clave
+            const brilla = activa || (!foco && i === ultimas.length - 1)
             return (
-              <motion.span key={claveAlerta(a)} layout className="flex-1 rounded-t-[3px]"
-                style={{ background: COLOR_NIVEL[a.nivel], boxShadow: ultima ? `0 0 16px ${COLOR_NIVEL[a.nivel]}` : undefined, originY: 1 }}
-                initial={{ scaleY: 0 }} animate={{ scaleY: 1, height: `${Math.max(4, a.probabilidad * 100)}%` }}
-                transition={{ duration: 0.5, delay: i * 0.012 }} title={`${a.provincia}: ${porcentaje(a.probabilidad)}`} />
+              // La columna entera responde al cursor, para que las barras bajas también se alcancen
+              <motion.div key={clave} layout="position" className="flex h-full min-w-0 flex-1 cursor-pointer items-end px-[1.5px]"
+                onPointerEnter={() => setFoco(clave)} aria-label={`${a.provincia}: ${porcentaje(a.probabilidad)}`}>
+                <motion.span className="block w-full rounded-t-[3px] transition-[filter,box-shadow] duration-200"
+                  style={{ background: color, originY: 1, height: `${Math.max(4, a.probabilidad * 100)}%`,
+                    filter: activa ? 'brightness(1.12)' : undefined, boxShadow: activa ? `0 0 22px 2px ${color}` : brilla ? `0 0 16px ${color}` : undefined }}
+                  initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ duration: 0.5, delay: i * 0.012 }} />
+              </motion.div>
             )
           })}
+          {enfocada >= 0 && (
+            <span className="vidrio-denso pointer-events-none absolute z-10 whitespace-nowrap rounded-[0.6rem] px-2.5 py-1.5 text-[0.76rem]"
+              style={{ left: `${sitio}%`, transform: `translateX(-${sitio}%)`, bottom: `calc(${Math.max(4, ultimas[enfocada].probabilidad * 100)}% + 8px)` }}>
+              <span className="text-tinta">{ultimas[enfocada].provincia}</span>
+              <span className="cifra ml-1.5" style={{ color: COLOR_NIVEL[ultimas[enfocada].nivel] }}>{porcentaje(ultimas[enfocada].probabilidad)}</span>
+            </span>
+          )}
         </div>
       </div>
     </Tarjeta>
@@ -113,7 +134,7 @@ function Pulso({ historial }: { historial: Alerta[] | undefined }) {
 
 const POR_PAGINA = 12
 
-function Historial({ historial, error, reintentar }: { historial: Alerta[] | undefined; error?: Error; reintentar: () => void }) {
+function Historial({ historial, error, reintentar, foco, setFoco }: { historial: Alerta[] | undefined; error?: Error; reintentar: () => void } & Foco) {
   const { enVivo, elegirProvincia, enfermedad } = useTablero()
   const [nivel, setNivel] = useState<Nivel | null>(null)
   const [cuantas, setCuantas] = useState(POR_PAGINA)
@@ -146,7 +167,9 @@ function Historial({ historial, error, reintentar }: { historial: Alerta[] | und
               </thead>
               <tbody>
                 {filtradas.slice(0, cuantas).map(a => (
-                  <tr key={claveAlerta(a)} className="border-b border-white/[0.04] transition-colors last:border-0 hover:bg-white/[0.02]">
+                  <tr key={claveAlerta(a)} className="border-b border-white/[0.04] transition-colors duration-150 last:border-0"
+                    style={foco === claveAlerta(a) ? { background: `${COLOR_NIVEL[a.nivel]}24` } : undefined}
+                    onPointerEnter={() => setFoco(claveAlerta(a))} onPointerLeave={() => setFoco(null)}>
                     <td className="cifra py-2.5 pr-4 text-tinta-3">{fecha.format(new Date(cuando(a)))}</td>
                     <td className="py-2.5 pr-4"><button type="button" onClick={() => elegirProvincia(a.cod_prov, true)} className="text-tinta hover:underline">{a.provincia}</button>
                       {nuevas.has(claveAlerta(a)) && <span className="ml-2 text-[0.74rem] text-azul">Nueva</span>}</td>
@@ -249,9 +272,8 @@ function Telegram() {
     <Tarjeta className="col-span-12 xl:col-span-5" titulo="Bot de Telegram"
       subtitulo="Los mismos datos en el teléfono: consultas al instante y un aviso cuando el riesgo sube en una provincia.">
       <div className="flex items-center gap-3 rounded-[1rem] border border-white/[0.08] bg-white/[0.03] p-3.5">
-        <span className="grid size-11 place-items-center rounded-full text-white" style={{ background: COLOR.azul }}>
-          <Icono d={ICONOS.telegram} className="size-5" grosor={1.5} />
-        </span>
+        {/* El mismo logo, en blanco, que la placa de Aviso en la landing */}
+        <svg viewBox="0 0 24 24" aria-hidden className="size-11 shrink-0 text-tinta"><path d={LOGOS.telegram} fill="currentColor" /></svg>
         <div className="min-w-0 flex-1">
           <p className="text-[0.9rem] font-medium">KADI Alertas</p>
           <p className="text-[0.78rem] text-tinta-3">@kadi_alertas_bot</p>
@@ -276,10 +298,11 @@ function Telegram() {
 export default function Alertas() {
   const { enfermedad } = useTablero()
   const historial = useConsulta<Alerta[]>('/api/alertas?limite=500')
+  const [foco, setFoco] = useState<string | null>(null)
   return (
     <div className="grid grid-cols-12 gap-4 2xl:gap-5">
-      <Pulso historial={historial.datos} />
-      <Historial key={enfermedad} historial={historial.datos} error={historial.error} reintentar={historial.reintentar} />
+      <Pulso historial={historial.datos} foco={foco} setFoco={setFoco} />
+      <Historial key={enfermedad} historial={historial.datos} error={historial.error} reintentar={historial.reintentar} foco={foco} setFoco={setFoco} />
       <Rechazos />
       <Telegram />
     </div>

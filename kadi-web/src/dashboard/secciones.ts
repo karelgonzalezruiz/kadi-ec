@@ -30,7 +30,7 @@ export const SECCIONES: Seccion[] = [
   {
     id: 'escenarios',
     nombre: 'Escenarios',
-    descripcion: 'Qué mueve el riesgo y qué pasaría con otra lluvia, otra temperatura u otra humedad.',
+    descripcion: 'Qué pasaría con el riesgo si cambian el clima o los casos.',
     icono: 'M2 4.5h7.5m3 0H14M2 11.5h2m3 0h7M11 2.5v4M5.5 9.5v4',
     preguntas: ['¿Qué pasaría si llueve el doble en {provincia}?', '¿Qué variable pesa más en el riesgo de {provincia}?'],
   },
@@ -51,7 +51,7 @@ export const SECCIONES: Seccion[] = [
   {
     id: 'alertas',
     nombre: 'Alertas',
-    descripcion: 'Las alertas que llegan en vivo desde Kafka y Spark, su historial y los mensajes rechazados.',
+    descripcion: 'Las alertas en vivo, su historial y los mensajes rechazados.',
     icono: 'M8 2.5a4 4 0 0 0-4 4V10l-1.5 2h11L12 10V6.5a4 4 0 0 0-4-4zM6.5 13.5a1.5 1.5 0 0 0 3 0',
     preguntas: ['¿Cuáles fueron las últimas alertas?', '¿Qué provincias subieron a riesgo alto?'],
   },

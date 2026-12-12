@@ -1,12 +1,12 @@
 import { motion } from 'motion/react'
-import { Fragment, useMemo, useState } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
 import { numero } from '../../datos/formato'
 import { ChipNivel } from '../componentes/Nivel'
 import { Kpi, Variacion } from '../componentes/Kpi'
 import { ErrorCarga, Esqueleto, Tarjeta } from '../componentes/Tarjeta'
 import { useConsulta } from '../datos/consulta'
 import type { Enfermedad, Nivel, ProvinciasGeo, PuntoSerieCompleto, RiesgoProvincia } from '../datos/tipos'
-import { rutaRiesgo, useTablero } from '../estado'
+import { useTablero } from '../estado'
 import { Cifra } from '../graficos/Cifra'
 import { MapaEcuador } from '../graficos/MapaEcuador'
 import { MiniApilada, MiniArea, MiniBarras, MiniCuadros } from '../graficos/Mini'
@@ -157,72 +157,49 @@ function BarraNiveles({ conteo }: { conteo: Conteo }) {
   )
 }
 
-const ENFERMEDADES: Enfermedad[] = ['dengue', 'leptospirosis']
 const REGIONES = ['costa', 'sierra', 'amazonia', 'insular']
 
+/** Habitantes por nivel de la enfermedad elegida arriba: el país en cifras y cada región en barras. */
 function PoblacionExpuesta() {
-  const { riesgo, enfermedad, horizonte } = useTablero()
-  const otra: Enfermedad = enfermedad === 'dengue' ? 'leptospirosis' : 'dengue'
-  const riesgoOtra = useConsulta<RiesgoProvincia[]>(rutaRiesgo(otra, horizonte))
+  const { riesgo, enfermedad } = useTablero()
   const geo = useConsulta<ProvinciasGeo>('/api/provincias')
-
-  const porEnfermedad = useMemo(() => {
-    const dengue = enfermedad === 'dengue' ? riesgo.datos : riesgoOtra.datos
-    const lepto = enfermedad === 'dengue' ? riesgoOtra.datos : riesgo.datos
-    if (!dengue || !lepto || !geo.datos) return null
-    return { dengue: poblacionPorNivel(dengue, geo.datos), leptospirosis: poblacionPorNivel(lepto, geo.datos) }
-  }, [riesgo.datos, riesgoOtra.datos, geo.datos, enfermedad])
-
-  const error = riesgoOtra.error ?? geo.error
-  // El país va en cifras; las regiones, en barras (así nada se dice dos veces).
-  const filas = porEnfermedad && [
-    ...REGIONES.filter(r => porEnfermedad.dengue.regiones.has(r)).map(r => ({
-      clave: r, nombre: NOMBRE_REGION[r], poblacion: porEnfermedad.dengue.regiones.get(r)!.poblacion,
-      conteo: (e: Enfermedad) => porEnfermedad[e].regiones.get(r)?.conteo ?? vacio(),
-    })),
-  ]
+  const datos = useMemo(() => riesgo.datos && geo.datos ? poblacionPorNivel(riesgo.datos, geo.datos) : null, [riesgo.datos, geo.datos])
 
   return (
     <Tarjeta className="col-span-12" titulo="Población expuesta"
-      subtitulo="Cuántas personas viven en provincias con riesgo alto, medio o bajo (proyección del INEC).">
-      {error ? <ErrorCarga error={error} reintentar={() => { riesgoOtra.reintentar(); geo.reintentar() }} />
-        : !filas ? <Esqueleto className="h-[22rem]" /> : (
-          <div className="grid grid-cols-[4.8rem_minmax(0,1fr)_minmax(0,1fr)] gap-x-3 sm:grid-cols-[minmax(7rem,0.45fr)_minmax(0,1fr)_minmax(0,1fr)] sm:gap-x-8">
-            <span />
-            {ENFERMEDADES.map(e => <span key={e} className="pb-3 text-[0.84rem] font-medium text-tinta">{e === 'dengue' ? 'Dengue' : 'Leptospirosis'}</span>)}
-
-            {/* Las cifras del país, en su propia fila */}
-            <div className="border-t border-white/[0.06] py-4">
-              <p className="text-[0.84rem] font-medium text-tinta">Todo el país</p>
-              <p className="cifra mt-0.5 text-[0.74rem] text-tinta-3">{habitantes(porEnfermedad!.dengue.pais.poblacion)}</p>
-            </div>
-            {ENFERMEDADES.map(e => (
-              <div key={e} className="grid content-center gap-3 border-t border-white/[0.06] py-4 sm:grid-cols-3">
+      subtitulo={`Cuántas personas viven en provincias con riesgo alto, medio o bajo de ${NOMBRE_ENFERMEDAD[enfermedad]} (proyección del INEC).`}>
+      {geo.error ? <ErrorCarga error={geo.error} reintentar={geo.reintentar} />
+        : !datos ? <Esqueleto className="h-[22rem]" /> : (
+          <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-4 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-x-8">
+            <Fila nombre="Todo el país" poblacion={datos.pais.poblacion} fuerte>
+              <div className="grid grid-cols-3 gap-3">
                 {NIVELES.map(n => (
                   <div key={n}>
                     <ChipNivel nivel={n} />
-                    <p className="cifra mt-2 text-[1.4rem] font-medium leading-none tracking-[-0.03em] text-tinta">{habitantes(porEnfermedad![e].pais.conteo[n])}</p>
+                    <p className="cifra mt-2 text-[1.4rem] font-medium leading-none tracking-[-0.03em] text-tinta sm:text-[1.8rem]">{habitantes(datos.pais.conteo[n])}</p>
                   </div>
                 ))}
               </div>
-            ))}
-
-            {filas.map(f => (
-              <Fragment key={f.clave}>
-                <div className="border-t border-white/[0.06] py-4">
-                  <p className="text-[0.84rem] text-tinta-2">{f.nombre}</p>
-                  <p className="cifra mt-0.5 text-[0.74rem] text-tinta-3">{habitantes(f.poblacion)}</p>
-                </div>
-                {ENFERMEDADES.map(e => (
-                  <div key={e} className="flex items-center border-t border-white/[0.06] py-4 [&>div]:w-full">
-                    <BarraNiveles conteo={f.conteo(e)} />
-                  </div>
-                ))}
-              </Fragment>
-            ))}
+            </Fila>
+            {REGIONES.flatMap(r => {
+              const region = datos.regiones.get(r)
+              return region ? [<Fila key={r} nombre={NOMBRE_REGION[r]} poblacion={region.poblacion}><BarraNiveles conteo={region.conteo} /></Fila>] : []
+            })}
           </div>
         )}
     </Tarjeta>
+  )
+}
+
+function Fila({ nombre, poblacion, fuerte, children }: { nombre: string; poblacion: number; fuerte?: boolean; children: ReactNode }) {
+  return (
+    <>
+      <div className="flex flex-col justify-center border-t border-white/[0.06] py-4">
+        <p className={`text-[0.84rem] ${fuerte ? 'font-medium text-tinta' : 'text-tinta-2'}`}>{nombre}</p>
+        <p className="cifra mt-0.5 text-[0.74rem] text-tinta-3">{habitantes(poblacion)}</p>
+      </div>
+      <div className="flex items-center border-t border-white/[0.06] py-4 [&>div]:w-full">{children}</div>
+    </>
   )
 }
 

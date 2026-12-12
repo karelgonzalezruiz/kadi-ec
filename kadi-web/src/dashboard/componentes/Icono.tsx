@@ -14,5 +14,4 @@ export const ICONOS = {
   cerrar: 'M4 4l8 8M12 4l-8 8',
   enviar: 'M8 13V3M3.5 7.5 8 3l4.5 4.5',
   inicio: 'M10 3.5 5.5 8l4.5 4.5',
-  telegram: 'M14 2.5 1.8 7.2l4.4 1.6M14 2.5l-2 11-5.8-4.7M14 2.5 6.2 8.8v4.2l2.4-2.5',
 }
