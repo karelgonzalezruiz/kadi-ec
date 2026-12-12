@@ -217,11 +217,11 @@ function Fuentes({ cod, serie }: { cod: string; serie: PuntoSerieCompleto[] | un
           <div className="flex flex-1 flex-col"><table className="h-full w-full flex-1 text-left text-[0.8rem]">
             <thead>
               <tr className="mono border-b border-white/[0.07] text-[0.66rem] uppercase tracking-[0.06em] text-tinta-3">
-                <th className="py-2.5 pr-3 font-normal">Fuente</th>
+                <th className="py-2.5 pr-4 font-normal">Fuente</th>
                 <th className="py-2.5 pr-3 font-normal">Variable</th>
                 <th className="py-2.5 px-3 text-center font-normal">Esta semana</th>
                 <th className="py-2.5 px-3 text-center font-normal">Normal</th>
-                <th className="w-[30%] py-2.5 font-normal">Percentil</th>
+                <th className="w-[26%] py-2.5 pl-3 font-normal">Percentil</th>
               </tr>
             </thead>
             <tbody>
@@ -229,11 +229,11 @@ function Fuentes({ cod, serie }: { cod: string; serie: PuntoSerieCompleto[] | un
                 ...(propia.densidad ? [{ fuente: 'INEC', variable: 'Densidad de población', actual: `${numero(propia.densidad.valor)} hab/km²`, normal: 'entre las 24', percentil: propia.densidad.percentil }] : [])]
                 .map(f => (
                   <tr key={f.variable} className="border-b border-white/[0.04] last:border-0">
-                    <td className="py-3 pr-3"><span className="mono rounded-full border border-white/[0.08] px-2 py-0.5 text-[0.68rem] text-tinta-2">{f.fuente}</span></td>
+                    <td className="mono whitespace-nowrap py-3 pr-4 text-[0.7rem] text-tinta-3">{f.fuente}</td>
                     <td className="py-3 pr-3 text-tinta-2">{f.variable}</td>
-                    <td className="cifra py-3 px-3 text-center text-tinta">{f.actual}</td>
-                    <td className="cifra py-3 px-3 text-center text-tinta-3">{f.normal}</td>
-                    <td className="py-3">
+                    <td className="cifra whitespace-nowrap py-3 px-3 text-center text-tinta">{f.actual}</td>
+                    <td className="cifra whitespace-nowrap py-3 px-3 text-center text-tinta-3">{f.normal}</td>
+                    <td className="py-3 pl-3">
                       <div className="flex items-center gap-3">
                         <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
                           <div className="h-full rounded-full bg-white transition-[width] duration-700" style={{ width: `${Math.max(2, f.percentil)}%` }} />

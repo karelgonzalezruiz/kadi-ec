@@ -44,7 +44,7 @@ export function Radar({ ejes, series, enfocada, relleno }: { ejes: EjeRadar[]; s
         {orden.map(s => {
           const enFoco = s.clave === enfocada
           return (
-            <g key={s.clave}>
+            <g key={s.clave} pointerEvents={enFoco ? undefined : 'none'}>
               <motion.polygon points={poligono(s.valores)} fill={s.color} stroke={s.color} strokeLinejoin="round"
                 initial={reducido ? false : { scale: 0, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1, fillOpacity: enFoco && relleno ? 0.22 : 0, strokeOpacity: enFoco ? 1 : 0.55, strokeWidth: enFoco ? 2 : 1.2 }}
@@ -54,8 +54,8 @@ export function Radar({ ejes, series, enfocada, relleno }: { ejes: EjeRadar[]; s
                 const [x, y] = punto(i, Math.max(0, Math.min(100, v)))
                 const activo = vertice?.serie === s.clave && vertice.eje === i
                 return (
-                  <g key={i} onPointerEnter={() => setVertice({ serie: s.clave, eje: i })} onPointerLeave={() => setVertice(null)} className="cursor-pointer">
-                    <circle cx={x} cy={y} r={9} fill="transparent" />
+                  <g key={i} {...(enFoco ? { onPointerEnter: () => setVertice({ serie: s.clave, eje: i }), onPointerLeave: () => setVertice(null), className: 'cursor-pointer' } : { pointerEvents: 'none' })}>
+                    {enFoco && <circle cx={x} cy={y} r={11} fill="transparent" />}
                     <motion.circle cx={x} cy={y} fill={enFoco ? s.color : '#000'} stroke={s.color} strokeWidth={1.5}
                       animate={{ r: activo ? 5.5 : enFoco ? 3.4 : 2.2 }} transition={{ duration: 0.15 }} />
                     {activo && <circle cx={x} cy={y} r={9} fill="none" stroke={s.color} strokeOpacity={0.5} strokeWidth={1.5} />}

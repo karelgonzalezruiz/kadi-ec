@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { motion } from 'motion/react'
+import { Fragment, useMemo, useState } from 'react'
 import { numero } from '../../datos/formato'
 import { Kpi, Variacion } from '../componentes/Kpi'
 import { ErrorCarga, Esqueleto, Tarjeta } from '../componentes/Tarjeta'
@@ -10,7 +11,6 @@ import { Dona } from '../graficos/Dona'
 import { MapaEcuador } from '../graficos/MapaEcuador'
 import { MiniArea, MiniBarras, MiniCuadros } from '../graficos/Mini'
 import { Ranking } from '../graficos/Ranking'
-import { type EnlaceFlujo, type NodoFlujo, Sankey } from '../graficos/Sankey'
 import { COLOR, COLOR_NIVEL, haceCuanto, habitantes, NIVELES, NOMBRE_NIVEL, NOMBRE_REGION } from '../graficos/util'
 
 const NOMBRE_ENFERMEDAD: Record<Enfermedad, string> = { dengue: 'dengue', leptospirosis: 'leptospirosis' }
@@ -139,75 +139,103 @@ function PorNivel() {
   )
 }
 
+type Conteo = Record<Nivel, number>
+const vacio = (): Conteo => ({ alto: 0, medio: 0, bajo: 0 })
+
+/** Una barra apilada (100 %) con los tres niveles; al pasar el mouse por un tramo avisa su detalle. */
+function BarraNiveles({ conteo, alPasar, fuerte }: { conteo: Conteo; alPasar: (n: Nivel | null) => void; fuerte?: boolean }) {
+  const total = NIVELES.reduce((t, n) => t + conteo[n], 0) || 1
+  return (
+    <div className={`flex w-full gap-[2px] overflow-hidden rounded-[4px] ${fuerte ? 'h-4' : 'h-3'}`} onPointerLeave={() => alPasar(null)}>
+      {[...NIVELES].reverse().map((n, i) => conteo[n] > 0 && (
+        <motion.span key={n} className="h-full cursor-pointer first:rounded-l-[4px] last:rounded-r-[4px]" style={{ background: COLOR_NIVEL[n] }}
+          initial={{ width: 0 }} whileInView={{ width: `${(conteo[n] / total) * 100}%` }} viewport={{ once: true }}
+          transition={{ duration: 0.8, delay: 0.1 + i * 0.08, ease: [0.22, 1, 0.36, 1] }}
+          onPointerEnter={() => alPasar(n)} />
+      ))}
+    </div>
+  )
+}
+
 function PoblacionExpuesta() {
   const { riesgo, enfermedad, horizonte } = useTablero()
   const otra: Enfermedad = enfermedad === 'dengue' ? 'leptospirosis' : 'dengue'
   const riesgoOtra = useConsulta<RiesgoProvincia[]>(rutaRiesgo(otra, horizonte))
   const geo = useConsulta<ProvinciasGeo>('/api/provincias')
+  const [foco, setFoco] = useState<{ fila: string; enf: Enfermedad; nivel: Nivel } | null>(null)
 
-  const flujo = useMemo(() => {
+  const filas = useMemo(() => {
     const dengue = enfermedad === 'dengue' ? riesgo.datos : riesgoOtra.datos
     const lepto = enfermedad === 'dengue' ? riesgoOtra.datos : riesgo.datos
     if (!dengue || !lepto || !geo.datos) return null
-    const nivelDe = (rs: RiesgoProvincia[]) => new Map(rs.map(r => [r.cod_provincia, r.nivel]))
-    const nd = nivelDe(dengue), nl = nivelDe(lepto)
+    const nd = new Map(dengue.map(r => [r.cod_provincia, r.nivel])), nl = new Map(lepto.map(r => [r.cod_provincia, r.nivel]))
     const regiones = ['costa', 'sierra', 'amazonia', 'insular']
-    const nodos: NodoFlujo[] = [
-      ...regiones.map((r, i) => ({ id: `r-${r}`, nombre: NOMBRE_REGION[r], color: 'rgb(255 255 255 / 0.85)', columna: 0, orden: i })),
-      ...NIVELES.map((n, i) => ({ id: `d-${n}`, nombre: NOMBRE_NIVEL[n], color: COLOR_NIVEL[n], columna: 1, orden: i })),
-      ...NIVELES.map((n, i) => ({ id: `l-${n}`, nombre: NOMBRE_NIVEL[n], color: COLOR_NIVEL[n], columna: 2, orden: i })),
-    ]
-    const suma = new Map<string, number>()
-    const sumar = (k: string, v: number) => suma.set(k, (suma.get(k) ?? 0) + v)
-    let total = 0
+    const base = [{ clave: 'pais', nombre: 'Todo el país' }, ...regiones.map(r => ({ clave: r, nombre: NOMBRE_REGION[r] }))]
+      .map(f => ({ ...f, poblacion: 0, dengue: vacio(), leptospirosis: vacio() }))
     for (const f of geo.datos.features) {
       const p = f.properties
       const d = nd.get(p.cod_provincia), l = nl.get(p.cod_provincia)
       if (!d || !l) continue
-      sumar(`r-${p.region}|d-${d}`, p.poblacion)
-      sumar(`d-${d}|l-${l}`, p.poblacion)
-      total += p.poblacion
+      for (const fila of [base[0], base.find(b => b.clave === p.region)]) {
+        if (!fila) continue
+        fila.poblacion += p.poblacion
+        fila.dengue[d] += p.poblacion
+        fila.leptospirosis[l] += p.poblacion
+      }
     }
-    const enlaces: EnlaceFlujo[] = [...suma].map(([k, valor]) => {
-      const [origen, destino] = k.split('|')
-      return { origen, destino, valor }
-    })
-    const enAlto = [...suma].filter(([k]) => k.startsWith('r-') && k.endsWith('d-alto')).reduce((s, [, v]) => s + v, 0)
-    const porRegion = (r: string) => [...suma].filter(([k]) => k.startsWith(`r-${r}|`)).reduce((s, [, v]) => s + v, 0)
-    const mayor = regiones.map(r => ({ r, valor: suma.get(`r-${r}|d-alto`) ?? 0 })).sort((a, b) => b.valor - a.valor)[0]
-    const ejemplo = mayor && mayor.valor > 0 ? { nombre: NOMBRE_REGION[mayor.r], region: porRegion(mayor.r), valor: mayor.valor } : null
-    return { nodos, enlaces, total, enAlto, ejemplo }
+    return base
   }, [riesgo.datos, riesgoOtra.datos, geo.datos, enfermedad])
 
   const error = riesgoOtra.error ?? geo.error
+  const pais = filas?.[0]
+  const detalle = (() => {
+    if (!foco || !filas) return null
+    const f = filas.find(x => x.clave === foco.fila)
+    if (!f) return null
+    const v = f[foco.enf][foco.nivel]
+    return `${f.clave === 'pais' ? 'En todo el país' : `En la región ${f.nombre}`}, ${habitantes(v)} (${Math.round((v / (f.poblacion || 1)) * 100)} %) viven en provincias con riesgo ${NOMBRE_NIVEL[foco.nivel].toLowerCase()} de ${foco.enf}.`
+  })()
+
   return (
     <Tarjeta className="col-span-12 xl:col-span-8" titulo="Población expuesta"
-      subtitulo="Cada franja es gente: sale de la región donde vive, pasa por el riesgo de dengue de su provincia y termina en el de leptospirosis. El grosor es la población (proyección del INEC)."
-      accion={flujo && (
+      subtitulo="Cuántas personas viven en provincias con riesgo alto, medio o bajo, por región (proyección del INEC)."
+      accion={pais && (
         <div className="text-right">
-          <p className="cifra text-[1.25rem] leading-none tracking-[-0.03em]">{habitantes(flujo.enAlto)}</p>
+          <p className="cifra text-[1.25rem] leading-none tracking-[-0.03em]">{habitantes(pais.dengue.alto)}</p>
           <p className="mt-1 text-[0.68rem] text-tinta-3">viven en riesgo alto de dengue</p>
         </div>
       )}>
       {error ? <ErrorCarga error={error} reintentar={() => { riesgoOtra.reintentar(); geo.reintentar() }} />
-        : flujo ? (
-          <div className="flex flex-1 flex-col gap-4">
-          <div className="min-h-[24rem] flex-1">
-            <Sankey nodos={flujo.nodos} enlaces={flujo.enlaces} columnas={['Dónde vive', 'Riesgo de dengue', 'Riesgo de leptospirosis']} formato={habitantes}
-              describir={(o, d) => {
-                const col = d.id.startsWith('d-') ? 'dengue' : 'leptospirosis'
-                const desde = o.id.startsWith('d-') ? `Dengue ${o.nombre.toLowerCase()}` : o.nombre
-                return `${desde} → ${col} ${d.nombre.toLowerCase()}`
-              }} />
-          </div>
-          {flujo.ejemplo && (
-            <p className="text-[0.78rem] leading-relaxed text-tinta-3">
-              Por ejemplo: de los <span className="cifra text-tinta-2">{habitantes(flujo.ejemplo.region)}</span> que viven en la {flujo.ejemplo.nombre},{' '}
-              <span className="cifra text-tinta-2">{habitantes(flujo.ejemplo.valor)}</span> están en provincias con riesgo alto de dengue. Pasa el mouse por una franja para ver su valor.
+        : !filas ? <Esqueleto className="h-[22rem]" /> : (
+          <div className="flex flex-1 flex-col justify-between gap-5">
+            <div className="grid grid-cols-[minmax(7rem,0.6fr)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-6">
+              <span />
+              <span className="pb-3 text-[0.78rem] text-tinta-2">Dengue</span>
+              <span className="pb-3 text-[0.78rem] text-tinta-2">Leptospirosis</span>
+              {filas.map(f => (
+                <Fragment key={f.clave}>
+                  <div className={`border-t border-white/[0.06] py-4 ${f.clave === 'pais' ? '' : ''}`}>
+                    <p className={`text-[0.84rem] ${f.clave === 'pais' ? 'font-medium text-tinta' : 'text-tinta-2'}`}>{f.nombre}</p>
+                    <p className="cifra mt-0.5 text-[0.72rem] text-tinta-3">{habitantes(f.poblacion)}</p>
+                  </div>
+                  {(['dengue', 'leptospirosis'] as Enfermedad[]).map(e => (
+                    <div key={e} className="border-t border-white/[0.06] py-4">
+                      <BarraNiveles conteo={f[e]} fuerte={f.clave === 'pais'} alPasar={n => setFoco(n ? { fila: f.clave, enf: e, nivel: n } : null)} />
+                      {f.clave === 'pais' && (
+                        <p className="cifra mt-2 flex gap-3 text-[0.72rem] text-tinta-3">
+                          {NIVELES.map(n => <span key={n}><span style={{ color: COLOR_NIVEL[n] }}>{NOMBRE_NIVEL[n]}</span> {habitantes(f[e][n])}</span>)}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </Fragment>
+              ))}
+            </div>
+            <p className="min-h-[2.6em] text-[0.78rem] leading-relaxed text-tinta-3">
+              {detalle ?? 'Cada barra es el 100 % de la población de la fila, repartida por el nivel de riesgo de su provincia. Pasa el mouse por un tramo para ver cuántas personas son.'}
             </p>
-          )}
           </div>
-        ) : <Esqueleto className="h-[24rem]" />}
+        )}
     </Tarjeta>
   )
 }

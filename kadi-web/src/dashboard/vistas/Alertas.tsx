@@ -33,13 +33,13 @@ function useAhora() {
 }
 
 function Feed({ historial }: { historial: Alerta[] | undefined }) {
-  const { enVivo, elegirProvincia } = useTablero()
+  const { enVivo, elegirProvincia, enfermedad } = useTablero()
   const ahora = useAhora()
   const nuevas = new Set(enVivo.alertas.map(claveAlerta))
   const todas = useMemo(() => {
     const vistas = new Set<string>()
-    return [...enVivo.alertas, ...(historial ?? [])].filter(a => { const k = claveAlerta(a); if (vistas.has(k)) return false; vistas.add(k); return true }).slice(0, 8)
-  }, [enVivo.alertas, historial])
+    return [...enVivo.alertas, ...(historial ?? [])].filter(a => { const k = claveAlerta(a); if (a.enfermedad !== enfermedad || vistas.has(k)) return false; vistas.add(k); return true }).slice(0, 8)
+  }, [enVivo.alertas, historial, enfermedad])
 
   return (
     <Tarjeta className="col-span-12 xl:col-span-7" titulo="Alertas en vivo"
@@ -73,7 +73,7 @@ function Feed({ historial }: { historial: Alerta[] | undefined }) {
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-x-2 text-[0.84rem]">
                       <button type="button" onClick={() => elegirProvincia(a.cod_prov, true)} className="font-medium text-tinta hover:underline">{a.provincia}</button>
-                      <span className="text-tinta-3">{NOMBRE_ENF[a.enfermedad]} · semana {a.semana_epi} · a {a.horizonte_semanas} sem</span>
+                      <span className="text-tinta-3">semana {a.semana_epi} · a {a.horizonte_semanas} sem</span>
                       {nueva && <span className="mono rounded-full bg-azul/15 px-1.5 py-px text-[0.6rem] text-azul">nueva</span>}
                     </p>
                     <p className="mono mt-1 truncate text-[0.66rem] text-tinta-3">{a.factores.slice(0, 3).join(' · ')}</p>
@@ -94,10 +94,11 @@ function Feed({ historial }: { historial: Alerta[] | undefined }) {
 
 /** Barras de las últimas alertas en orden de llegada; la más nueva brilla (como un explorador de bloques). */
 function Pulso({ historial }: { historial: Alerta[] | undefined }) {
-  const { enVivo } = useTablero()
+  const { enVivo, enfermedad } = useTablero()
   const estado = useConsulta<Estado>('/api/estado')
-  const ultimas = [...enVivo.alertas, ...(historial ?? [])].slice(0, 36).reverse()
-  const conteo = (n: Nivel) => (historial ?? []).filter(a => a.nivel === n).length
+  const propias = (historial ?? []).filter(a => a.enfermedad === enfermedad)
+  const ultimas = [...enVivo.alertas.filter(a => a.enfermedad === enfermedad), ...propias].slice(0, 36).reverse()
+  const conteo = (n: Nivel) => propias.filter(a => a.nivel === n).length
   return (
     <Tarjeta className="col-span-12 xl:col-span-5" titulo="Pulso de alertas" subtitulo="Las últimas 36 alertas en orden de llegada; la altura es la probabilidad.">
       <div className="flex items-end justify-between gap-4">
@@ -125,7 +126,7 @@ function Pulso({ historial }: { historial: Alerta[] | undefined }) {
           </div>
         ))}
       </div>
-      <p className="mt-2 text-[0.68rem] text-tinta-3">Conteo de las últimas {historial?.length ?? 0} alertas.</p>
+      <p className="mt-2 text-[0.68rem] text-tinta-3">Conteo de las últimas {propias.length} alertas de {NOMBRE_ENF[enfermedad].toLowerCase()}.</p>
     </Tarjeta>
   )
 }
@@ -133,11 +134,10 @@ function Pulso({ historial }: { historial: Alerta[] | undefined }) {
 const POR_PAGINA = 12
 
 function Historial({ historial, error, reintentar }: { historial: Alerta[] | undefined; error?: Error; reintentar: () => void }) {
-  const { elegirProvincia } = useTablero()
-  const [enf, setEnf] = useState<Enfermedad | null>(null)
+  const { elegirProvincia, enfermedad } = useTablero()
   const [nivel, setNivel] = useState<Nivel | null>(null)
   const [cuantas, setCuantas] = useState(POR_PAGINA)
-  const filtradas = (historial ?? []).filter(a => (!enf || a.enfermedad === enf) && (!nivel || a.nivel === nivel))
+  const filtradas = (historial ?? []).filter(a => a.enfermedad === enfermedad && (!nivel || a.nivel === nivel))
   const chip = (activo: boolean, texto: string, alClic: () => void, color?: string) => (
     <button key={texto} type="button" onClick={alClic} aria-pressed={activo}
       className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[0.72rem] transition-colors ${activo ? 'border-white/25 bg-white/[0.08] text-tinta' : 'border-white/[0.08] text-tinta-3 hover:text-tinta'}`}>
@@ -145,12 +145,10 @@ function Historial({ historial, error, reintentar }: { historial: Alerta[] | und
     </button>
   )
   return (
-    <Tarjeta className="col-span-12" titulo="Historial de alertas" subtitulo="Las alertas que recibió la API, de la más reciente a la más antigua."
+    <Tarjeta className="col-span-12" titulo="Historial de alertas" subtitulo={`Las alertas de ${NOMBRE_ENF[enfermedad].toLowerCase()} que recibió la API, de la más reciente a la más antigua.`}
       accion={
         <div className="flex flex-wrap justify-end gap-1.5">
-          {chip(!enf, 'Las dos', () => setEnf(null))}
-          {(['dengue', 'leptospirosis'] as Enfermedad[]).map(e => chip(enf === e, NOMBRE_ENF[e], () => setEnf(enf === e ? null : e)))}
-          <span className="mx-1 w-px bg-white/[0.08]" />
+          {chip(!nivel, 'Todos', () => setNivel(null))}
           {NIVELES.map(n => chip(nivel === n, NOMBRE_NIVEL[n], () => setNivel(nivel === n ? null : n), COLOR_NIVEL[n]))}
         </div>
       }>
@@ -160,8 +158,8 @@ function Historial({ historial, error, reintentar }: { historial: Alerta[] | und
             <table className="w-full min-w-[46rem] text-left text-[0.8rem]">
               <thead>
                 <tr className="mono border-b border-white/[0.07] text-[0.66rem] uppercase tracking-[0.06em] text-tinta-3">
-                  {['Recibida', 'Provincia', 'Enfermedad', 'Semana', 'Anticipación', 'Probabilidad', 'Nivel', 'Lo que más pesa'].map((t, i) => (
-                    <th key={t} className={`py-2.5 pr-4 font-normal ${i === 3 || i === 4 || i === 5 ? 'text-center' : ''}`}>{t}</th>
+                  {['Recibida', 'Provincia', 'Semana', 'Anticipación', 'Probabilidad', 'Nivel', 'Lo que más pesa'].map((t, i) => (
+                    <th key={t} className={`py-2.5 pr-4 font-normal ${i >= 2 && i <= 5 ? 'text-center' : ''}`}>{t}</th>
                   ))}
                 </tr>
               </thead>
@@ -170,11 +168,10 @@ function Historial({ historial, error, reintentar }: { historial: Alerta[] | und
                   <tr key={claveAlerta(a)} className="border-b border-white/[0.04] transition-colors last:border-0 hover:bg-white/[0.02]">
                     <td className="cifra py-2.5 pr-4 text-tinta-3">{fecha.format(new Date(cuando(a)))}</td>
                     <td className="py-2.5 pr-4"><button type="button" onClick={() => elegirProvincia(a.cod_prov, true)} className="text-tinta hover:underline">{a.provincia}</button></td>
-                    <td className="py-2.5 pr-4 text-tinta-2">{NOMBRE_ENF[a.enfermedad]}</td>
                     <td className="cifra py-2.5 pr-4 text-center text-tinta-2">{a.semana_epi} · {a.anio}</td>
                     <td className="cifra py-2.5 pr-4 text-center text-tinta-2">{a.horizonte_semanas} sem</td>
                     <td className="cifra py-2.5 pr-4 text-center text-tinta">{porcentaje(a.probabilidad)}</td>
-                    <td className="py-2.5 pr-4"><ChipNivel nivel={a.nivel} /></td>
+                    <td className="py-2.5 pr-4 text-center"><ChipNivel nivel={a.nivel} /></td>
                     <td className="mono max-w-[16rem] truncate py-2.5 text-[0.68rem] text-tinta-3" title={a.factores.join(', ')}>{a.factores.slice(0, 2).join(' · ')}</td>
                   </tr>
                 ))}
@@ -183,9 +180,14 @@ function Historial({ historial, error, reintentar }: { historial: Alerta[] | und
           </div>
           <div className="mt-3 flex items-center justify-between text-[0.74rem] text-tinta-3">
             <span>{Math.min(cuantas, filtradas.length)} de {filtradas.length}</span>
-            {cuantas < filtradas.length && (
-              <button type="button" onClick={() => setCuantas(c => c + POR_PAGINA)} className="rounded-full border border-white/[0.1] px-3 py-1 text-tinta-2 transition-colors hover:text-tinta">Ver más</button>
-            )}
+            <div className="flex gap-2">
+              {cuantas > POR_PAGINA && (
+                <button type="button" onClick={() => setCuantas(POR_PAGINA)} className="rounded-full border border-white/[0.1] px-3 py-1 text-tinta-2 transition-colors hover:text-tinta">Ver menos</button>
+              )}
+              {cuantas < filtradas.length && (
+                <button type="button" onClick={() => setCuantas(c => c + POR_PAGINA)} className="rounded-full border border-white/[0.1] px-3 py-1 text-tinta-2 transition-colors hover:text-tinta">Ver más</button>
+              )}
+            </div>
           </div>
         </>
       )}
@@ -270,12 +272,13 @@ function Telegram() {
 }
 
 export default function Alertas() {
-  const historial = useConsulta<Alerta[]>('/api/alertas?limite=200')
+  const { enfermedad } = useTablero()
+  const historial = useConsulta<Alerta[]>('/api/alertas?limite=500')
   return (
     <div className="grid grid-cols-12 gap-4 2xl:gap-5">
       <Feed historial={historial.datos} />
       <Pulso historial={historial.datos} />
-      <Historial historial={historial.datos} error={historial.error} reintentar={historial.reintentar} />
+      <Historial key={enfermedad} historial={historial.datos} error={historial.error} reintentar={historial.reintentar} />
       <Rechazos />
       <Telegram />
     </div>
