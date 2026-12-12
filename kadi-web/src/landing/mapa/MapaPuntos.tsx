@@ -72,7 +72,6 @@ export function MapaPuntos({ riesgo, provincias, resaltada, alResaltar }: Props)
       </div>
       <figure className="absolute bottom-0 right-0 w-[28%] rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3 backdrop-blur-md">
         <Puntos puntos={islas} paso={PASO_GALAPAGOS} {...comun} />
-        <figcaption className="rotulo mt-2 text-[10.5px] text-texto-3 2xl:text-[12px]">Galápagos · a 1 000 km</figcaption>
       </figure>
     </div>
   )

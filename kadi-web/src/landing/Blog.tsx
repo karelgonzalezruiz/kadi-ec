@@ -13,8 +13,8 @@ function useInformeDisponible() {
   return disponible
 }
 
-function Entrada({ etiqueta, fecha, titulo, resumen, accion, portada }: {
-  etiqueta: string; fecha: string; titulo: string; resumen: ReactNode; accion: ReactNode; portada: ReactNode
+function Entrada({ titulo, resumen, accion, portada }: {
+  titulo: string; resumen: ReactNode; accion: ReactNode; portada: ReactNode
 }) {
   return (
     <motion.article initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.3 }}
@@ -22,8 +22,7 @@ function Entrada({ etiqueta, fecha, titulo, resumen, accion, portada }: {
       className="tarjeta group flex flex-col">
       <div className="relative m-2 mb-0 aspect-[16/10] overflow-hidden rounded-[1rem] bg-[radial-gradient(120%_90%_at_50%_0%,rgb(255_255_255/0.05),rgb(255_255_255/0.01)_60%)]">{portada}</div>
       <div className="flex flex-1 flex-col p-6 2xl:p-8">
-        <p className="rotulo flex justify-between text-[11px] text-texto-3 2xl:text-[12px]"><span>{etiqueta}</span><span>{fecha}</span></p>
-        <h3 className="titular mt-4 text-[clamp(24px,1.6vw,44px)] leading-[1.1]">{titulo}</h3>
+        <h3 className="titular text-[clamp(24px,1.6vw,44px)] leading-[1.1]">{titulo}</h3>
         <div className="mt-3 flex-1 text-[14.5px] leading-relaxed text-texto-2 2xl:text-[17px]">{resumen}</div>
         <div className="mt-6">{accion}</div>
       </div>
@@ -31,7 +30,7 @@ function Entrada({ etiqueta, fecha, titulo, resumen, accion, portada }: {
   )
 }
 
-const ENLACE = 'rotulo inline-flex items-center gap-2 text-[12px] text-texto transition-colors hover:text-texto-2 2xl:text-[13px]'
+const ENLACE = 'inline-flex items-center gap-2 text-[14.5px] font-medium text-texto transition-colors hover:text-texto-2 2xl:text-[16px]'
 
 /** Informe, boletín y nota de método. */
 export function Blog() {
@@ -41,21 +40,20 @@ export function Blog() {
     <Seccion id="blog">
       <Encabezado numero="06" nombre="Blog">Para leer con calma</Encabezado>
       <div className="mt-16 grid grid-cols-1 gap-5 md:grid-cols-3">
-        <Entrada etiqueta="Informe" fecha="Diciembre 2026" titulo="Informe final del proyecto"
+        <Entrada titulo="Informe final del proyecto"
           resumen="Arquitectura, datos, modelos y resultados de KADI, con la evaluación en 2025 y 2026."
           accion={informe
             ? <a href="/informe.pdf" target="_blank" rel="noreferrer" className={ENLACE}>Leer el informe <span className="transition-transform group-hover:translate-x-[3px]">→</span></a>
-            : <span className="rotulo text-[12px] text-texto-3">Próximamente</span>}
+            : <span className="text-[14.5px] text-texto-3 2xl:text-[16px]">Próximamente</span>}
           portada={
             <div className="absolute inset-0 grid place-items-center bg-[radial-gradient(60%_70%_at_50%_40%,rgb(255_255_255/0.06),transparent)]">
               <div className="aspect-[3/4] w-[34%] rounded-[2px] border border-texto-3/60 bg-fondo p-[6%] shadow-[0_30px_60px_-20px_rgb(0_0_0/0.9)] transition-transform duration-500 group-hover:-translate-y-1.5 group-hover:rotate-[-1.5deg]">
-                <p className="rotulo text-[clamp(5px,0.35vw,9px)] text-texto-3">UEES · 2026</p>
                 <p className="titular mt-[18%] text-[clamp(11px,0.9vw,24px)] leading-tight">KADI</p>
                 <p className="mt-1 text-[clamp(5px,0.4vw,10px)] leading-snug text-texto-2">Alerta temprana de dengue y leptospirosis en Ecuador</p>
               </div>
             </div>
           } />
-        <Entrada etiqueta="Boletín" fecha="Cada semana" titulo="Boletín de esta semana"
+        <Entrada titulo="Boletín de esta semana"
           resumen="Mapa de riesgo, ranking y recomendaciones de las dos enfermedades, en PDF de tres páginas."
           accion={<a href="/api/boletin" target="_blank" rel="noreferrer" className={ENLACE}>Abrir el PDF <span className="transition-transform group-hover:translate-x-[3px]">↗</span></a>}
           portada={
@@ -82,7 +80,7 @@ export function Blog() {
               </div>
             </div>
           } />
-        <Entrada etiqueta="Metodología" fecha="Nota" titulo="Cómo decidimos qué es un brote"
+        <Entrada titulo="Cómo decidimos qué es un brote"
           resumen={
             <>
               <p>Hay brote cuando los casos de la semana superan el canal endémico: la media histórica de esa semana en la provincia más dos desviaciones estándar.</p>
@@ -104,7 +102,6 @@ export function Blog() {
               <path d="M20,170 L60,166 L90,160 L120,150 L150,120 L170,70 L190,58 L210,90 L240,140 L270,158 L300,164" fill="none" stroke="#FFFFFF" strokeWidth="1.6" />
               <circle cx="170" cy="70" r="4" fill="var(--color-riesgo-alto)" />
               <circle cx="190" cy="58" r="4" fill="var(--color-riesgo-alto)" />
-              <text x="296" y="88" textAnchor="end" fontSize="9" fill="rgb(255 255 255 / 0.5)" style={{ fontFamily: 'var(--font-mono)', letterSpacing: '0.08em' }}>MEDIA + 2 DE</text>
             </svg>
           } />
       </div>

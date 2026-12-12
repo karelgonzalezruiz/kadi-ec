@@ -81,19 +81,6 @@ export function Hero({ retraso = 0 }: { retraso?: number }) {
           </div>
         </div>
       </div>
-
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: retraso + 1, duration: 0.8 }}
-        className="relative z-10 border-t border-white/[0.07] bg-black/40 backdrop-blur-md">
-        <div className="rotulo mx-auto flex max-w-[max(1680px,80vw)] items-center justify-between gap-6 px-[clamp(20px,5vw,96px)] py-5 text-[11px] text-texto-3 2xl:text-[12.5px]">
-          <span className="hidden sm:block">Fuentes: MSP · Sentinel-1 · CHIRPS · Open-Meteo · INEC</span>
-          <span className="flex items-center gap-3">
-            Desliza
-            <span className="relative h-px w-10 overflow-hidden bg-borde">
-              <span className="absolute inset-y-0 left-0 w-1/2 animate-[desliza_2.2s_ease-in-out_infinite] bg-texto-2" />
-            </span>
-          </span>
-        </div>
-      </motion.div>
     </section>
   )
 }

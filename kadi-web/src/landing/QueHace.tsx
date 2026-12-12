@@ -9,7 +9,8 @@ import { COLOR_NIVEL } from './mapa/MapaPuntos'
 const TEXTO = '#FFFFFF'
 const TENUE = 'rgb(255 255 255 / 0.28)'
 const MUY_TENUE = 'rgb(255 255 255 / 0.12)'
-const MONO = { fontFamily: 'var(--font-mono)', letterSpacing: '0.06em' }
+const MEDIO = 'rgb(255 255 255 / 0.62)'
+const SANS = { fontFamily: 'var(--font-texto)' }
 
 function Tarjeta({ titulo, texto, ancha = false, indice, children }: {
   titulo: string; texto: string; ancha?: boolean; indice: number; children: ReactNode
@@ -41,7 +42,6 @@ function Pronostico({ top }: { top?: RiesgoProvincia }) {
     <Lienzo vista="0 0 820 200">
       <rect x="560" y="20" width="220" height="160" fill="rgb(255 255 255 / 0.035)" />
       <line x1="560" y1="20" x2="560" y2="180" stroke={TENUE} strokeDasharray="2 4" />
-      <text x="772" y="172" textAnchor="end" fontSize="9" fill={TENUE} style={MONO}>PRONÓSTICO</text>
       {[60, 100, 140].map(y => <line key={y} x1="40" x2="780" y1={y} y2={y} stroke={MUY_TENUE} />)}
       <path d={pasado} fill="none" stroke={TEXTO} strokeWidth="1.6" />
       <path d={futuro} fill="none" stroke={top ? COLOR_NIVEL[top.nivel] : TEXTO} strokeWidth="1.6" strokeDasharray="4 4"
@@ -49,12 +49,14 @@ function Pronostico({ top }: { top?: RiesgoProvincia }) {
       <circle cx="720" cy="46" r="4.5" fill={top ? COLOR_NIVEL[top.nivel] : TEXTO} />
       <circle cx="720" cy="46" r="9" fill="none" stroke={top ? COLOR_NIVEL[top.nivel] : TEXTO} opacity=".35"
         className="animate-[late_2.6s_ease-in-out_infinite]" />
-      <g transform="translate(604,18)">
-        <rect width="92" height="20" rx="2" fill={TEXTO} />
-        <text x="46" y="13.5" textAnchor="middle" fontSize="9.5" fill="#000000" style={MONO}>
-          {top ? `${top.provincia.toUpperCase().slice(0, 7)} ${porcentaje(top.probabilidad)}` : 'PRED'}
-        </text>
-      </g>
+      {top && (
+        <g transform={`translate(${704 - (top.provincia.length * 8.4 + 70)},6)`}>
+          <rect width={top.provincia.length * 8.4 + 70} height="30" rx="15" fill={TEXTO} />
+          <text x={(top.provincia.length * 8.4 + 70) / 2} y="20" textAnchor="middle" fontSize="15" fontWeight="500" fill="#000000" style={SANS}>
+            {top.provincia} {porcentaje(top.probabilidad)}
+          </text>
+        </g>
+      )}
     </Lienzo>
   )
 }
@@ -65,11 +67,10 @@ function Ranking({ filas }: { filas: RiesgoProvincia[] }) {
       {filas.map((r, i) => (
         <g key={r.cod_provincia} transform={`translate(40,${48 + i * 44})`}
           className="transition-transform duration-500 group-hover:translate-x-[6px]" style={{ transitionDelay: `${i * 60}ms` }}>
-          <text y="4" fontSize="10" fill={TENUE} style={MONO}>{String(i + 1).padStart(2, '0')}</text>
-          <text x="28" y="4" fontSize="13" fill={TEXTO} style={{ fontFamily: 'var(--font-texto)' }}>{r.provincia}</text>
-          <line x1="28" x2="320" y1="16" y2="16" stroke={MUY_TENUE} strokeWidth="2" />
-          <line x1="28" x2={28 + 292 * r.probabilidad} y1="16" y2="16" stroke={COLOR_NIVEL[r.nivel]} strokeWidth="2" />
-          <text x="320" y="4" textAnchor="end" fontSize="11" fill={TEXTO} style={MONO}>{porcentaje(r.probabilidad)}</text>
+          <text y="4" fontSize="15" fill={TEXTO} style={SANS}>{r.provincia}</text>
+          <line x1="0" x2="320" y1="17" y2="17" stroke={MUY_TENUE} strokeWidth="2.5" />
+          <line x1="0" x2={320 * r.probabilidad} y1="17" y2="17" stroke={COLOR_NIVEL[r.nivel]} strokeWidth="2.5" />
+          <text x="320" y="4" textAnchor="end" fontSize="15" fontWeight="500" fill={TEXTO} style={SANS}>{porcentaje(r.probabilidad)}</text>
         </g>
       ))}
     </Lienzo>
@@ -85,8 +86,8 @@ function PorQue() {
         const largo = Math.abs(peso) * 300
         return (
           <g key={nombre} transform={`translate(0,${38 + i * 30})`}>
-            <text x={peso > 0 ? 192 : 208} y="4" textAnchor={peso > 0 ? 'end' : 'start'} fontSize="10" fill={TENUE} style={MONO}>
-              {nombre.toUpperCase()}
+            <text x={peso > 0 ? 192 : 208} y="15" textAnchor={peso > 0 ? 'end' : 'start'} fontSize="13" fill={MEDIO} style={SANS}>
+              {nombre}
             </text>
             <rect x={peso > 0 ? 200 : 200 - largo} y="8" width={largo} height="6" fill={peso > 0 ? TEXTO : TENUE}
               className="origin-[200px_11px] scale-x-[0.65] transition-transform duration-700 group-hover:scale-x-100" />
@@ -100,16 +101,16 @@ function PorQue() {
 function Simulador() {
   return (
     <Lienzo>
-      <text x="40" y="58" fontSize="10" fill={TENUE} style={MONO}>LLUVIA DE LA SEMANA</text>
+      <text x="40" y="60" fontSize="14" fill={MEDIO} style={SANS}>Lluvia de la semana</text>
       <line x1="40" x2="360" y1="84" y2="84" stroke={MUY_TENUE} strokeWidth="3" strokeLinecap="round" />
       <g className="transition-transform duration-700 ease-out group-hover:translate-x-[110px]">
         <line x1="40" x2="170" y1="84" y2="84" stroke={TEXTO} strokeWidth="3" strokeLinecap="round" />
         <circle cx="170" cy="84" r="9" fill={TEXTO} />
       </g>
-      <text x="40" y="128" fontSize="10" fill={TENUE} style={MONO}>PROBABILIDAD</text>
-      <text x="40" y="162" fontSize="30" fill={TEXTO} style={MONO}
+      <text x="40" y="128" fontSize="14" fill={MEDIO} style={SANS}>Probabilidad</text>
+      <text x="40" y="166" fontSize="34" fontWeight="500" letterSpacing="-1" fill={TEXTO} style={SANS}
         className="transition-opacity duration-300 group-hover:opacity-0">52 %</text>
-      <text x="40" y="162" fontSize="30" fill="var(--color-riesgo-alto)" style={MONO}
+      <text x="40" y="166" fontSize="34" fontWeight="500" letterSpacing="-1" fill="var(--color-riesgo-alto)" style={SANS}
         className="opacity-0 transition-opacity duration-300 group-hover:opacity-100">71 %</text>
     </Lienzo>
   )
@@ -124,7 +125,6 @@ function Chat({ top }: { top: RiesgoProvincia[] }) {
       <p className="self-end rounded-[14px] rounded-br-[3px] bg-boton px-4 py-2.5 text-fondo">¿Qué provincias tienen más riesgo de dengue?</p>
       <p className="max-w-[85%] rounded-[14px] rounded-bl-[3px] border border-white/10 bg-white/[0.05] px-4 py-2.5 text-texto-2 transition-colors duration-300 group-hover:text-texto">
         {respuesta}
-        <span className="rotulo mt-2 block text-[10px] text-texto-3">Verificada con los datos · modelo local</span>
       </p>
     </div>
   )
@@ -135,13 +135,12 @@ function Alertas({ top }: { top: RiesgoProvincia[] }) {
     <div className="absolute inset-0 flex flex-col justify-center gap-2 px-[10%]">
       {top.slice(0, 3).map((r, i) => (
         <div key={r.cod_provincia} style={{ transitionDelay: `${i * 70}ms` }}
-          className="rotulo flex items-center gap-3 border-b border-white/[0.08] pb-2 text-[10.5px] text-texto-2 transition-transform duration-500 group-hover:translate-y-[-4px] 2xl:text-[12px]">
+          className="flex items-center gap-3 border-b border-white/[0.08] pb-2.5 text-[13.5px] text-texto-2 transition-transform duration-500 group-hover:translate-y-[-4px] 2xl:text-[15.5px]">
           <span className={`size-1.5 rounded-full ${i === 0 ? 'animate-[late_1.6s_ease-in-out_infinite]' : ''}`} style={{ background: COLOR_NIVEL[r.nivel] }} />
           <span className="text-texto">{r.provincia}</span>
           <span className="ml-auto">Dengue · {porcentaje(r.probabilidad)}</span>
         </div>
       ))}
-      <p className="rotulo mt-1 text-[10px] text-texto-3">Kafka → Spark → WebSocket</p>
     </div>
   )
 }
@@ -161,7 +160,7 @@ function Boletin() {
       </g>
       <g transform="translate(236,150)">
         <rect width="40" height="18" rx="2" fill={TEXTO} />
-        <text x="20" y="12.5" textAnchor="middle" fontSize="9" fill="#000000" style={MONO}>PDF</text>
+        <text x="20" y="13" textAnchor="middle" fontSize="10" fontWeight="600" fill="#000000" style={SANS}>PDF</text>
       </g>
     </Lienzo>
   )
@@ -170,14 +169,14 @@ function Boletin() {
 export function Telegram({ top }: { top?: RiesgoProvincia }) {
   return (
     <div className="absolute inset-0 flex flex-col justify-center gap-3 px-[8%] text-[13px] 2xl:text-[15.5px]">
-      <p className="rotulo self-end rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] text-texto-2">/suscribir</p>
+      <p className="self-end rounded-full border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-texto-2">/suscribir</p>
       <div className="max-w-[88%] rounded-[14px] rounded-bl-[3px] border border-white/10 bg-white/[0.05] px-4 py-3 transition-transform duration-500 group-hover:-translate-y-1">
-        <p className="rotulo flex items-center gap-2 text-[10px] text-texto-3">
-          <span className="size-1.5 rounded-full" style={{ background: COLOR_NIVEL[top?.nivel ?? 'alto'] }} /> KADI · Alerta
-        </p>
-        <p className="mt-1.5 text-texto-2">
+        <p className="flex items-center gap-2.5 text-texto-2">
+          <span className="size-2 shrink-0 rounded-full" style={{ background: COLOR_NIVEL[top?.nivel ?? 'alto'] }} />
+          <span>
           {top ? <>Riesgo <span className="text-texto">{top.nivel}</span> de dengue en <span className="text-texto">{top.provincia}</span>: {porcentaje(top.probabilidad)}.</>
             : 'Alerta de riesgo alto.'}
+          </span>
         </p>
       </div>
     </div>

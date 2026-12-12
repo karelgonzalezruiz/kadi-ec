@@ -22,8 +22,8 @@ const ENLACE = 'flex h-10 items-center gap-1.5 text-[15px] transition-colors dur
 const ANCHO = 'mx-auto max-w-[max(1680px,80vw)] px-[clamp(20px,5vw,96px)]'
 
 /** Barra a lo ancho, estilo Autonomix: el logo a la izquierda y, a la derecha, los índices y el dashboard.
- *  No tiene fondo: se funde con «difference», así el logo, los índices y el botón se invierten solos
- *  sobre lo que pasa por debajo. Los menús desplegables viven fuera de esa capa para no invertirse. */
+ *  Como en Autonomix, no tiene fondo y la capa fija se funde con «difference»: el logo, los índices y el botón
+ *  se invierten píxel a píxel sobre lo que pasa por debajo. Los menús desplegables viven fuera de esa capa. */
 export function Barra() {
   const activa = useSeccionActiva(INDICES.map(i => i.id))
   const [menuMovil, setMenuMovil] = useState(false)
@@ -42,8 +42,6 @@ export function Barra() {
 
   return (
     <Menu.Root delayDuration={80} aria-label="Secciones">
-      {/* Velo: lo que sube por debajo se apaga antes de cruzarse con el logo y los índices. */}
-      <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-40 h-28 bg-[linear-gradient(to_bottom,#000_0%,rgb(0_0_0/0.85)_45%,transparent_100%)] 2xl:h-32" />
       <header className="pointer-events-none fixed inset-x-0 top-0 z-50 text-white mix-blend-difference">
         <div className={`${ANCHO} flex h-20 items-center justify-between 2xl:h-24`}>
           <a href="#inicio" aria-label="KADI, ir al inicio" onClick={e => { e.preventDefault(); ir('inicio') }}
@@ -76,9 +74,7 @@ export function Barra() {
               ))}
             </Menu.List>
 
-            <Boton variante="contorno" tamano="chico" href="/dashboard" flecha className="2xl:h-11 2xl:text-[15px] 2xl:[--c:35px]">
-              Ver dashboard
-            </Boton>
+            <Boton tamano="chico" href="/dashboard" flecha>Ver dashboard</Boton>
             <button type="button" aria-label={menuMovil ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={menuMovil}
               onClick={() => setMenuMovil(m => !m)}
               className="-mr-2 grid size-10 place-items-center md:hidden">
@@ -121,13 +117,12 @@ export function Barra() {
 function MenuFases({ alElegir }: { alElegir: (numero: string) => void }) {
   return (
     <div className="cristal-denso animate-[aparece_180ms_var(--ease-salida)] rounded-2xl p-2">
-      <p className="rotulo px-3 pb-1 pt-2 text-[11px] text-texto-3">Cómo funciona, de la gaceta a la alerta</p>
       <ul>
         {FASES.map(f => (
           <li key={f.numero}>
             <Menu.Link href={`#fase-${f.numero}`} onClick={e => { e.preventDefault(); alElegir(f.numero) }}
               className="group flex items-start gap-4 rounded-xl px-3 py-2.5 transition-colors duration-150 hover:bg-white/[0.07]">
-              <span className="rotulo mt-[3px] text-[11px] text-texto-3 group-hover:text-texto-2">{f.numero}</span>
+              <span className="text-[14.5px] tabular-nums text-texto-3 group-hover:text-texto-2 2xl:text-[15.5px]">{f.numero}</span>
               <span>
                 <span className="block text-[14.5px] text-texto 2xl:text-[15.5px]">{f.nombre}</span>
                 <span className="block text-[13px] leading-snug text-texto-2 2xl:text-[14px]">{f.linea}</span>

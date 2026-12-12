@@ -13,33 +13,25 @@ const NIVEL: Record<Nivel, string> = { alto: 'Alto', medio: 'Medio', bajo: 'Bajo
 function Fila({ r, resaltada, alResaltar }: { r: RiesgoProvincia; resaltada: boolean; alResaltar: (c: string | null) => void }) {
   return (
     <li onPointerEnter={() => alResaltar(r.cod_provincia)} onPointerLeave={() => alResaltar(null)}
-      className={`-mx-3 grid grid-cols-[2ch_1fr_auto] items-center gap-x-4 rounded-xl px-3 py-3 transition-colors duration-200 2xl:py-3.5 ${resaltada ? 'bg-white/[0.05]' : ''}`}>
-      <span className="rotulo text-[11px] text-texto-3 2xl:text-[12px]">{String(r.ranking).padStart(2, '0')}</span>
+      className={`-mx-3 grid grid-cols-[1fr_auto] items-center gap-x-6 rounded-xl px-3 py-3 transition-colors duration-200 2xl:py-3.5 ${resaltada ? 'bg-white/[0.05]' : ''}`}>
       <span className="min-w-0">
         <span className="block truncate text-[15px] text-texto 2xl:text-[17px]">{r.provincia}</span>
         <span className="mt-2 block h-[3px] w-full overflow-hidden rounded-full bg-white/[0.07]">
           <span className="block h-full rounded-full" style={{ width: `${Math.max(r.probabilidad * 100, 1.5)}%`, background: COLOR_NIVEL[r.nivel], boxShadow: `0 0 10px ${COLOR_NIVEL[r.nivel]}` }} />
         </span>
       </span>
-      <span className="text-right">
-        <span className="block text-[15px] font-medium tabular-nums text-texto 2xl:text-[17px]">{porcentaje(r.probabilidad)}</span>
-        <span className="rotulo mt-1 flex items-center justify-end gap-1.5 text-[10.5px] text-texto-3 2xl:text-[11.5px]">
-          <span className="size-1.5 rounded-full" style={{ background: COLOR_NIVEL[r.nivel] }} />
-          {NIVEL[r.nivel]}
-        </span>
-      </span>
+      <span className="text-[15px] font-medium tabular-nums text-texto 2xl:text-[17px]">{porcentaje(r.probabilidad)}</span>
     </li>
   )
 }
 
 /** Por qué la primera provincia del ranking está donde está, con sus cifras de la última semana. */
-function Lectura({ r, enfermedad }: { r: RiesgoProvincia | undefined; enfermedad: Enfermedad }) {
+function Lectura({ r }: { r: RiesgoProvincia | undefined }) {
   if (!r) return null
   const sobre = r.casos > r.umbral
   return (
     <div className="tarjeta p-6 sm:col-span-2 lg:col-span-1 2xl:col-span-2 2xl:p-8">
-      <p className="rotulo text-[11px] text-texto-3 2xl:text-[12px]">Lectura · {NOMBRE[enfermedad]}</p>
-      <p className="mt-4 text-[clamp(15px,0.95vw,22px)] leading-relaxed text-texto-2">
+      <p className="text-[clamp(15px,0.95vw,22px)] leading-relaxed text-texto-2">
         <span className="text-texto">{r.provincia}</span> encabeza el ranking con {porcentaje(r.probabilidad)}. En la última
         semana con datos registró <span className="text-texto">{numero(r.casos)} casos</span>, {sobre ? 'por encima' : 'por debajo'} de
         su umbral de brote de {numero(r.umbral)}
@@ -78,16 +70,15 @@ export function EstaSemana() {
                 </button>
               ))}
             </div>
-            <p className="rotulo min-h-[1.5em] text-[12px] text-texto-2 2xl:text-[13px]" aria-live="polite">
-              {sobre ? <>{sobre.provincia} · <span className="text-texto">{porcentaje(sobre.probabilidad)}</span> · {NIVEL[sobre.nivel]}</>
-                : <span className="text-texto-3">Pasa el mouse por una provincia</span>}
+            <p className="min-h-[1.5em] text-[14px] text-texto-2 2xl:text-[16px]" aria-live="polite">
+              {sobre && <>{sobre.provincia} · <span className="text-texto">{porcentaje(sobre.probabilidad)}</span> · {NIVEL[sobre.nivel]}</>}
             </p>
           </div>
           <div className="mt-8">
             <MapaPuntos riesgo={datos.riesgo[enfermedad]} provincias={datos.provincias}
               resaltada={resaltada} alResaltar={setResaltada} />
           </div>
-          <ul className="rotulo mt-6 flex flex-wrap gap-x-6 gap-y-2 text-[11px] text-texto-3 2xl:text-[12px]">
+          <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-[13.5px] text-texto-2 2xl:text-[15px]">
             {([['alto', '50 % o más'], ['medio', '15 a 50 %'], ['bajo', 'menos de 15 %']] as const).map(([n, t]) => (
               <li key={n} className="flex items-center gap-2">
                 <span className="size-2 rounded-full" style={{ background: COLOR_NIVEL[n] }} />
@@ -102,9 +93,6 @@ export function EstaSemana() {
             <div key={e} className={`tarjeta p-6 transition-opacity duration-300 2xl:p-7 ${enfermedad === e ? '' : 'opacity-60 hover:opacity-100'}`}>
               <button type="button" onClick={() => setEnfermedad(e)} className="w-full text-left">
                 <p className="titular text-[clamp(24px,1.7vw,44px)]">{NOMBRE[e]}</p>
-                <p className="rotulo mt-2 text-[11px] text-texto-3 2xl:text-[12px]">
-                  {resumen[e].altos.length} en alto · {resumen[e].medios.length} en medio
-                </p>
               </button>
               <ol className="mt-4">
                 {resumen[e].top(5).map(r => (
@@ -114,7 +102,7 @@ export function EstaSemana() {
               </ol>
             </div>
           ))}
-          <Lectura r={resumen[enfermedad].top(1)[0]} enfermedad={enfermedad} />
+          <Lectura r={resumen[enfermedad].top(1)[0]} />
         </div>
       </div>
     </Seccion>

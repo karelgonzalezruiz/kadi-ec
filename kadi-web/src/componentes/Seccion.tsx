@@ -1,4 +1,7 @@
+import { motion } from 'motion/react'
 import type { ReactNode } from 'react'
+
+const SALIDA = [0.22, 1, 0.36, 1] as const
 
 interface Props {
   id: string
@@ -28,15 +31,21 @@ interface PropsEncabezado {
   className?: string
 }
 
-/** Encabezado de sección: arriba «01 / Nombre» en mono, debajo el título. Sin subtítulo. */
+/** Encabezado de sección: arriba «01 / Nombre» en mono, debajo el título. Sin subtítulo.
+ *  Al entrar en pantalla aparece el rótulo y, tras él, el título sube desde abajo (una sola vez). */
 export function Encabezado({ numero, nombre, children, alinear = 'centro', className = '' }: PropsEncabezado) {
   const centro = alinear === 'centro'
   return (
-    <header className={`${centro ? 'text-center' : ''} ${className}`}>
-      <p className="rotulo text-[11.5px] text-texto-2 2xl:text-[13px]">{numero} / {nombre}</p>
-      <h2 className={`titular mt-5 text-balance text-[clamp(36px,3.6vw,120px)] 2xl:mt-6 ${centro ? 'mx-auto max-w-[15em]' : 'max-w-[11em]'}`}>
+    <motion.header initial="oculto" whileInView="visible" viewport={{ once: true, amount: 0.6 }}
+      className={`${centro ? 'text-center' : ''} ${className}`}>
+      <motion.p className="rotulo text-[11.5px] text-texto-2 2xl:text-[13px]"
+        variants={{ oculto: { opacity: 0, y: 8 }, visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: SALIDA } } }}>
+        {numero} / {nombre}
+      </motion.p>
+      <motion.h2 className={`titular mt-5 text-balance text-[clamp(36px,3.6vw,120px)] 2xl:mt-6 ${centro ? 'mx-auto max-w-[15em]' : 'max-w-[11em]'}`}
+        variants={{ oculto: { opacity: 0, y: 28 }, visible: { opacity: 1, y: 0, transition: { delay: 0.08, duration: 0.9, ease: SALIDA } } }}>
         {children}
-      </h2>
-    </header>
+      </motion.h2>
+    </motion.header>
   )
 }

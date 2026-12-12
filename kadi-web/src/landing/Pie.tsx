@@ -8,7 +8,7 @@ const ENLACE = 'text-texto-2 transition-colors duration-200 hover:text-texto'
 function Columna({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
     <div>
-      <p className="rotulo text-[11px] text-texto-3 2xl:text-[12px]">{titulo}</p>
+      <p className="text-[14.5px] text-texto-3 2xl:text-[16.5px]">{titulo}</p>
       <ul className="mt-5 space-y-3 text-[14.5px] 2xl:text-[16.5px]">{children}</ul>
     </div>
   )
@@ -18,7 +18,7 @@ function Columna({ titulo, children }: { titulo: string; children: ReactNode }) 
 export function Pie() {
   return (
     <footer className="relative overflow-hidden border-t border-white/[0.07] px-[clamp(20px,5vw,96px)] pt-20">
-      <div className="mx-auto grid max-w-[max(1680px,80vw)] grid-cols-2 gap-10 md:grid-cols-5">
+      <div className="mx-auto grid max-w-[max(1680px,80vw)] grid-cols-2 gap-10 md:grid-cols-4">
         <div className="col-span-2">
           <IsotipoMetal className="h-9" />
           <p className="mt-6 max-w-[22em] text-[15px] leading-relaxed text-texto-2 2xl:text-[17px]">
@@ -29,10 +29,6 @@ export function Pie() {
           <li><Link to="/dashboard" className={ENLACE}>Dashboard</Link></li>
           <li><a href="/api/boletin" target="_blank" rel="noreferrer" className={ENLACE}>Boletín semanal</a></li>
           <li><a href="https://t.me/kadi_alertas_bot" target="_blank" rel="noreferrer" className={ENLACE}>Bot de Telegram</a></li>
-        </Columna>
-        <Columna titulo="Datos">
-          <li className="text-texto-2">MSP · Sentinel-1 · CHIRPS</li>
-          <li className="text-texto-2">Open-Meteo · INEC</li>
         </Columna>
         <Columna titulo="Proyecto">
           <li className="text-texto-2">Karel González</li>

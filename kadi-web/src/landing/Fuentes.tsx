@@ -134,7 +134,7 @@ export function Fuentes() {
 
   const prioridad = (
     <div className="rounded-2xl border border-white/10 bg-black/50 p-5 shadow-[inset_0_1px_0_rgb(255_255_255/0.08),0_30px_80px_-30px_rgb(0_0_0)] backdrop-blur-xl 2xl:p-7">
-      <p className="rotulo text-[11px] text-texto-3 2xl:text-[12.5px]">Prioridad de esta semana</p>
+      <p className="text-[15px] font-medium text-texto 2xl:text-[18px]">Prioridad de esta semana</p>
       <ol className="mt-4 space-y-3">
         {resumen?.top(3).map(r => (
           <li key={r.cod_provincia} className="flex items-center gap-3 text-[15px] 2xl:text-[18px]">
@@ -144,7 +144,6 @@ export function Fuentes() {
           </li>
         ))}
       </ol>
-      <p className="mt-5 border-t border-white/[0.08] pt-3 text-[12.5px] text-texto-3 2xl:text-[14px]">Dengue · semana {resumen?.rango}</p>
     </div>
   )
 
@@ -178,8 +177,7 @@ export function Fuentes() {
             </span>
             <span className="min-w-0">
               <span className={`block truncate text-[clamp(13px,0.85vw,21px)] transition-colors duration-500 ${i === activa && !reducido ? 'text-texto' : 'text-texto-2'}`}>{f.nombre}</span>
-              <span className="block truncate text-[clamp(11.5px,0.7vw,17px)] text-texto-3">{f.detalle}</span>
-              <span className="rotulo mt-1 block text-[clamp(9px,0.55vw,13px)] text-texto-3">{f.origen}</span>
+              <span className="mt-0.5 block truncate text-[clamp(13px,0.8vw,19px)] text-texto-2">{f.detalle}</span>
             </span>
           </div>
         ))}
@@ -187,9 +185,6 @@ export function Fuentes() {
         <div className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: pct(CENTRO.x, ANCHO), top: pct(CENTRO.y, ALTO) }}>
           <IsotipoMetal className="w-[clamp(110px,8.4vw,260px)]" />
         </div>
-        <p className="rotulo absolute -translate-x-1/2 text-[clamp(9px,0.6vw,14px)] text-texto-3" style={{ left: pct(CENTRO.x, ANCHO), top: pct(CENTRO.y + 120, ALTO) }}>
-          Spark · MLlib
-        </p>
 
         <div className="absolute -translate-y-1/2" style={{ left: pct(1190, ANCHO), top: pct(CENTRO.y, ALTO), width: pct(360, ANCHO) }}>
           {prioridad}
@@ -203,8 +198,7 @@ export function Fuentes() {
             <span className="rotulo grid size-12 shrink-0 place-items-center rounded-full border border-white/10 text-[9px] text-texto-2">{f.sigla}</span>
             <span>
               <span className="block text-[15px] text-texto">{f.nombre}</span>
-              <span className="block text-[13px] text-texto-3">{f.detalle}</span>
-              <span className="rotulo mt-1 block text-[10.5px] text-texto-3">{f.origen}</span>
+              <span className="block text-[14px] text-texto-2">{f.detalle}</span>
             </span>
           </div>
         ))}

@@ -138,11 +138,6 @@
 @keyframes aparece {
   from { opacity: 0; transform: translateY(-4px) scale(0.98); }
 }
-/* Indicador «Desliza» del hero */
-@keyframes desliza {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(200%); }
-}
 /* Las secciones reciben el foco al navegar con la barra; sin anillo sobre toda la sección. */
 section[tabindex='-1']:focus { outline: none; }
 
