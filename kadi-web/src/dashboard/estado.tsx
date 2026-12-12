@@ -37,7 +37,8 @@ export function ProveedorTablero({ children }: { children: ReactNode }) {
   const navegar = useNavigate()
   const [enfermedad, setEnfermedad] = useState<Enfermedad>('dengue')
   const [horizonte, setHorizonte] = useState<number | null>(null)
-  const [provinciaElegida, setProvincia] = useState<string | null>(null)
+  // ?provincia=09 llega desde el mapa de la landing con la provincia ya elegida
+  const [provinciaElegida, setProvincia] = useState<string | null>(() => new URLSearchParams(location.search).get('provincia'))
   const [resaltadas, setResaltadas] = useState<string[]>([])
   const [chat, setChat] = useState<{ abierto: boolean; pregunta: string | null }>({ abierto: false, pregunta: null })
   const riesgo = useConsulta<RiesgoProvincia[]>(rutaRiesgo(enfermedad, horizonte))

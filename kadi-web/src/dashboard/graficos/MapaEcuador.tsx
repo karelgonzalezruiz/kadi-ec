@@ -42,13 +42,15 @@ interface Props {
   alElegir: (cod: string | null) => void
   alAbrir: (cod: string) => void
   resaltadas: string[]
+  /** Rótulo «Galápagos» sobre el recuadro de las islas (la landing lo omite) */
+  rotuloIslas?: boolean
 }
 
 /**
  * Mapa real de las 24 provincias: el color dice el nivel y la intensidad la probabilidad. Al pasar el mouse muestra
  * un tooltip de cristal; al hacer clic se acerca a la provincia. Galápagos va en un recuadro arriba a la izquierda.
  */
-export function MapaEcuador({ geo, riesgo, hover, setHover, seleccion, alElegir, alAbrir, resaltadas }: Props) {
+export function MapaEcuador({ geo, riesgo, hover, setHover, seleccion, alElegir, alAbrir, resaltadas, rotuloIslas = true }: Props) {
   const caja = useRef<HTMLDivElement>(null)
   const { ancho, alto } = useTamano(caja)
   const reducido = useReducedMotion()
@@ -133,9 +135,11 @@ export function MapaEcuador({ geo, riesgo, hover, setHover, seleccion, alElegir,
           <g>
             <rect x={dibujo.recuadro.x} y={dibujo.recuadro.y} width={dibujo.recuadro.ancho} height={dibujo.recuadro.alto} rx={12}
               fill="rgb(255 255 255 / 0.025)" stroke="rgb(255 255 255 / 0.1)" />
-            <text x={dibujo.recuadro.x + 12} y={dibujo.recuadro.y + 15} className="mono fill-tinta-3 text-[10px] uppercase tracking-[0.08em]">
-              Galápagos
-            </text>
+            {rotuloIslas && (
+              <text x={dibujo.recuadro.x + 12} y={dibujo.recuadro.y + 15} className="mono fill-tinta-3 text-[10px] uppercase tracking-[0.08em]">
+                Galápagos
+              </text>
+            )}
             <clipPath id={recorte}>
               <rect x={dibujo.recuadro.x} y={dibujo.recuadro.y} width={dibujo.recuadro.ancho} height={dibujo.recuadro.alto} rx={12} />
             </clipPath>

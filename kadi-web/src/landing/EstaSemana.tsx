@@ -1,11 +1,13 @@
 import { motion } from 'motion/react'
 import { useState } from 'react'
+import { useNavigate } from 'react-router'
 import { Encabezado, Seccion } from '../componentes/Seccion'
+import { MapaEcuador } from '../dashboard/graficos/MapaEcuador'
+import { COLOR_NIVEL } from '../dashboard/graficos/util'
 import { useDatosLanding } from '../datos/api'
 import { numero, porcentaje } from '../datos/formato'
 import { resumenSemana } from '../datos/resumen'
 import type { Enfermedad, Nivel, RiesgoProvincia } from '../datos/tipos'
-import { COLOR_NIVEL, MapaPuntos } from './mapa/MapaPuntos'
 
 const NOMBRE: Record<Enfermedad, string> = { dengue: 'Dengue', leptospirosis: 'Leptospirosis' }
 const NIVEL: Record<Nivel, string> = { alto: 'Alto', medio: 'Medio', bajo: 'Bajo' }
@@ -30,7 +32,7 @@ function Lectura({ r }: { r: RiesgoProvincia | undefined }) {
   if (!r) return null
   const sobre = r.casos > r.umbral
   return (
-    <div className="tarjeta p-6 sm:col-span-2 lg:col-span-1 2xl:col-span-2 2xl:p-8">
+    <div className="tarjeta p-6 sm:col-span-2 2xl:p-8">
       <p className="text-[clamp(15px,0.95vw,22px)] leading-relaxed text-texto-2">
         <span className="text-texto">{r.provincia}</span> encabeza el ranking con {porcentaje(r.probabilidad)}. En la última
         semana con datos registró <span className="text-texto">{numero(r.casos)} casos</span>, {sobre ? 'por encima' : 'por debajo'} de
@@ -41,26 +43,29 @@ function Lectura({ r }: { r: RiesgoProvincia | undefined }) {
   )
 }
 
-/** El mapa de puntos de Ecuador con el riesgo pronosticado y las cinco provincias más altas de cada enfermedad. */
+/** El mapa del dashboard con el riesgo pronosticado y las cinco provincias más altas de cada enfermedad.
+ *  El mapa toma la altura de la columna derecha: las dos tarjetas de ranking más la lectura. */
 export function EstaSemana() {
   const datos = useDatosLanding()
+  const navegar = useNavigate()
   const [enfermedad, setEnfermedad] = useState<Enfermedad>('dengue')
   const [resaltada, setResaltada] = useState<string | null>(null)
+  const [elegida, setElegida] = useState<string | null>(null)
   if (!datos) return <div id="esta-semana" className="min-h-dvh" />
 
   const resumen = { dengue: resumenSemana(datos.riesgo.dengue), leptospirosis: resumenSemana(datos.riesgo.leptospirosis) }
-  const sobre = resaltada && datos.riesgo[enfermedad].find(r => r.cod_provincia === resaltada)
+  const cambiar = (e: Enfermedad) => { setEnfermedad(e); setElegida(null) }
 
   return (
     <Seccion id="esta-semana">
       <Encabezado numero="01" nombre="Esta semana">Ecuador, provincia por provincia</Encabezado>
 
       <div className="mt-14 grid grid-cols-1 gap-5 lg:grid-cols-12 2xl:gap-6">
-        <div className="tarjeta p-6 lg:col-span-7 2xl:p-8">
+        <div className="tarjeta flex flex-col p-6 lg:col-span-7 2xl:p-8">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.07] pb-5">
             <div role="tablist" aria-label="Enfermedad" className="isolate flex gap-1 rounded-full border border-white/[0.08] bg-white/[0.03] p-1">
               {(['dengue', 'leptospirosis'] as const).map(e => (
-                <button key={e} role="tab" type="button" aria-selected={enfermedad === e} onClick={() => setEnfermedad(e)}
+                <button key={e} role="tab" type="button" aria-selected={enfermedad === e} onClick={() => cambiar(e)}
                   className={`relative h-8 rounded-full px-4 text-[13px] font-medium transition-colors duration-200 2xl:h-9 2xl:text-[14px] ${enfermedad === e ? 'text-black' : 'text-texto-2 hover:text-texto'}`}>
                   {enfermedad === e && (
                     <motion.span layoutId="pestana-enfermedad" className="absolute inset-0 -z-10 rounded-full bg-white"
@@ -70,28 +75,26 @@ export function EstaSemana() {
                 </button>
               ))}
             </div>
-            <p className="min-h-[1.5em] text-[14px] text-texto-2 2xl:text-[16px]" aria-live="polite">
-              {sobre && <>{sobre.provincia} · <span className="text-texto">{porcentaje(sobre.probabilidad)}</span> · {NIVEL[sobre.nivel]}</>}
-            </p>
+            <ul className="flex flex-wrap gap-x-5 gap-y-2 text-[13.5px] text-texto-2 2xl:text-[15px]">
+              {([['alto', '50 % o más'], ['medio', '15 a 50 %'], ['bajo', 'menos de 15 %']] as const).map(([n, t]) => (
+                <li key={n} className="flex items-center gap-2">
+                  <span className="size-2 rounded-full" style={{ background: COLOR_NIVEL[n] }} />
+                  {NIVEL[n]} · {t}
+                </li>
+              ))}
+            </ul>
           </div>
-          <div className="mt-8">
-            <MapaPuntos riesgo={datos.riesgo[enfermedad]} provincias={datos.provincias}
-              resaltada={resaltada} alResaltar={setResaltada} />
+          <div className="mt-5 h-[26rem] lg:h-auto lg:min-h-0 lg:flex-1">
+            <MapaEcuador geo={datos.provincias} riesgo={datos.riesgo[enfermedad]} hover={resaltada} setHover={setResaltada}
+              seleccion={elegida} alElegir={setElegida} resaltadas={[]} rotuloIslas={false}
+              alAbrir={cod => navegar(`/dashboard/provincia?provincia=${cod}`)} />
           </div>
-          <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-[13.5px] text-texto-2 2xl:text-[15px]">
-            {([['alto', '50 % o más'], ['medio', '15 a 50 %'], ['bajo', 'menos de 15 %']] as const).map(([n, t]) => (
-              <li key={n} className="flex items-center gap-2">
-                <span className="size-2 rounded-full" style={{ background: COLOR_NIVEL[n] }} />
-                {NIVEL[n]} · {t}
-              </li>
-            ))}
-          </ul>
         </div>
 
-        <div className="grid grid-cols-1 content-start gap-5 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-1 2xl:grid-cols-2 2xl:gap-6">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:col-span-5 2xl:gap-6">
           {(['dengue', 'leptospirosis'] as const).map(e => (
             <div key={e} className={`tarjeta p-6 transition-opacity duration-300 2xl:p-7 ${enfermedad === e ? '' : 'opacity-60 hover:opacity-100'}`}>
-              <button type="button" onClick={() => setEnfermedad(e)} className="w-full text-left">
+              <button type="button" onClick={() => cambiar(e)} className="w-full text-left">
                 <p className="titular text-[clamp(24px,1.7vw,44px)]">{NOMBRE[e]}</p>
               </button>
               <ol className="mt-4">

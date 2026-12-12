@@ -33,7 +33,7 @@ export function Pie() {
         <Columna titulo="Proyecto">
           <li className="text-texto-2">Karel González</li>
           <li className="text-texto-2">Juan Diego Sotomayor</li>
-          <li className="text-texto-3">UEES · Procesamiento Masivo de Datos · 2026</li>
+          <li className="text-texto-3">UEES · Procesamiento Masivo de Datos</li>
           <li><a href="https://github.com/karelgonzalezruiz/kadi-ec" target="_blank" rel="noreferrer" className={ENLACE}>Código en GitHub ↗</a></li>
         </Columna>
       </div>

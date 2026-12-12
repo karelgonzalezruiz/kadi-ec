@@ -5,7 +5,7 @@ import { Encabezado, Seccion } from '../componentes/Seccion'
 import { useDatosLanding } from '../datos/api'
 import { porcentaje } from '../datos/formato'
 import { resumenSemana } from '../datos/resumen'
-import { COLOR_NIVEL } from './mapa/MapaPuntos'
+import { COLOR_NIVEL } from '../dashboard/graficos/util'
 
 /** Qué es cada fuente y quién la produce. */
 const FUENTES = [
@@ -22,9 +22,17 @@ const ALTO = 700
 const FILAS = [110, 230, 350, 470, 590]
 const INICIO = 500
 const CENTRO = { x: 880, y: 350 }
-const ENTRADAS = FILAS.map(y => `M${INICIO},${y} C${INICIO + 200},${y} ${CENTRO.x - 230},${CENTRO.y} ${CENTRO.x - 95},${CENTRO.y}`)
-const SALIDA = `M${CENTRO.x + 120},${CENTRO.y} C${CENTRO.x + 200},${CENTRO.y} ${CENTRO.x + 230},${CENTRO.y} 1180,${CENTRO.y}`
-const ORBITAS = [{ rx: 190, ry: 62, giro: -16, periodo: 11 }, { rx: 165, ry: 50, giro: 22, periodo: 8 }]
+/** El contenedor de la K: un cuadrado de LADO unidades con puertos de entrada a la izquierda y de salida a la derecha. */
+const LADO = 250
+const IZQ = CENTRO.x - LADO / 2 - 10
+const DER = CENTRO.x + LADO / 2 + 10
+const DESTINO = 1180
+const PUERTOS = FILAS.map((_, i) => CENTRO.y + (i - 2) * 36)
+const ENTRADAS = FILAS.map((y, i) => `M${INICIO},${y} C${INICIO + 160},${y} ${IZQ - 150},${PUERTOS[i]} ${IZQ},${PUERTOS[i]}`)
+const SALIDAS = [-1, 0, 1].map(k => {
+  const y = CENTRO.y + k * 36
+  return `M${DER},${y} C${DER + 80},${y} ${DESTINO - 70},${CENTRO.y} ${DESTINO},${CENTRO.y}`
+})
 
 const pct = (v: number, total: number) => `${(v / total) * 100}%`
 
@@ -41,17 +49,7 @@ function muestrear(d: string, n = 220): Muestra {
   })
 }
 
-function elipse({ rx, ry, giro }: (typeof ORBITAS)[number], n = 240): Muestra {
-  const a = (giro * Math.PI) / 180
-  return Array.from({ length: n + 1 }, (_, i) => {
-    const t = (i / n) * Math.PI * 2
-    const x = rx * Math.cos(t)
-    const y = ry * Math.sin(t)
-    return [CENTRO.x + x * Math.cos(a) - y * Math.sin(a), CENTRO.y + x * Math.sin(a) + y * Math.cos(a)]
-  })
-}
-
-/** Partículas que viajan por las curvas hacia la K y salen hacia la tarjeta de prioridad. Se pausan fuera de pantalla. */
+/** Partículas que viajan por las curvas hacia el contenedor y salen hacia la tarjeta de prioridad. Se pausan fuera de pantalla. */
 function Particulas({ activa }: { activa: number }) {
   const lienzo = useRef<HTMLCanvasElement>(null)
   const activaRef = useRef(activa)
@@ -63,8 +61,7 @@ function Particulas({ activa }: { activa: number }) {
     const ctx = canvas.getContext('2d')
     if (!ctx) return
     const entradas = ENTRADAS.map(d => muestrear(d))
-    const salida = muestrear(SALIDA)
-    const orbitas = ORBITAS.map(o => elipse(o))
+    const salidas = SALIDAS.map(d => muestrear(d, 160))
     let cuadro = 0
     let visible = false
 
@@ -97,11 +94,12 @@ function Particulas({ activa }: { activa: number }) {
           punto(m, t, fuerte ? 3.4 : 2.4, (fuerte ? 0.95 : 0.45) * Math.sin(Math.PI * t))
         }
       })
-      for (let k = 0; k < 3; k++) {
-        const t = (s / 2.6 + k / 3) % 1
-        punto(salida, t, 3, 0.9 * Math.sin(Math.PI * t))
-      }
-      orbitas.forEach((m, i) => punto(m, (s / ORBITAS[i].periodo + i * 0.5) % 1, 2.6, 0.8))
+      salidas.forEach((m, i) => {
+        for (let k = 0; k < 2; k++) {
+          const t = (s / 2.4 + k / 2 + i * 0.21) % 1
+          punto(m, t, i === 1 ? 3 : 2.4, (i === 1 ? 0.9 : 0.6) * Math.sin(Math.PI * t))
+        }
+      })
       if (visible) cuadro = requestAnimationFrame(dibujar)
     }
 
@@ -119,7 +117,23 @@ function Particulas({ activa }: { activa: number }) {
   return <canvas ref={lienzo} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />
 }
 
-/** Cinco fuentes entran, una prioridad sale: el diagrama de convergencia en la K. */
+/** La K dentro de su contenedor, como el ícono de Sypnase: superficie de metal oscuro y un haz de luz que recorre el borde. */
+function Contenedor({ className = '' }: { className?: string }) {
+  const reducido = useReducedMotion()
+  return (
+    <div className={`relative aspect-square overflow-hidden rounded-[26%] p-px shadow-[0_40px_90px_-30px_rgb(0_0_0),0_0_70px_-10px_rgb(255_255_255/0.08)] ${className}`}>
+      <div aria-hidden className="absolute inset-0 bg-white/[0.12]" />
+      <motion.div aria-hidden className="absolute -inset-1/2 bg-[conic-gradient(from_0deg,transparent_0deg,transparent_250deg,rgb(255_255_255/0.85)_330deg,transparent_360deg)]"
+        animate={reducido ? undefined : { rotate: 360 }} transition={{ duration: 6, ease: 'linear', repeat: Infinity }} />
+      <div className="relative grid size-full place-items-center rounded-[calc(26%-1px)] bg-[linear-gradient(180deg,#2c2c2c,#161616_60%,#101010)] shadow-[inset_0_1px_0_rgb(255_255_255/0.14),inset_0_-12px_30px_rgb(0_0_0/0.5)]">
+        <div aria-hidden className="absolute inset-0 rounded-[inherit] bg-[radial-gradient(60%_50%_at_50%_0%,rgb(255_255_255/0.09),transparent)]" />
+        <IsotipoMetal className="relative w-[54%] drop-shadow-[0_6px_14px_rgb(0_0_0/0.7)]" />
+      </div>
+    </div>
+  )
+}
+
+/** Cinco fuentes entran, una prioridad sale: el diagrama de convergencia en el contenedor de la K. */
 export function Fuentes() {
   const datos = useDatosLanding()
   const reducido = useReducedMotion()
@@ -157,15 +171,17 @@ export function Fuentes() {
         <div aria-hidden className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(30%_50%_at_50%_50%,rgb(255_255_255/0.06),transparent_70%)]" />
         <svg viewBox={`0 0 ${ANCHO} ${ALTO}`} className="absolute inset-0 h-full w-full" aria-hidden>
           {ENTRADAS.map((d, i) => (
-            <path key={d} d={d} fill="none" stroke="#FFFFFF" strokeWidth="1.2"
-              style={{ opacity: reducido || i === activa ? 0.55 : 0.18, transition: 'opacity 600ms' }} />
+            <path key={d} d={d} fill="none" stroke="#FFFFFF" strokeWidth="1.3" strokeDasharray="3 6" strokeLinecap="round"
+              style={{ opacity: reducido || i === activa ? 0.6 : 0.2, transition: 'opacity 600ms' }} />
           ))}
           {FILAS.map(y => <circle key={y} cx={INICIO} cy={y} r="3.5" fill="#FFFFFF" opacity=".5" />)}
-          <path d={SALIDA} fill="none" stroke="#FFFFFF" strokeWidth="1.2" opacity=".45" />
-          {ORBITAS.map(o => (
-            <ellipse key={o.rx} cx={CENTRO.x} cy={CENTRO.y} rx={o.rx} ry={o.ry} fill="none" stroke="#FFFFFF"
-              strokeOpacity=".16" strokeDasharray="2 5" transform={`rotate(${o.giro} ${CENTRO.x} ${CENTRO.y})`} />
+          {SALIDAS.map(d => <path key={d} d={d} fill="none" stroke="#FFFFFF" strokeWidth="1.3" strokeDasharray="3 6" strokeLinecap="round" opacity=".4" />)}
+          {/* Puertos: por donde el contenedor recibe y por donde envía */}
+          {PUERTOS.map((y, i) => (
+            <rect key={y} x={IZQ - 3} y={y - 3} width="6" height="6" rx="1.5" fill="#FFFFFF"
+              style={{ opacity: reducido || i === activa ? 0.9 : 0.35, transition: 'opacity 600ms' }} />
           ))}
+          {[-1, 0, 1].map(k => <rect key={k} x={DER - 3} y={CENTRO.y + k * 36 - 3} width="6" height="6" rx="1.5" fill="#FFFFFF" opacity=".7" />)}
         </svg>
         {!reducido && <Particulas activa={activa} />}
 
@@ -182,11 +198,11 @@ export function Fuentes() {
           </div>
         ))}
 
-        <div className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: pct(CENTRO.x, ANCHO), top: pct(CENTRO.y, ALTO) }}>
-          <IsotipoMetal className="w-[clamp(110px,8.4vw,260px)]" />
+        <div className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: pct(CENTRO.x, ANCHO), top: pct(CENTRO.y, ALTO), width: pct(LADO, ANCHO) }}>
+          <Contenedor />
         </div>
 
-        <div className="absolute -translate-y-1/2" style={{ left: pct(1190, ANCHO), top: pct(CENTRO.y, ALTO), width: pct(360, ANCHO) }}>
+        <div className="absolute -translate-y-1/2" style={{ left: pct(DESTINO + 10, ANCHO), top: pct(CENTRO.y, ALTO), width: pct(360, ANCHO) }}>
           {prioridad}
         </div>
       </motion.div>
@@ -202,7 +218,7 @@ export function Fuentes() {
             </span>
           </div>
         ))}
-        <div className="flex justify-center py-6"><IsotipoMetal className="w-24" /></div>
+        <div className="flex justify-center py-6"><Contenedor className="w-32" /></div>
         {prioridad}
       </div>
     </Seccion>

@@ -4,7 +4,7 @@ import { Encabezado, Seccion } from '../componentes/Seccion'
 import { useDatosLanding } from '../datos/api'
 import { porcentaje } from '../datos/formato'
 import type { RiesgoProvincia } from '../datos/tipos'
-import { COLOR_NIVEL } from './mapa/MapaPuntos'
+import { COLOR_NIVEL } from '../dashboard/graficos/util'
 
 const TEXTO = '#FFFFFF'
 const TENUE = 'rgb(255 255 255 / 0.28)'

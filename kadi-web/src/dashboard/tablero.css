@@ -20,15 +20,6 @@ html:has(.tablero) {
   .tablero { --panel: calc(100vw - 1.5rem); }
 }
 
-.cifra {
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
-}
-.mono {
-  font-family: var(--font-geist-mono);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
-}
 
 /* Panel principal */
 .vidrio-panel {
@@ -42,21 +33,6 @@ html:has(.tablero) {
     0 0 0 1px rgb(0 0 0 / 0.6);
 }
 
-/* Riel, cabecera y paneles flotantes */
-.vidrio {
-  background: rgb(18 18 18 / 0.72);
-  backdrop-filter: blur(20px) saturate(140%);
-  -webkit-backdrop-filter: blur(20px) saturate(140%);
-  border: 1px solid rgb(255 255 255 / 0.09);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 20px 60px -20px rgb(0 0 0 / 0.9);
-}
-.vidrio-denso {
-  background: rgb(14 14 14 / 0.94);
-  backdrop-filter: blur(28px) saturate(140%);
-  -webkit-backdrop-filter: blur(28px) saturate(140%);
-  border: 1px solid rgb(255 255 255 / 0.1);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 30px 80px -20px rgb(0 0 0 / 0.95);
-}
 
 /* Barra de desplazamiento discreta */
 .tablero ::-webkit-scrollbar { width: 10px; height: 10px; }
