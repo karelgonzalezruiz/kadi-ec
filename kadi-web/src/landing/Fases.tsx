@@ -3,16 +3,17 @@ import { useRef, useState } from 'react'
 import { irA } from '../componentes/desplazamiento'
 import { Encabezado } from '../componentes/Seccion'
 import { FASES } from './contenidoFases'
-import { LOGOS } from './logos'
 import { ANCLAS, aPantalla, LADO, PlacaIsometrica } from './PlacaIsometrica'
 
-const CENTRO_X = 300
+const CENTRO_X = 440
 const CENTRO_Y = 390
 /** Cuánto suben las capas que están por encima de la activa, para dejarla a la vista. */
 const APERTURA = 150
-const ETIQUETA_X = 640
 const SALIDA = [0.22, 1, 0.36, 1] as const
-
+/** Pendiente de los bordes de la placa en pantalla (30°): las líneas guía la siguen para quedar en la misma perspectiva. */
+const PENDIENTE = Math.tan(Math.PI / 6)
+/** Cada línea sube en vertical desde el logo y luego sigue la perspectiva hasta su etiqueta: [subida, avance]. */
+const TRAMOS: [number, number][] = [[64, 168], [40, 152]]
 
 function Capa({ indice, separacion, activa, abierta }: { indice: number; separacion: MotionValue<number>; activa: boolean; abierta: boolean }) {
   // La fase 01 queda abajo y la 05 arriba: el dato sube de la gaceta al dashboard.
@@ -26,31 +27,34 @@ function Capa({ indice, separacion, activa, abierta }: { indice: number; separac
   )
 }
 
-/** Las dos tecnologías de la capa activa: cada línea sale de la pieza que la representa sobre la placa. */
+/**
+ * Las dos tecnologías de la capa activa, como en Griffin: cada etiqueta lleva su punto de color y una línea recta
+ * que sigue la perspectiva de la placa y baja en vertical hasta el logo. La primera va a la izquierda y la segunda a la derecha.
+ */
 function Etiquetas({ indice, separacion }: { indice: number; separacion: number }) {
   const fase = FASES[indice]
   const yPlaca = CENTRO_Y + APERTURA / 2 + (2 - indice) * separacion - 16
-  // La etiqueta de arriba va con la pieza que queda más arriba en pantalla, para que las líneas no se crucen.
-  const filas = fase.tecnologias
-    .map((t, k) => { const [ax, ay] = aPantalla(...ANCLAS[indice][k]); return { t, x0: CENTRO_X + ax, y0: yPlaca + ay } })
-    .sort((a, b) => a.y0 - b.y0)
   return (
     <motion.g key={indice} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }}>
-      {filas.map(({ t, x0, y0 }, k) => {
-        const y1 = yPlaca - 56 + k * 64
+      {fase.tecnologias.map((t, k) => {
+        const [ax, ay] = aPantalla(...ANCLAS[k])
+        const x0 = CENTRO_X + ax
+        const y0 = yPlaca + ay
+        const [subida, avance] = TRAMOS[k]
+        const lado = k === 0 ? -1 : 1
+        const codo = y0 - subida
+        const fx = x0 + lado * avance
+        const fy = codo - avance * PENDIENTE
+        const ancho = t.nombre.length * 8.9
+        // Punto de color antes del texto, como en Griffin; a la izquierda el texto termina donde empieza la línea.
+        const xTexto = k === 0 ? fx - 12 - ancho : fx + 26
         return (
           <g key={t.nombre}>
-            <circle cx={x0} cy={y0} r="9" fill="none" stroke={fase.color} strokeOpacity=".45" />
-            <circle cx={x0} cy={y0} r="4" fill={fase.color} />
-            <motion.path d={`M${x0},${y0} L${ETIQUETA_X - 40},${y1} H${ETIQUETA_X - 8}`} fill="none" stroke="#FFFFFF" strokeOpacity=".45"
-              initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ delay: 0.1 + k * 0.08, duration: 0.5, ease: SALIDA }} />
-            <motion.g initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3 + k * 0.08, duration: 0.4 }}>
-              <g transform={`translate(${ETIQUETA_X},${y1 - 9}) scale(${18 / 24})`}>
-                {t.logo === 'pdf'
-                  ? <path d={LOGOS.pdf} fill="none" stroke="#FFFFFF" strokeWidth="1.8" strokeLinejoin="round" />
-                  : <path d={LOGOS[t.logo]} fill="#FFFFFF" />}
-              </g>
-              <text x={ETIQUETA_X + 28} y={y1 + 5.5} fontSize="16" fill="#FFFFFF" style={{ fontFamily: 'var(--font-texto)' }}>{t.nombre}</text>
+            <motion.path d={`M${fx},${fy} L${x0},${codo} V${y0}`} fill="none" stroke="#FFFFFF" strokeOpacity=".5"
+              initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ delay: 0.1 + k * 0.1, duration: 0.6, ease: SALIDA }} />
+            <motion.g initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 + k * 0.1, duration: 0.4 }}>
+              <circle cx={xTexto - 14} cy={fy} r="4.5" fill={fase.color} />
+              <text x={xTexto} y={fy + 5.5} fontSize="16" fill="#FFFFFF" style={{ fontFamily: 'var(--font-texto)' }}>{t.nombre}</text>
             </motion.g>
           </g>
         )

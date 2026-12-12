@@ -123,6 +123,20 @@ export function MapaEcuador({ geo, riesgo, hover, setHover, seleccion, alElegir,
     )
   })
 
+  // Contorno completo de la provincia activa y de las resaltadas, dibujado encima de todas: si no, las vecinas
+  // (pintadas después) tapan los tramos de borde que comparten y la provincia queda con el contorno a medias.
+  const contorno = (esIsla: boolean) => dibujo?.formas
+    .filter(x => x.esIsla === esIsla)
+    .map(({ f, d }) => {
+      const cod = f.properties.cod_provincia
+      const activa = hover === cod || seleccion === cod
+      if (!activa && !resaltadas.includes(cod)) return null
+      return (
+        <path key={cod} d={d} fill="none" stroke="#fff" strokeWidth={activa ? 2 : 1.6} vectorEffect="non-scaling-stroke"
+          strokeLinejoin="round" pointerEvents="none" className={!activa ? 'motion-safe:animate-pulse' : undefined} />
+      )
+    })
+
   return (
     <div ref={caja} className="relative h-full min-h-[22rem] w-full overflow-hidden rounded-[1rem]" onPointerMove={mover} onPointerLeave={() => setPuntero(null)}>
       {/* Retícula muy tenue, como un mapa náutico */}
@@ -131,6 +145,7 @@ export function MapaEcuador({ geo, riesgo, hover, setHover, seleccion, alElegir,
         <svg width={ancho} height={alto} className="relative block" role="group" aria-label="Mapa de riesgo por provincia">
           <motion.g style={{ originX: 0, originY: 0 }} animate={zoom} transition={reducido ? { duration: 0 } : { type: 'spring', duration: 0.9, bounce: 0.1 }}>
             {pintar(false)}
+            {contorno(false)}
           </motion.g>
           <g>
             <rect x={dibujo.recuadro.x} y={dibujo.recuadro.y} width={dibujo.recuadro.ancho} height={dibujo.recuadro.alto} rx={12}
@@ -143,7 +158,7 @@ export function MapaEcuador({ geo, riesgo, hover, setHover, seleccion, alElegir,
             <clipPath id={recorte}>
               <rect x={dibujo.recuadro.x} y={dibujo.recuadro.y} width={dibujo.recuadro.ancho} height={dibujo.recuadro.alto} rx={12} />
             </clipPath>
-            <g clipPath={`url(#${recorte})`}>{pintar(true)}</g>
+            <g clipPath={`url(#${recorte})`}>{pintar(true)}{contorno(true)}</g>
           </g>
         </svg>
       )}
