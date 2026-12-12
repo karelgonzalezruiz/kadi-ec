@@ -1,6 +1,6 @@
 import { type GeoPermissibleObjects, geoArea, geoMercator, geoPath } from 'd3-geo'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { type PointerEvent, useMemo, useRef, useState } from 'react'
+import { type PointerEvent, useId, useMemo, useRef, useState } from 'react'
 import { numero, porcentaje } from '../../datos/formato'
 import type { ProvinciasGeo, RiesgoProvincia } from '../datos/tipos'
 import { COLOR_NIVEL, NOMBRE_NIVEL, NOMBRE_REGION, useTamano } from './util'
@@ -40,6 +40,7 @@ export function MapaEcuador({ geo, riesgo, hover, setHover, seleccion, alElegir,
   const { ancho, alto } = useTamano(caja)
   const reducido = useReducedMotion()
   const [puntero, setPuntero] = useState<{ x: number; y: number } | null>(null)
+  const recorte = `islas${useId().replace(/[^a-zA-Z0-9]/g, '')}`
 
   const porCod = useMemo(() => new Map(riesgo.map(r => [r.cod_provincia, r])), [riesgo])
   const rasgos = useMemo(() => geo.features.map(enSentidoD3), [geo])
@@ -53,10 +54,11 @@ export function MapaEcuador({ geo, riesgo, hover, setHover, seleccion, alElegir,
       [[ancho * 0.2, margen], [ancho - margen, alto - margen]],
       { type: 'FeatureCollection', features: continente } as unknown as GeoPermissibleObjects)
     const camino = geoPath(proyeccion)
-    const recuadro = { x: 14, y: 14, ancho: Math.max(110, ancho * 0.24), alto: Math.max(80, alto * 0.2) }
+    const recuadro = { x: 14, y: 14, ancho: Math.max(150, ancho * 0.27), alto: Math.max(120, alto * 0.27) }
+    // Encuadre de las islas principales (Darwin y Wolf, muy al norte, quedan recortadas)
     const proyIslas = islas && geoMercator().fitExtent(
-      [[recuadro.x + 12, recuadro.y + 22], [recuadro.x + recuadro.ancho - 12, recuadro.y + recuadro.alto - 10]],
-      islas as unknown as GeoPermissibleObjects)
+      [[recuadro.x + 8, recuadro.y + 24], [recuadro.x + recuadro.ancho - 8, recuadro.y + recuadro.alto - 6]],
+      { type: 'MultiPoint', coordinates: [[-91.7, -1.42], [-89.22, 0.62]] } as unknown as GeoPermissibleObjects)
     const caminoIslas = proyIslas ? geoPath(proyIslas) : null
     const formas = rasgos.map(f => {
       const esIsla = f.properties.cod_provincia === GALAPAGOS
@@ -121,7 +123,10 @@ export function MapaEcuador({ geo, riesgo, hover, setHover, seleccion, alElegir,
             <text x={dibujo.recuadro.x + 12} y={dibujo.recuadro.y + 15} className="mono fill-tinta-3 text-[10px] uppercase tracking-[0.08em]">
               Galápagos
             </text>
-            {pintar(true)}
+            <clipPath id={recorte}>
+              <rect x={dibujo.recuadro.x} y={dibujo.recuadro.y} width={dibujo.recuadro.ancho} height={dibujo.recuadro.alto} rx={12} />
+            </clipPath>
+            <g clipPath={`url(#${recorte})`}>{pintar(true)}</g>
           </g>
         </svg>
       )}

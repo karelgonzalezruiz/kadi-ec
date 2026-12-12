@@ -78,3 +78,57 @@ export interface RespuestaChat {
   verificada: boolean
   modelo: string
 }
+
+/** Fila de /api/metricas (una por enfermedad, horizonte, modelo y conjunto). */
+export interface MetricaModelo {
+  enfermedad: Enfermedad
+  horizonte: number
+  modelo: string
+  conjunto: 'prueba' | 'validacion'
+  ganador: boolean
+  umbral: number
+  recall: number
+  precision: number
+  f1: number
+  f2: number
+  auc_roc: number
+  auc_pr: number
+  vp: number
+  fp: number
+  fn: number
+  vn: number
+  tasa_alertas: number
+  episodios: number
+  detectados: number
+  anticipacion_semanas: number | null
+  configuracion: string | null
+  precision_alto: number | null
+}
+
+export interface PuntoCurva { umbral: number; fpr: number; recall: number; precision: number }
+
+export interface ConjuntoCurvas {
+  conjunto: 'prueba' | 'validacion'
+  desde: number
+  hasta: number
+  positivos: number
+  negativos: number
+  prevalencia: number
+  auc_roc: number
+  auc_pr: number
+  operacion: PuntoCurva
+  puntos: PuntoCurva[]
+}
+
+export interface Curvas { enfermedad: Enfermedad; horizonte: number; modelo: string; umbral: number; conjuntos: ConjuntoCurvas[] }
+
+export interface Simulacion {
+  observado: Explicacion
+  simulado: Explicacion
+  escenario: { factor_lluvia: number; agua_pct: number | null; delta_temperatura: number; delta_humedad: number }
+  cambio_puntos: number
+}
+
+export interface TextoExplicacion { texto: string; fuente: 'ollama' | 'plantilla'; modelo: string | null; explicacion: Explicacion }
+
+export interface ErrorIngesta { topico: string; mensaje: string; motivo: string; origen: string; detectado: string; recibido: string }

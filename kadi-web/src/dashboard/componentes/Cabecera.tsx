@@ -6,7 +6,7 @@ import { Segmentado } from './Segmentado'
 
 /** Cabecera del panel, pegada arriba al bajar: la sección y los controles que valen para todo el dashboard. */
 export function Cabecera() {
-  const { seccion, enfermedad, setEnfermedad, horizonte, setHorizonte, riesgo, enVivo } = useTablero()
+  const { seccion, enfermedad, setEnfermedad, riesgo } = useTablero()
   const primera = riesgo.datos?.[0]
   const rango = riesgo.datos?.length ? resumenSemana(riesgo.datos).rango : null
 
@@ -26,21 +26,11 @@ export function Cabecera() {
         <div className="flex flex-wrap items-center gap-2.5">
           <Segmentado etiqueta="Enfermedad" valor={enfermedad} alCambiar={setEnfermedad}
             opciones={[{ valor: 'dengue', texto: 'Dengue' }, { valor: 'leptospirosis', texto: 'Leptospirosis' }]} />
-          <Segmentado etiqueta="Semanas de anticipación" valor={horizonte ?? primera?.horizonte ?? 3} alCambiar={setHorizonte}
-            opciones={[2, 3, 4].map(h => ({ valor: h, texto: `${h} sem`, titulo: `Pronóstico a ${h} semanas` }))} />
           <a href="/api/boletin" target="_blank" rel="noreferrer"
             className="flex h-[2.4rem] items-center gap-2 rounded-full bg-tinta px-4 text-[0.8rem] font-medium text-negro shadow-[0_4px_18px_-6px_rgb(255_255_255/0.45)] transition-transform duration-200 hover:-translate-y-px active:translate-y-0">
             <Icono d={ICONOS.descarga} className="size-[0.95rem]" grosor={1.6} />
             Boletín PDF
           </a>
-          <span className="mono flex h-[2.4rem] items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3.5 text-[0.74rem] text-tinta-2"
-            title={enVivo.conectado ? 'Conectado al WebSocket de alertas' : 'Sin conexión al WebSocket de alertas'}>
-            <span className="relative flex size-2">
-              {enVivo.conectado && <span className="absolute inset-0 animate-ping rounded-full bg-verde opacity-60" />}
-              <span className={`relative size-2 rounded-full ${enVivo.conectado ? 'bg-verde' : 'bg-tinta-3'}`} />
-            </span>
-            {enVivo.conectado ? 'En vivo' : 'Sin conexión'}
-          </span>
         </div>
       </div>
       {rango && (
