@@ -4,6 +4,7 @@ import { Encabezado, Seccion } from '../componentes/Seccion'
 import { useDatosLanding } from '../datos/api'
 import { metricaPrincipal, registrosAnalizados } from '../datos/cifras'
 import { numero } from '../datos/formato'
+import { QueEsUnBrote } from './QueEsUnBrote'
 
 /** Cifra que sube desde cero la primera vez que entra en pantalla. */
 function Contador({ valor, decimales = 0 }: { valor: number; decimales?: number }) {
@@ -33,7 +34,7 @@ function Cifra({ children, sufijo, rotulo, detalle }: { children: React.ReactNod
   )
 }
 
-/** Resultados en seis cifras, tomadas de la API (o del respaldo). */
+/** Resultados en seis cifras, tomadas de la API (o del respaldo), y qué se cuenta como brote. */
 export function Numeros() {
   const datos = useDatosLanding()
   const m = datos ? metricaPrincipal(datos.metricas) : undefined
@@ -62,6 +63,7 @@ export function Numeros() {
           </Cifra>
         </div>
       )}
+      {datos && <QueEsUnBrote detalle={datos.detalle} />}
     </Seccion>
   )
 }

@@ -12,10 +12,14 @@ import type { Enfermedad, Nivel, RiesgoProvincia } from '../datos/tipos'
 const NOMBRE: Record<Enfermedad, string> = { dengue: 'Dengue', leptospirosis: 'Leptospirosis' }
 const NIVEL: Record<Nivel, string> = { alto: 'Alto', medio: 'Medio', bajo: 'Bajo' }
 
-function Fila({ r, resaltada, alResaltar }: { r: RiesgoProvincia; resaltada: boolean; alResaltar: (c: string | null) => void }) {
+function Fila({ r, resaltada, elegida, alResaltar, alElegir }: {
+  r: RiesgoProvincia; resaltada: boolean; elegida: boolean; alResaltar: (c: string | null) => void; alElegir: () => void
+}) {
   return (
-    <li onPointerEnter={() => alResaltar(r.cod_provincia)} onPointerLeave={() => alResaltar(null)}
-      className={`-mx-3 grid grid-cols-[1fr_auto] items-center gap-x-6 rounded-xl px-3 py-3 transition-colors duration-200 2xl:py-3.5 ${resaltada ? 'bg-white/[0.05]' : ''}`}>
+    <li>
+      <button type="button" aria-pressed={elegida} onClick={alElegir}
+        onPointerEnter={() => alResaltar(r.cod_provincia)} onPointerLeave={() => alResaltar(null)}
+        className={`-mx-3 grid w-[calc(100%+1.5rem)] grid-cols-[1fr_auto] items-center gap-x-6 rounded-xl px-3 py-3 text-left transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-white 2xl:py-3.5 ${elegida ? 'bg-white/[0.08]' : resaltada ? 'bg-white/[0.05]' : ''}`}>
       <span className="min-w-0">
         <span className="block truncate text-[15px] text-texto 2xl:text-[17px]">{r.provincia}</span>
         <span className="mt-2 block h-[3px] w-full overflow-hidden rounded-full bg-white/[0.07]">
@@ -23,6 +27,7 @@ function Fila({ r, resaltada, alResaltar }: { r: RiesgoProvincia; resaltada: boo
         </span>
       </span>
       <span className="text-[15px] font-medium tabular-nums text-texto 2xl:text-[17px]">{porcentaje(r.probabilidad)}</span>
+      </button>
     </li>
   )
 }
@@ -55,6 +60,11 @@ export function EstaSemana() {
 
   const resumen = { dengue: resumenSemana(datos.riesgo.dengue), leptospirosis: resumenSemana(datos.riesgo.leptospirosis) }
   const cambiar = (e: Enfermedad) => { setEnfermedad(e); setElegida(null) }
+  // Una provincia de la lista cambia también el mapa a su enfermedad; otro clic en la misma la suelta.
+  const elegir = (e: Enfermedad, cod: string) => {
+    setEnfermedad(e)
+    setElegida(enfermedad === e && elegida === cod ? null : cod)
+  }
 
   return (
     <Seccion id="esta-semana">
@@ -100,7 +110,8 @@ export function EstaSemana() {
               <ol className="mt-4">
                 {resumen[e].top(5).map(r => (
                   <Fila key={r.cod_provincia} r={r} resaltada={resaltada === r.cod_provincia && enfermedad === e}
-                    alResaltar={c => { if (enfermedad === e) setResaltada(c) }} />
+                    elegida={elegida === r.cod_provincia && enfermedad === e}
+                    alResaltar={c => { if (enfermedad === e) setResaltada(c) }} alElegir={() => elegir(e, r.cod_provincia)} />
                 ))}
               </ol>
             </div>

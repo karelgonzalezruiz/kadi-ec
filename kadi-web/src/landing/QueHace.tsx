@@ -5,6 +5,7 @@ import { useDatosLanding } from '../datos/api'
 import { porcentaje } from '../datos/formato'
 import type { RiesgoProvincia } from '../datos/tipos'
 import { COLOR_NIVEL } from '../dashboard/graficos/util'
+import { CaratulaBoletin } from './CaratulaBoletin'
 
 const TEXTO = '#FFFFFF'
 const TENUE = 'rgb(255 255 255 / 0.28)'
@@ -147,22 +148,9 @@ function Alertas({ top }: { top: RiesgoProvincia[] }) {
 
 function Boletin() {
   return (
-    <Lienzo>
-      <g className="transition-transform duration-500 group-hover:-translate-y-1.5">
-        <rect x="140" y="22" width="120" height="160" rx="2" fill="#1C1C1C" stroke={TENUE} />
-        <rect x="152" y="34" width="56" height="6" fill={TEXTO} />
-        <rect x="152" y="46" width="84" height="3" fill={TENUE} />
-        {Array.from({ length: 42 }, (_, i) => (
-          <circle key={i} cx={160 + (i % 7) * 12} cy={66 + Math.floor(i / 7) * 10} r="2.6"
-            fill={[10, 11, 17, 18, 24].includes(i) ? 'var(--color-riesgo-alto)' : [3, 4, 9, 16, 23, 25, 31].includes(i) ? 'var(--color-riesgo-medio)' : 'var(--color-riesgo-bajo)'} />
-        ))}
-        {[136, 146, 156, 166].map(y => <rect key={y} x="152" y={y} width={y === 166 ? 60 : 96} height="3" fill={MUY_TENUE} />)}
-      </g>
-      <g transform="translate(236,150)">
-        <rect width="40" height="18" rx="2" fill={TEXTO} />
-        <text x="20" y="13" textAnchor="middle" fontSize="10" fontWeight="600" fill="#000000" style={SANS}>PDF</text>
-      </g>
-    </Lienzo>
+    <div className="absolute inset-0 grid place-items-center">
+      <CaratulaBoletin className="h-[88%] rounded-[3px] shadow-[0_0_0_1px_rgb(255_255_255/0.14)] transition-transform duration-500 ease-salida group-hover:-translate-y-1.5" />
+    </div>
   )
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { resumenSemana } from './resumen'
+import { resumenSemana, ultimaSemana } from './resumen'
 import type { Nivel, RiesgoProvincia } from './tipos'
 
 function fila(ranking: number, nivel: Nivel, anio = 2026, semana = 48, horizonte = 3): RiesgoProvincia {
@@ -17,6 +17,11 @@ describe('resumen de la semana', () => {
   it('las dos enfermedades apuntan a la misma semana', () => {
     expect(resumenSemana(filas(['alto', 'bajo'], 2026, 48, 3)).rango).toBe('del 20 al 26 de diciembre de 2026')
     expect(resumenSemana(filas(['medio', 'bajo'], 2026, 47, 4)).rango).toBe('del 20 al 26 de diciembre de 2026')
+  })
+
+  it('el boletín es de la última semana entre las dos enfermedades, también al cambiar de año', () => {
+    expect(ultimaSemana({ dengue: filas(['alto'], 2026, 48), leptospirosis: filas(['bajo'], 2026, 47) })).toMatchObject({ anio: 2026, semana: 48 })
+    expect(ultimaSemana({ dengue: filas(['alto'], 2026, 52), leptospirosis: filas(['bajo'], 2027, 1) })).toMatchObject({ anio: 2027, semana: 1 })
   })
 
   it('sin provincias en alto lo dice en palabras', () => {

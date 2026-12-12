@@ -31,9 +31,9 @@ export function Pie() {
           <li><a href="https://t.me/kadi_alertas_bot" target="_blank" rel="noreferrer" className={ENLACE}>Bot de Telegram</a></li>
         </Columna>
         <Columna titulo="Proyecto">
-          <li className="text-texto-2">Karel González</li>
-          <li className="text-texto-2">Juan Diego Sotomayor</li>
           <li className="text-texto-3">UEES · Procesamiento Masivo de Datos</li>
+          <li><a href="https://karelgonzalezruiz.github.io/" target="_blank" rel="noreferrer" className={ENLACE}>Karel González ↗</a></li>
+          <li><a href="https://jdsotomayorjimenez.github.io/" target="_blank" rel="noreferrer" className={ENLACE}>Juan Diego Sotomayor ↗</a></li>
           <li><a href="https://github.com/karelgonzalezruiz/kadi-ec" target="_blank" rel="noreferrer" className={ENLACE}>Código en GitHub ↗</a></li>
         </Columna>
       </div>

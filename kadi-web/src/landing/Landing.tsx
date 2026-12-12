@@ -1,6 +1,6 @@
 import 'lenis/dist/lenis.css'
 import Lenis from 'lenis'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLuzTarjetas } from '../dashboard/componentes/Tarjeta'
 import { Barra } from '../componentes/Barra'
 import { registrarLenis } from '../componentes/desplazamiento'
@@ -20,6 +20,18 @@ export default function Landing() {
   const [conCarga] = useState(cargando)
   const raiz = useRef<HTMLElement>(null)
   useLuzTarjetas(raiz)
+
+  // La landing siempre se abre desde el comienzo: al llegar del dashboard no hereda su desplazamiento, y al recargar
+  // o volver atrás el navegador no repone el anterior (ni siquiera si guardó la página entera en memoria).
+  useLayoutEffect(() => {
+    const subir = () => window.scrollTo({ top: 0, behavior: 'instant' })
+    const alVolver = (e: PageTransitionEvent) => { if (e.persisted) subir() }
+    const anterior = history.scrollRestoration
+    history.scrollRestoration = 'manual'
+    subir()
+    window.addEventListener('pageshow', alVolver)
+    return () => { window.removeEventListener('pageshow', alVolver); history.scrollRestoration = anterior }
+  }, [])
 
   // Desplazamiento suave con Lenis, salvo que la persona pida menos movimiento.
   useEffect(() => {

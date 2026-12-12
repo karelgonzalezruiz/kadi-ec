@@ -1,5 +1,5 @@
 import { rangoSemana, semanaPronostico } from './semanas'
-import type { RiesgoProvincia } from './tipos'
+import type { Enfermedad, RiesgoProvincia } from './tipos'
 
 export interface ResumenSemana {
   altos: RiesgoProvincia[]
@@ -9,6 +9,12 @@ export interface ResumenSemana {
   rango: string
   /** "6 provincias en riesgo alto" / "1 provincia…" / "ninguna provincia en riesgo alto" */
   frase: string
+}
+
+/** La última semana con datos entre las dos enfermedades: la del boletín (como ServicioBoletin en la API). */
+export function ultimaSemana(riesgo: Record<Enfermedad, RiesgoProvincia[]>): { anio: number; semana: number } | null {
+  return [riesgo.dengue[0], riesgo.leptospirosis[0]].filter(r => r !== undefined)
+    .reduce<RiesgoProvincia | null>((m, r) => m && m.anio * 100 + m.semana >= r.anio * 100 + r.semana ? m : r, null)
 }
 
 export function resumenSemana(riesgos: RiesgoProvincia[]): ResumenSemana {
