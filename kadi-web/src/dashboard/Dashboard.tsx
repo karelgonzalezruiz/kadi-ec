@@ -5,7 +5,7 @@ import { Cabecera } from './componentes/Cabecera'
 import { Chat } from './componentes/Chat'
 import { Estrellas } from './componentes/Estrellas'
 import { Riel } from './componentes/Riel'
-import { Esqueleto, Tarjeta, useLuzTarjetas } from './componentes/Tarjeta'
+import { useLuzTarjetas } from './componentes/Tarjeta'
 import { ProveedorTablero, useTablero } from './estado'
 import type { IdSeccion } from './secciones'
 import Panorama from './vistas/Panorama'
@@ -13,21 +13,7 @@ import Provincia from './vistas/Provincia'
 import Escenarios from './vistas/Escenarios'
 import Tendencias from './vistas/Tendencias'
 import Modelo from './vistas/Modelo'
-
-/** Mientras se construye una sección: la forma de sus bloques. */
-function EnConstruccion() {
-  return (
-    <div className="grid grid-cols-12 gap-4">
-      {[4, 4, 4, 7, 5].map((columnas, i) => (
-        <div key={i} style={{ gridColumn: `span ${columnas}` }}>
-          <Tarjeta className="h-full min-h-[14rem]" titulo={<Esqueleto className="h-4 w-32" />}>
-            <Esqueleto className="mt-2 min-h-[8rem] w-full flex-1" />
-          </Tarjeta>
-        </div>
-      ))}
-    </div>
-  )
-}
+import Alertas from './vistas/Alertas'
 
 const CONTENIDO: Record<IdSeccion, ComponentType> = {
   panorama: Panorama,
@@ -35,7 +21,7 @@ const CONTENIDO: Record<IdSeccion, ComponentType> = {
   escenarios: Escenarios,
   tendencias: Tendencias,
   modelo: Modelo,
-  alertas: EnConstruccion,
+  alertas: Alertas,
 }
 
 function Panel() {
