@@ -79,7 +79,7 @@ export function ErrorCarga({ error, reintentar }: { error: Error; reintentar: ()
     <div role="alert" className="flex flex-col items-start gap-3 py-6 text-[0.85rem] text-tinta-2">
       <p><span className="text-tinta">No se pudo cargar.</span> {error.message}</p>
       <button type="button" onClick={reintentar}
-        className="cifra rounded-full border border-white/12 px-3.5 py-1.5 text-[0.75rem] text-tinta transition-colors hover:bg-white/8">
+        className="mono rounded-full border border-white/12 px-3.5 py-1.5 text-[0.75rem] text-tinta transition-colors hover:bg-white/8">
         Reintentar
       </button>
     </div>

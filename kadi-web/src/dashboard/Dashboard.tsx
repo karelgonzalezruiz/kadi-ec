@@ -8,6 +8,7 @@ import { Riel } from './componentes/Riel'
 import { Esqueleto, Tarjeta, useLuzTarjetas } from './componentes/Tarjeta'
 import { ProveedorTablero, useTablero } from './estado'
 import type { IdSeccion } from './secciones'
+import Panorama from './vistas/Panorama'
 
 /** Mientras se construye una sección: la forma de sus bloques. */
 function EnConstruccion() {
@@ -25,7 +26,7 @@ function EnConstruccion() {
 }
 
 const CONTENIDO: Record<IdSeccion, ComponentType> = {
-  panorama: EnConstruccion,
+  panorama: Panorama,
   provincia: EnConstruccion,
   escenarios: EnConstruccion,
   tendencias: EnConstruccion,

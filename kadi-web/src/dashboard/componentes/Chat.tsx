@@ -60,7 +60,7 @@ function Pensando() {
           {paso}…
         </motion.span>
       </AnimatePresence>
-      <span className="cifra ml-auto text-tinta-3">{segundos} s</span>
+      <span className="mono ml-auto text-tinta-3">{segundos} s</span>
     </div>
   )
 }
@@ -187,7 +187,7 @@ export function Chat() {
             <IsotipoPlano className={`relative h-[0.9rem] translate-x-[1.5px] ${sinOllama ? 'opacity-40' : ''}`} />
             <span className="vidrio-denso pointer-events-none absolute right-full mr-3 flex items-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5 text-[0.76rem] text-tinta opacity-0 transition-opacity duration-200 group-hover:opacity-100">
               {sinOllama ? 'Chat sin Ollama' : 'Pregúntale a KADI'}
-              <kbd className="cifra rounded border border-white/15 px-1.5 text-[0.68rem] text-tinta-2">/</kbd>
+              <kbd className="mono rounded border border-white/15 px-1.5 text-[0.68rem] text-tinta-2">/</kbd>
             </span>
           </motion.button>
         )}
@@ -253,13 +253,13 @@ export function Chat() {
                     {!m.error && (
                       <div className="flex flex-wrap items-center gap-1.5">
                         {m.herramientas?.map(h => (
-                          <span key={h} className="cifra rounded-full border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 text-[0.66rem] text-tinta-3">
+                          <span key={h} className="mono rounded-full border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 text-[0.66rem] text-tinta-3">
                             {HERRAMIENTAS[h] ?? h}
                           </span>
                         ))}
-                        {m.plantilla && <span className="cifra px-1 text-[0.66rem] text-tinta-3">Explicación de plantilla</span>}
+                        {m.plantilla && <span className="mono px-1 text-[0.66rem] text-tinta-3">Explicación de plantilla</span>}
                         {m.verificada !== undefined && (
-                          <span className={`cifra flex items-center gap-1 px-1 text-[0.66rem] ${m.verificada ? 'text-verde' : 'text-amarillo'}`}>
+                          <span className={`mono flex items-center gap-1 px-1 text-[0.66rem] ${m.verificada ? 'text-verde' : 'text-amarillo'}`}>
                             <span className={`size-1.5 rounded-full ${m.verificada ? 'bg-verde' : 'bg-amarillo'}`} />
                             {m.verificada ? 'Cifras verificadas con los datos' : 'Revisa las cifras: alguna no sale de los datos'}
                           </span>
@@ -299,7 +299,7 @@ export function Chat() {
                     </button>
                   )}
                 </form>
-                <p className="cifra mt-2 px-1 text-[0.64rem] text-tinta-3">Enter envía · Shift+Enter nueva línea · Esc cierra</p>
+                <p className="mono mt-2 px-1 text-[0.64rem] text-tinta-3">Enter envía · Shift+Enter nueva línea · Esc cierra</p>
               </div>
             </motion.div>
           </motion.aside>

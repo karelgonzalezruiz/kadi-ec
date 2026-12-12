@@ -33,7 +33,7 @@ export function Cabecera() {
             <Icono d={ICONOS.descarga} className="size-[0.95rem]" grosor={1.6} />
             Boletín PDF
           </a>
-          <span className="cifra flex h-[2.4rem] items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3.5 text-[0.74rem] text-tinta-2"
+          <span className="mono flex h-[2.4rem] items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3.5 text-[0.74rem] text-tinta-2"
             title={enVivo.conectado ? 'Conectado al WebSocket de alertas' : 'Sin conexión al WebSocket de alertas'}>
             <span className="relative flex size-2">
               {enVivo.conectado && <span className="absolute inset-0 animate-ping rounded-full bg-verde opacity-60" />}
@@ -44,7 +44,7 @@ export function Cabecera() {
         </div>
       </div>
       {rango && (
-        <p className="cifra mt-3 text-[0.72rem] uppercase tracking-[0.06em] text-tinta-3">
+        <p className="mono mt-3 text-[0.72rem] uppercase tracking-[0.06em] text-tinta-3">
           Pronóstico para la semana {rango} · a {primera?.horizonte} semanas
         </p>
       )}
