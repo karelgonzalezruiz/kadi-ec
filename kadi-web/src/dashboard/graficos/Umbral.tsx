@@ -7,7 +7,7 @@ import type { ConjuntoCurvas, PuntoCurva } from '../datos/tipos'
 import { Burbuja, FilaBurbuja } from './base'
 import { COLOR, useTamano } from './util'
 
-const M = { arriba: 14, derecha: 16, abajo: 34, izquierda: 44 }
+const M = { arriba: 14, derecha: 20, abajo: 34, izquierda: 44 }
 const pct = (v: number) => `${numero(v * 100, 0)} %`
 
 /**
@@ -40,11 +40,11 @@ export function Umbral({ conjunto }: { conjunto: ConjuntoCurvas }) {
           {[0, 0.25, 0.5, 0.75, 1].map(v => (
             <g key={v}>
               <line x1={x(0)} x2={x(0.9)} y1={y(v)} y2={y(v)} stroke="rgb(255 255 255 / 0.06)" />
-              <text x={x(0) - 8} y={y(v)} dy="0.32em" textAnchor="end" className="mono fill-tinta-3 text-[10px]">{pct(v)}</text>
+              <text x={x(0) - 8} y={y(v)} dy="0.32em" textAnchor="end" className="cifra fill-tinta-3 text-[11px]">{pct(v)}</text>
             </g>
           ))}
           {[0, 0.15, 0.3, 0.5, 0.7, 0.9].map(v => (
-            <text key={v} x={x(v)} y={y(0) + 16} textAnchor="middle" className="mono fill-tinta-3 text-[10px]">{pct(v)}</text>
+            <text key={v} x={x(v)} y={y(0) + 16} textAnchor="middle" className="cifra fill-tinta-3 text-[11px]">{pct(v)}</text>
           ))}
           <text x={x(0.45)} y={y(0) + 31} textAnchor="middle" className="fill-tinta-3 text-[10.5px]">Avisar cuando la probabilidad pase de…</text>
 
@@ -67,7 +67,7 @@ export function Umbral({ conjunto }: { conjunto: ConjuntoCurvas }) {
       )}
       {punto && (
         <Burbuja x={x(punto.umbral)} y={Math.min(y(punto.recall), y(punto.precision)) - 8} ancho={ancho}>
-          <p className="mono text-[0.68rem] text-tinta-3">Avisar desde {pct(punto.umbral)}</p>
+          <p className="cifra text-[0.68rem] text-tinta-3">Avisar desde {pct(punto.umbral)}</p>
           <FilaBurbuja color="#fff" nombre="Brotes avisados" valor={pct(punto.recall)} />
           <FilaBurbuja color={COLOR.azul} nombre="Avisos acertados" valor={pct(punto.precision)} />
         </Burbuja>

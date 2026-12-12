@@ -27,6 +27,21 @@ export function Tarjeta({ titulo, subtitulo, accion, className = '', children }:
   )
 }
 
+/** Desplegable cerrado por defecto para lo explicativo: el gráfico se lee sin abrirlo. */
+export function Detalle({ resumen, children }: { resumen: string; children: ReactNode }) {
+  return (
+    <details className="group mt-4 border-t border-white/[0.06] pt-3 text-[0.78rem]">
+      <summary className="flex cursor-pointer list-none items-center gap-2 text-tinta-3 transition-colors hover:text-tinta [&::-webkit-details-marker]:hidden">
+        <svg viewBox="0 0 10 6" aria-hidden className="h-[6px] w-[10px] -rotate-90 transition-transform duration-200 group-open:rotate-0">
+          <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+        </svg>
+        {resumen}
+      </summary>
+      <div className="mt-2 max-w-[60em] leading-relaxed text-tinta-2">{children}</div>
+    </details>
+  )
+}
+
 const ALCANCE = 220
 
 /**
@@ -79,7 +94,7 @@ export function ErrorCarga({ error, reintentar }: { error: Error; reintentar: ()
     <div role="alert" className="flex flex-col items-start gap-3 py-6 text-[0.85rem] text-tinta-2">
       <p><span className="text-tinta">No se pudo cargar.</span> {error.message}</p>
       <button type="button" onClick={reintentar}
-        className="mono rounded-full border border-white/12 px-3.5 py-1.5 text-[0.75rem] text-tinta transition-colors hover:bg-white/8">
+        className="rounded-full border border-white/12 px-3.5 py-1.5 text-[0.75rem] text-tinta transition-colors hover:bg-white/8">
         Reintentar
       </button>
     </div>

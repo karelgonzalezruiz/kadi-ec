@@ -151,7 +151,7 @@ export function MapaEcuador({ geo, riesgo, hover, setHover, seleccion, alElegir,
             <rect x={dibujo.recuadro.x} y={dibujo.recuadro.y} width={dibujo.recuadro.ancho} height={dibujo.recuadro.alto} rx={12}
               fill="rgb(255 255 255 / 0.025)" stroke="rgb(255 255 255 / 0.1)" />
             {rotuloIslas && (
-              <text x={dibujo.recuadro.x + 12} y={dibujo.recuadro.y + 15} className="mono fill-tinta-3 text-[10px] uppercase tracking-[0.08em]">
+              <text x={dibujo.recuadro.x + 12} y={dibujo.recuadro.y + 15} className="fill-tinta-3 text-[11px]">
                 Galápagos
               </text>
             )}
@@ -180,7 +180,7 @@ export function MapaEcuador({ geo, riesgo, hover, setHover, seleccion, alElegir,
             transition={{ duration: 0.25 }} className="vidrio-denso absolute bottom-3 left-3 w-[18rem] rounded-[1rem] p-4">
             <div className="flex items-center justify-between gap-2">
               <p className="truncate text-[0.95rem] font-medium">{elegida.provincia}</p>
-              <span className="mono rounded-full px-2 py-0.5 text-[0.66rem]" style={{ color: COLOR_NIVEL[elegida.nivel], background: `${COLOR_NIVEL[elegida.nivel]}1f` }}>
+              <span className="cifra rounded-full px-2 py-0.5 text-[0.66rem]" style={{ color: COLOR_NIVEL[elegida.nivel], background: `${COLOR_NIVEL[elegida.nivel]}1f` }}>
                 {NOMBRE_NIVEL[elegida.nivel]}
               </span>
             </div>

@@ -39,7 +39,7 @@ export function Anillos({ anillos, activo, setActivo }: { anillos: Anillo[]; act
             <p className="text-[0.76rem] text-tinta-3">{a.nombre}</p>
             <p className="mt-0.5 flex items-baseline gap-2">
               <span className="cifra text-[1.5rem] font-medium leading-none tracking-[-0.03em]" style={{ color: COLOR_NIVEL[a.nivel] }}>{porcentaje(a.valor)}</span>
-              <span className="text-[0.74rem] text-tinta-2">riesgo {NOMBRE_NIVEL[a.nivel].toLowerCase()}</span>
+              <span className="text-[0.74rem] text-tinta-2">Riesgo {NOMBRE_NIVEL[a.nivel].toLowerCase()}</span>
             </p>
           </li>
         ))}

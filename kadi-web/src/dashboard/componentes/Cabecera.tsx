@@ -7,11 +7,10 @@ import { Segmentado } from './Segmentado'
 /** Cabecera del panel, pegada arriba al bajar: la sección y los controles que valen para todo el dashboard. */
 export function Cabecera() {
   const { seccion, enfermedad, setEnfermedad, riesgo } = useTablero()
-  const primera = riesgo.datos?.[0]
   const rango = riesgo.datos?.length ? resumenSemana(riesgo.datos).rango : null
 
   return (
-    <header className="sticky top-0 z-30 -mx-px rounded-t-[1.75rem] border-b border-white/[0.06] bg-[rgb(8_8_8/0.72)] px-7 pb-5 pt-6 backdrop-blur-xl 2xl:px-9">
+    <header className="sticky top-0 z-30 -mx-px rounded-t-[1.75rem] border-b border-white/[0.06] bg-[#0a0a0a] px-7 pb-5 pt-6 2xl:px-9">
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <div className="min-w-0">
           <AnimatePresence mode="wait" initial={false}>
@@ -24,6 +23,11 @@ export function Cabecera() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          {rango && (
+            <span className="flex h-[2.4rem] items-center rounded-full border border-white/[0.08] px-3.5 text-[0.8rem] text-tinta-2" title="Semana del pronóstico">
+              {rango.replace(/^del /, '').replace(/ de \d{4}$/, '')}
+            </span>
+          )}
           <Segmentado etiqueta="Enfermedad" valor={enfermedad} alCambiar={setEnfermedad}
             opciones={[{ valor: 'dengue', texto: 'Dengue' }, { valor: 'leptospirosis', texto: 'Leptospirosis' }]} />
           <a href="/api/boletin" target="_blank" rel="noreferrer"
@@ -33,11 +37,6 @@ export function Cabecera() {
           </a>
         </div>
       </div>
-      {rango && (
-        <p className="mono mt-3 text-[0.72rem] uppercase tracking-[0.06em] text-tinta-3">
-          Pronóstico para la semana {rango} · a {primera?.horizonte} semanas
-        </p>
-      )}
     </header>
   )
 }

@@ -18,7 +18,7 @@ export function MiniArea({ valores, color = COLOR.blanco }: { valores: number[];
   const relleno = area<number>().x((_, i) => x(i)).y0(ALTO).y1(y).curve(curveMonotoneX)(valores) ?? ''
   const ultimo = valores.length - 1
   return (
-    <svg viewBox={`0 0 ${ANCHO} ${ALTO}`} className="h-10 w-[7.5rem] overflow-visible" aria-hidden>
+    <svg viewBox={`0 0 ${ANCHO} ${ALTO}`} className="h-auto w-[7.5rem] min-w-0 overflow-visible" aria-hidden>
       <defs>
         <linearGradient id={`a${id}`} x1="0" x2="0" y1="0" y2="1">
           <stop offset="0" stopColor={color} stopOpacity="0.28" />
@@ -61,6 +61,20 @@ export function MiniCuadros({ colores }: { colores: string[] }) {
         <motion.span key={i} className="aspect-square rounded-[2px]" style={{ background: c }}
           initial={{ opacity: 0, scale: 0.4 }} whileInView={{ opacity: 1, scale: 1 }} viewport={{ once: true }}
           transition={{ duration: 0.3, delay: i * 0.018 }} />
+      ))}
+    </div>
+  )
+}
+
+/** Barra horizontal apilada: cuánto pesa cada parte del total. */
+export function MiniApilada({ partes }: { partes: { valor: number; color: string }[] }) {
+  const total = partes.reduce((t, p) => t + p.valor, 0) || 1
+  return (
+    <div className="flex h-2.5 w-[7.5rem] gap-[2px] overflow-hidden rounded-full" aria-hidden>
+      {partes.filter(p => p.valor > 0).map((p, i) => (
+        <motion.span key={i} className="h-full" style={{ background: p.color }}
+          initial={{ width: 0 }} whileInView={{ width: `${(p.valor / total) * 100}%` }} viewport={{ once: true }}
+          transition={{ duration: 0.8, delay: 0.1 + i * 0.08, ease: [0.22, 1, 0.36, 1] }} />
       ))}
     </div>
   )

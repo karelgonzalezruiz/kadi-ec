@@ -7,7 +7,7 @@ import type { PuntoSerieCompleto } from '../datos/tipos'
 import { Burbuja, FilaBurbuja, indiceEn, Rejilla } from './base'
 import { COLOR, useTamano } from './util'
 
-const M = { arriba: 14, derecha: 46, abajo: 26, izquierda: 44 }
+const M = { arriba: 14, derecha: 54, abajo: 26, izquierda: 44 }
 
 /** Marcas «bonitas» para un eje de 0 a max. */
 export function marcas(max: number, cuantas = 4) {
@@ -59,7 +59,7 @@ export function CasosLluvia({ serie }: { serie: PuntoSerieCompleto[] }) {
           </defs>
           <Rejilla marcas={marcasCasos} y={y} x0={M.izquierda} x1={ancho0} formato={v => numero(v)} />
           {marcas(maxLluvia * 1.15, 3).map(m => (
-            <text key={m} x={ancho0 + 8} y={yLluvia(m)} dy="0.32em" className="mono text-[10px]" fill={COLOR.azul} opacity={0.8}>{m} mm</text>
+            <text key={m} x={ancho0 + 8} y={yLluvia(m)} dy="0.32em" className="cifra text-[11px]" fill={COLOR.azul} opacity={0.8}>{m} mm</text>
           ))}
 
           <motion.path d={lluvia(serie) ?? ''} fill={`url(#ll${id})`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.9, delay: 0.5 }} />
@@ -83,14 +83,14 @@ export function CasosLluvia({ serie }: { serie: PuntoSerieCompleto[] }) {
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6, delay: 0.8 }} />
 
           {serie.map((p, i) => (p.semana === 1 || (n <= 60 && p.semana % 13 === 0 && i > 2)) && (
-            <text key={i} x={xc(i)} y={alto - 6} textAnchor="middle" className="mono fill-tinta-3 text-[10px]">{p.semana === 1 ? p.anio : `S${p.semana}`}</text>
+            <text key={i} x={xc(i)} y={alto - 6} textAnchor="middle" className="cifra fill-tinta-3 text-[11px]">{p.semana === 1 ? p.anio : `S${p.semana}`}</text>
           ))}
           {indice != null && <line x1={xc(indice)} x2={xc(indice)} y1={M.arriba} y2={alto - M.abajo} stroke="rgb(255 255 255 / 0.2)" pointerEvents="none" />}
         </svg>
       )}
       {punto && indice != null && (
         <Burbuja x={xc(indice)} y={8} ancho={ancho}>
-          <p className="mono text-[0.68rem] text-tinta-3">Semana {punto.semana} · {punto.anio}{punto.estimada ? ' · estimada' : ''}</p>
+          <p className="cifra text-[0.68rem] text-tinta-3">Semana {punto.semana} · {punto.anio}{punto.estimada ? ' · estimada' : ''}</p>
           <FilaBurbuja color={punto.brote ? COLOR.rojo : '#fff'} nombre={punto.brote ? 'Casos (brote)' : 'Casos'} valor={numero(punto.casos)} />
           <FilaBurbuja color={COLOR.amarillo} trazo="punteada" nombre="Umbral endémico" valor={numero(punto.umbral)} />
           <FilaBurbuja color={COLOR.azul} trazo="linea" nombre="Lluvia" valor={punto.lluvia_mm != null ? `${numero(punto.lluvia_mm, 1)} mm` : '—'} />

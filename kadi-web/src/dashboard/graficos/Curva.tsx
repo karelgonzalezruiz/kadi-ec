@@ -7,7 +7,7 @@ import type { ConjuntoCurvas, PuntoCurva } from '../datos/tipos'
 import { Burbuja, FilaBurbuja } from './base'
 import { COLOR, useTamano } from './util'
 
-const M = { arriba: 12, derecha: 14, abajo: 34, izquierda: 44 }
+const M = { arriba: 12, derecha: 20, abajo: 34, izquierda: 44 }
 const pct = (v: number) => `${numero(v * 100, 0)} %`
 
 /**
@@ -52,8 +52,8 @@ export function Curva({ conjunto, tipo }: { conjunto: ConjuntoCurvas; tipo: 'roc
             <g key={v}>
               <line x1={x(0)} x2={x(1)} y1={y(v)} y2={y(v)} stroke="rgb(255 255 255 / 0.06)" />
               <line x1={x(v)} x2={x(v)} y1={y(0)} y2={y(1)} stroke="rgb(255 255 255 / 0.04)" />
-              <text x={x(0) - 8} y={y(v)} dy="0.32em" textAnchor="end" className="mono fill-tinta-3 text-[10px]">{pct(v)}</text>
-              <text x={x(v)} y={y(0) + 16} textAnchor="middle" className="mono fill-tinta-3 text-[10px]">{pct(v)}</text>
+              <text x={x(0) - 8} y={y(v)} dy="0.32em" textAnchor="end" className="cifra fill-tinta-3 text-[11px]">{pct(v)}</text>
+              <text x={x(v)} y={y(0) + 16} textAnchor="middle" className="cifra fill-tinta-3 text-[11px]">{pct(v)}</text>
             </g>
           ))}
           <text x={x(0.5)} y={y(0) + 31} textAnchor="middle" className="fill-tinta-3 text-[10.5px]">{tipo === 'roc' ? 'Falsas alarmas (tasa de falsos positivos)' : 'Brotes avisados (recall)'}</text>
@@ -62,7 +62,7 @@ export function Curva({ conjunto, tipo }: { conjunto: ConjuntoCurvas; tipo: 'roc
           {tipo === 'roc'
             ? <line x1={x(0)} y1={y(0)} x2={x(1)} y2={y(1)} stroke={COLOR.grisApagado} strokeDasharray="4 5" />
             : <line x1={x(0)} y1={y(conjunto.prevalencia)} x2={x(1)} y2={y(conjunto.prevalencia)} stroke={COLOR.grisApagado} strokeDasharray="4 5" />}
-          <text x={x(1) - 4} y={tipo === 'roc' ? y(0.97) : y(conjunto.prevalencia) - 6} textAnchor="end" className="fill-tinta-3 text-[10px]">azar</text>
+          <text x={tipo === 'roc' ? x(0.8) : x(1) - 4} y={tipo === 'roc' ? y(0.72) : y(conjunto.prevalencia) - 6} textAnchor={tipo === 'roc' ? 'start' : 'end'} className="fill-tinta-3 text-[11px]">Azar</text>
 
           <motion.path key={`${tipo}${conjunto.conjunto}a`} d={relleno} fill={`url(#c${id})`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6, delay: 0.4 }} />
           <motion.path key={`${tipo}${conjunto.conjunto}`} d={trazo} fill="none" stroke="#fff" strokeWidth={2.2} strokeLinejoin="round"
@@ -72,7 +72,6 @@ export function Curva({ conjunto, tipo }: { conjunto: ConjuntoCurvas; tipo: 'roc
           <g>
             <circle cx={x(ex(op))} cy={y(ey(op))} r={10} fill={COLOR.amarillo} opacity={0.18} />
             <circle cx={x(ex(op))} cy={y(ey(op))} r={4.5} fill={COLOR.amarillo} stroke="#000" strokeWidth={1.5} />
-            <text x={x(ex(op)) + 12} y={y(ey(op)) + (tipo === 'roc' ? 14 : -10)} className="text-[10.5px]" fill={COLOR.amarillo}>avisa desde {pct(op.umbral)}</text>
           </g>
           {punto && (
             <g pointerEvents="none">
@@ -84,7 +83,7 @@ export function Curva({ conjunto, tipo }: { conjunto: ConjuntoCurvas; tipo: 'roc
       )}
       {punto && (
         <Burbuja x={x(ex(punto))} y={y(ey(punto)) + 14} ancho={ancho}>
-          <p className="mono text-[0.68rem] text-tinta-3">Avisar desde {pct(punto.umbral)}</p>
+          <p className="cifra text-[0.68rem] text-tinta-3">Avisar desde {pct(punto.umbral)}</p>
           <FilaBurbuja color="#fff" nombre="Recall" valor={pct(punto.recall)} />
           <FilaBurbuja color={COLOR.gris} nombre={tipo === 'roc' ? 'Falsas alarmas' : 'Precisión'} valor={pct(tipo === 'roc' ? punto.fpr : punto.precision)} />
         </Burbuja>

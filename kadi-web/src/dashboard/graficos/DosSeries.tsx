@@ -51,14 +51,14 @@ export function DosSeries({ etiquetas, a, b }: { etiquetas: { texto: string; eje
           {ma.map(m => (
             <g key={m}>
               <line x1={M.izquierda} x2={ancho - M.derecha} y1={ya(m)} y2={ya(m)} stroke="rgb(255 255 255 / 0.06)" />
-              <text x={M.izquierda - 8} y={ya(m)} dy="0.32em" textAnchor="end" className="mono text-[10px]" fill={a.color} opacity={0.75}>{numero(m)}</text>
+              <text x={M.izquierda - 8} y={ya(m)} dy="0.32em" textAnchor="end" className="cifra text-[11px]" fill={a.color} opacity={0.75}>{numero(m)}</text>
             </g>
           ))}
           {mb.map(m => (
-            <text key={m} x={ancho - M.derecha + 8} y={yb(m)} dy="0.32em" className="mono text-[10px]" fill={b.color} opacity={0.85}>{numero(m)}</text>
+            <text key={m} x={ancho - M.derecha + 8} y={yb(m)} dy="0.32em" className="cifra text-[11px]" fill={b.color} opacity={0.85}>{numero(m)}</text>
           ))}
           {etiquetas.map((e, i) => e.eje && (
-            <text key={i} x={x(i)} y={alto - 6} textAnchor="middle" className="mono fill-tinta-3 text-[10px]">{e.eje}</text>
+            <text key={i} x={x(i)} y={alto - 6} textAnchor="middle" className="cifra fill-tinta-3 text-[11px]">{e.eje}</text>
           ))}
           {capas.map((c, i) => (
             <g key={i}>
@@ -77,7 +77,7 @@ export function DosSeries({ etiquetas, a, b }: { etiquetas: { texto: string; eje
       )}
       {indice != null && (
         <Burbuja x={x(indice)} y={6} ancho={ancho}>
-          <p className="mono text-[0.68rem] text-tinta-3">{etiquetas[indice]?.texto}</p>
+          <p className="cifra text-[0.68rem] text-tinta-3">{etiquetas[indice]?.texto}</p>
           {capas.map((c, i) => <FilaBurbuja key={i} color={c.s.color} nombre={c.s.nombre} valor={numero(c.s.valores[indice])} />)}
         </Burbuja>
       )}

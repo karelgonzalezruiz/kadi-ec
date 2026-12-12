@@ -24,7 +24,7 @@ export function MapaCalor({ filas, alElegir }: { filas: FilaCalor[]; alElegir: (
       <div className="grid items-center gap-x-3 gap-y-[3px]" style={{ gridTemplateColumns: `minmax(8rem, 11rem) repeat(${columnas.length}, minmax(0, 1fr))` }}>
         <span />
         {columnas.map((p, c) => (
-          <span key={c} className={`mono text-center text-[0.6rem] ${celda?.c === c ? 'text-tinta' : 'text-tinta-3'}`}>
+          <span key={c} className={`cifra text-center text-[0.68rem] ${celda?.c === c ? 'text-tinta' : 'text-tinta-3'}`}>
             {c % 4 === 0 || c === columnas.length - 1 ? `S${p.semana}` : ''}
           </span>
         ))}
@@ -59,7 +59,7 @@ export function MapaCalor({ filas, alElegir }: { filas: FilaCalor[]; alElegir: (
         <div className="vidrio-denso pointer-events-none absolute z-20 w-max -translate-x-1/2 -translate-y-full rounded-[0.7rem] px-3 py-2 text-[0.72rem]"
           style={{ left: Math.min(Math.max(celda.x, 90), celda.ancho - 90), top: celda.y - 8 }}>
           <p className="font-medium text-tinta">{filas[celda.f].nombre}</p>
-          <p className="mono text-[0.66rem] text-tinta-3">Semana {punto.semana} · {punto.anio}</p>
+          <p className="cifra text-[0.66rem] text-tinta-3">Semana {punto.semana} · {punto.anio}</p>
           <p className="mt-1 text-tinta-2"><span className="cifra text-tinta">{numero(punto.casos)}</span> casos · umbral <span className="cifra">{numero(punto.umbral)}</span></p>
           {enBrote(punto) && <p className="mt-0.5 text-rojo">En brote</p>}
         </div>

@@ -26,49 +26,39 @@ function CasosSemanales({ serie }: { serie: PuntoSerieCompleto[] | undefined }) 
   const tramo = (serie ?? []).slice(-semanas)
   const enfocada = indice != null ? tramo[indice] : null
   const total = tramo.reduce((s, p) => s + p.casos, 0)
-  const anio = dengue.datos?.at(-1)?.anio
 
   return (
     <Tarjeta className="col-span-12" titulo={`Casos de ${NOMBRE[enfermedad].toLowerCase()} en el Ecuador`}
-      subtitulo="Casos notificados al MSP cada semana frente a la lluvia media del país (CHIRPS). Pasa el mouse por una barra para ver su semana."
+      subtitulo="Casos notificados al MSP cada semana frente a la lluvia media del país."
       accion={
-        <div className="flex items-start gap-3">
-          <Segmentado tamano="chico" etiqueta="Periodo" valor={semanas} alCambiar={v => { setSemanas(v); setIndice(null) }}
-            opciones={[{ valor: 26, texto: '6 meses' }, { valor: 52, texto: '1 año' }, { valor: 156, texto: '3 años' }, { valor: 400, texto: 'Todo' }]} />
-          {dengue.datos && lepto.datos && (
-            <div className="hidden gap-5 rounded-[0.9rem] border border-white/[0.1] bg-white/[0.05] px-4 py-2 shadow-[0_10px_30px_-12px_rgb(0_0_0/0.9)] md:flex">
-              {([['Dengue', dengue.datos], ['Leptospirosis', lepto.datos]] as const).map(([n, d]) => (
-                <div key={n}>
-                  <p className="text-[0.66rem] text-tinta-3">{n} · {anio}</p>
-                  <p className="cifra text-[1.05rem] font-medium tracking-[-0.02em]">{numero(d.at(-1)?.casos ?? 0)}</p>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        <Segmentado tamano="chico" etiqueta="Periodo" valor={semanas} alCambiar={v => { setSemanas(v); setIndice(null) }}
+          opciones={[{ valor: 26, texto: '6 meses' }, { valor: 52, texto: '1 año' }, { valor: 156, texto: '3 años' }, { valor: 400, texto: 'Todo' }]} />
       }>
       <div className="mb-2 flex items-baseline justify-between text-[0.76rem]">
-        <Leyenda items={[{ color: '#fff', nombre: 'Casos por semana (blanco)', trazo: 'barra' }, { color: COLOR.azul, nombre: 'Lluvia media del país (azul)', trazo: 'linea' }]} />
+        <Leyenda items={[{ color: '#fff', nombre: 'Casos por semana', trazo: 'barra' }, { color: COLOR.azul, nombre: 'Lluvia', trazo: 'linea' }]} />
         <AnimatePresence mode="wait" initial={false}>
           <motion.span key={enfocada ? `${enfocada.anio}-${enfocada.semana}` : 'total'} initial={{ opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -3 }}
             transition={{ duration: 0.12 }} className="text-tinta-3">
             {enfocada ? <>Semana {enfocada.semana} de {enfocada.anio} <span className="cifra ml-1 text-tinta">{numero(enfocada.casos)} casos</span>
               {enfocada.lluvia_mm != null && <span className="cifra ml-2 text-azul">{numero(enfocada.lluvia_mm, 1)} mm</span>}</>
-              : <>Total del periodo <span className="cifra ml-1 text-tinta">{numero(total)}</span></>}
+              : <>Total del periodo <span className="cifra ml-1 text-[0.95rem] font-medium text-tinta">{numero(total)}</span></>}
           </motion.span>
         </AnimatePresence>
       </div>
       {!serie ? <Esqueleto className="h-64" /> : <div className="h-[16rem]"><BarrasSemanales serie={tramo} indice={indice} setIndice={setIndice} /></div>}
       <button type="button" onClick={() => setTabla(t => !t)} aria-expanded={tabla}
         className="mt-4 flex items-center gap-1.5 self-start text-[0.76rem] text-tinta-3 transition-colors hover:text-tinta">
-        <span className={`inline-block transition-transform ${tabla ? 'rotate-90' : ''}`}>▸</span> {tabla ? 'Ocultar' : 'Ver'} la tabla por año
+        <svg viewBox="0 0 10 6" aria-hidden className={`h-[6px] w-[10px] transition-transform duration-200 ${tabla ? '' : '-rotate-90'}`}>
+          <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+        </svg>
+        {tabla ? 'Ocultar' : 'Ver'} la tabla por año
       </button>
       <AnimatePresence initial={false}>
         {tabla && resumen.datos && (
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
             <table className="mt-3 w-full text-left text-[0.8rem]">
               <thead>
-                <tr className="mono border-b border-white/[0.07] text-[0.66rem] uppercase tracking-[0.06em] text-tinta-3">
+                <tr className="border-b border-white/[0.07] text-[0.76rem] text-tinta-3">
                   {['Año', 'Semanas', 'Casos', 'Semanas con brote', 'Máx. provincias en brote', 'Lluvia media'].map((t, i) => (
                     <th key={t} className={`py-2.5 pr-3 font-normal ${i > 0 ? 'text-center' : ''}`}>{t}</th>
                   ))}
@@ -103,8 +93,8 @@ function DengueYLepto() {
   const filas = d.filter(p => mapaL.has(`${p.anio}-${p.semana}`))
   return (
     <Tarjeta className="col-span-12 xl:col-span-6" titulo="Dengue frente a leptospirosis"
-      subtitulo="Casos semanales del último año en todo el país. Cada enfermedad usa su propia escala."
-      accion={<Leyenda items={[{ color: '#fff', nombre: 'Dengue (blanco)', trazo: 'linea' }, { color: COLOR.azul, nombre: 'Leptospirosis (azul)', trazo: 'linea' }]} />}>
+      subtitulo="Casos por semana, cada una con su escala."
+      accion={<Leyenda items={[{ color: '#fff', nombre: 'Dengue', trazo: 'linea' }, { color: COLOR.azul, nombre: 'Leptospirosis', trazo: 'linea' }]} />}>
       {dengue.error || lepto.error ? <ErrorCarga error={(dengue.error ?? lepto.error)!} reintentar={() => { dengue.reintentar(); lepto.reintentar() }} />
         : !dengue.datos || !lepto.datos ? <Esqueleto className="h-72" /> : (
           <div className="h-[18rem]">
@@ -139,7 +129,7 @@ function CalorProvincias() {
 
   return (
     <Tarjeta className="col-span-12" titulo="Semanas en brote por provincia"
-      subtitulo={`Las últimas ${SEMANAS_CALOR} semanas de cada provincia, ordenadas por su riesgo actual. Clic en un nombre para abrir su ficha.`}
+      subtitulo={`Las últimas ${SEMANAS_CALOR} semanas de cada provincia, ordenadas por su riesgo actual.`}
       accion={<Leyenda items={[{ color: COLOR.rojo, nombre: 'En brote', trazo: 'barra' }, { color: 'rgb(255 255 255 / 0.4)', nombre: 'Cerca del umbral', trazo: 'barra' }, { color: 'rgb(255 255 255 / 0.08)', nombre: 'Pocos casos', trazo: 'barra' }]} />}>
       {error ? <ErrorCarga error={error} reintentar={() => { setError(null); setIntento(i => i + 1) }} />
         : filas?.clave === clave ? <MapaCalor filas={filas.filas} alElegir={cod => elegirProvincia(cod, true)} /> : <Esqueleto className="h-[30rem]" />}
@@ -154,7 +144,7 @@ export default function Tendencias() {
     <div className="grid grid-cols-12 gap-4 2xl:gap-5">
       <CasosSemanales serie={serie.datos} />
       <Tarjeta className="col-span-12 xl:col-span-6" titulo="La época del año"
-        subtitulo={`Casos de ${NOMBRE[enfermedad].toLowerCase()} por semana epidemiológica, un año por línea. Pasa por los años para compararlos.`}>
+        subtitulo="Casos por semana epidemiológica, un año por línea.">
         {serie.error ? <ErrorCarga error={serie.error} reintentar={serie.reintentar} />
           : serie.datos ? <div className="h-[18rem]"><Estacionalidad serie={serie.datos} /></div> : <Esqueleto className="h-72" />}
       </Tarjeta>

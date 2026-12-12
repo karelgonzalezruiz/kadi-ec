@@ -32,7 +32,7 @@ export function Rejilla({ marcas, y, x0, x1, formato }: { marcas: number[]; y: (
       {marcas.map(m => (
         <g key={m}>
           <line x1={x0} x2={x1} y1={y(m)} y2={y(m)} stroke="rgb(255 255 255 / 0.06)" />
-          <text x={x0 - 8} y={y(m)} dy="0.32em" textAnchor="end" className="mono fill-tinta-3 text-[10px]">{formato(m)}</text>
+          <text x={x0 - 8} y={y(m)} dy="0.32em" textAnchor="end" className="cifra fill-tinta-3 text-[11px]">{formato(m)}</text>
         </g>
       ))}
     </g>
@@ -45,14 +45,16 @@ export function indiceEn(px: number, x0: number, paso: number, n: number) {
 }
 
 /** Leyenda en línea, arriba a la derecha de una tarjeta. */
-export function Leyenda({ items }: { items: { color: string; nombre: string; trazo?: 'linea' | 'punteada' | 'barra' }[] }) {
+export function Leyenda({ items }: { items: { color: string; nombre: string; trazo?: 'linea' | 'punteada' | 'barra' | 'rayada' }[] }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.72rem] text-tinta-3">
       {items.map(i => (
         <span key={i.nombre} className="flex items-center gap-1.5">
           {i.trazo === 'linea' || i.trazo === 'punteada'
             ? <span className="w-3.5 border-t-2" style={{ borderColor: i.color, borderStyle: i.trazo === 'punteada' ? 'dashed' : 'solid' }} />
-            : <span className={i.trazo === 'barra' ? 'h-2.5 w-1.5 rounded-[1px]' : 'size-2 rounded-full'} style={{ background: i.color }} />}
+            : i.trazo === 'rayada'
+              ? <span className="h-2.5 w-1.5 rounded-[1px]" style={{ background: `repeating-linear-gradient(45deg, ${i.color} 0 1.5px, transparent 1.5px 3px)` }} />
+              : <span className={i.trazo === 'barra' ? 'h-2.5 w-1.5 rounded-[1px]' : 'size-2 rounded-full'} style={{ background: i.color }} />}
           {i.nombre}
         </span>
       ))}

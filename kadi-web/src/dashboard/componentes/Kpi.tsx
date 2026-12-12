@@ -9,8 +9,6 @@ interface Props {
   valor: ReactNode
   /** Unidad o complemento al lado de la cifra */
   unidad?: ReactNode
-  /** Línea de abajo: comparación o contexto */
-  pie?: ReactNode
   grafico?: ReactNode
   /** Sección a la que lleva la flecha */
   destino: IdSeccion
@@ -19,7 +17,7 @@ interface Props {
 }
 
 /** Indicador con cifra grande, mini-gráfico y una flecha que lleva a la sección donde se ve en detalle. */
-export function Kpi({ titulo, valor, unidad, pie, grafico, destino, textoDestino, cargando }: Props) {
+export function Kpi({ titulo, valor, unidad, grafico, destino, textoDestino, cargando }: Props) {
   const { ir } = useTablero()
   return (
     <section className="tarjeta group flex h-full min-h-[9.5rem] flex-col justify-between gap-4 p-5">
@@ -30,33 +28,29 @@ export function Kpi({ titulo, valor, unidad, pie, grafico, destino, textoDestino
           <Icono d={ICONOS.flecha} className="size-[0.85rem] transition-transform duration-300 group-hover:rotate-45" grosor={1.6} />
         </button>
       </header>
-      <div className="flex items-end justify-between gap-4">
-        <div className="min-w-0">
+      <div className="flex items-center justify-between gap-4">
+        <div className="shrink-0">
           {cargando ? <Esqueleto className="h-9 w-24" /> : (
-            <p className="flex items-baseline gap-2">
+            <p className="flex items-baseline gap-1.5">
               <span className="text-[2.35rem] font-medium leading-none tracking-[-0.04em] text-tinta">{valor}</span>
-              {unidad && <span className="text-[0.82rem] text-tinta-3">{unidad}</span>}
+              {unidad && <span className="whitespace-nowrap text-[0.82rem] text-tinta-2">{unidad}</span>}
             </p>
           )}
-          {pie && <div className="mt-2.5 min-h-[2.3em] text-[0.74rem] leading-[1.15rem] text-tinta-3">{pie}</div>}
         </div>
-        {!cargando && grafico && <div className="shrink-0">{grafico}</div>}
+        {!cargando && grafico && <div className="flex min-w-0 justify-end">{grafico}</div>}
       </div>
     </section>
   )
 }
 
-/** Chip de variación: ↑ rojo si sube (más casos es peor), ↓ verde si baja. */
-export function Variacion({ actual, anterior, sufijo = 'en una semana' }: { actual: number; anterior: number; sufijo?: string }) {
+/** Variación frente a la semana anterior: ↑ rojo si sube (más casos es peor), ↓ verde si baja. */
+export function Variacion({ actual, anterior }: { actual: number; anterior: number }) {
   if (!anterior) return null
   const cambio = (actual - anterior) / anterior
   const sube = cambio > 0
   return (
-    <span className="flex flex-wrap items-center gap-1.5">
-      <span className={`mono inline-flex items-center gap-0.5 rounded-full px-1.5 py-px text-[0.7rem] ${sube ? 'bg-rojo/12 text-rojo' : 'bg-verde/12 text-verde'}`}>
-        {sube ? '↑' : '↓'} {Math.abs(cambio * 100).toFixed(1).replace('.', ',')} %
-      </span>
-      {sufijo}
+    <span className={`font-medium ${sube ? 'text-rojo' : 'text-verde'}`} title="Frente a la semana anterior">
+      {sube ? '↑' : '↓'} {Math.round(Math.abs(cambio * 100))} %
     </span>
   )
 }

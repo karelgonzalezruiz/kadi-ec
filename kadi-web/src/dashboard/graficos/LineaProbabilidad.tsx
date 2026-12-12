@@ -49,11 +49,11 @@ export function LineaProbabilidad({ serie, anterior }: { serie: PuntoSerieComple
           {([[0.5, COLOR.rojo, 'Alto 50 %'], [0.15, COLOR.amarillo, 'Medio 15 %']] as const).map(([v, c, t]) => (
             <g key={v}>
               <line x1={M.izquierda} x2={ancho - M.derecha} y1={y(v)} y2={y(v)} stroke={c} strokeDasharray="4 5" strokeOpacity={0.9} />
-              <text x={ancho - M.derecha + 8} y={y(v)} dy="0.32em" className="mono text-[10px]" fill={c}>{t}</text>
+              <text x={ancho - M.derecha + 8} y={y(v)} dy="0.32em" className="cifra text-[11px]" fill={c}>{t}</text>
             </g>
           ))}
           {marcasX.map(({ p, i }) => (
-            <text key={i} x={x(i)} y={alto - 6} textAnchor="middle" className="mono fill-tinta-3 text-[10px]">
+            <text key={i} x={x(i)} y={alto - 6} textAnchor="middle" className="cifra fill-tinta-3 text-[11px]">
               {p.semana === 1 ? p.anio : `S${p.semana}`}
             </text>
           ))}
@@ -84,7 +84,7 @@ export function LineaProbabilidad({ serie, anterior }: { serie: PuntoSerieComple
       )}
       {punto && indice != null && (
         <Burbuja x={x(indice)} y={24} ancho={ancho}>
-          <p className="mono text-[0.68rem] text-tinta-3">Semana {punto.semana} · {punto.anio}</p>
+          <p className="cifra text-[0.68rem] text-tinta-3">Semana {punto.semana} · {punto.anio}</p>
           <FilaBurbuja color="#fff" trazo="linea" nombre="Probabilidad" valor={punto.probabilidad != null ? porcentaje(punto.probabilidad) : '—'} />
           <FilaBurbuja color={COLOR.gris} trazo="punteada" nombre={`${punto.anio - 1}`} valor={anterior[indice]?.probabilidad != null ? porcentaje(anterior[indice]!.probabilidad!) : '—'} />
         </Burbuja>

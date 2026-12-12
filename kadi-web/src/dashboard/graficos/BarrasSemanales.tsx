@@ -8,7 +8,7 @@ import { indiceEn, Rejilla } from './base'
 import { marcas } from './CasosLluvia'
 import { COLOR, useTamano } from './util'
 
-const M = { arriba: 10, derecha: 46, abajo: 24, izquierda: 48 }
+const M = { arriba: 10, derecha: 54, abajo: 24, izquierda: 48 }
 
 /**
  * Barras de cristal (como «Budgets»): la que está bajo el cursor se enciende en azul y avisa su semana hacia afuera
@@ -61,7 +61,7 @@ export function BarrasSemanales({ serie, indice, setIndice }: { serie: PuntoSeri
             )
           })}
           {marcasLluvia.map(m => (
-            <text key={m} x={ancho - M.derecha + 8} y={yLluvia(m)} dy="0.32em" className="mono text-[10px]" fill={COLOR.azul} opacity={0.85}>{m} mm</text>
+            <text key={m} x={ancho - M.derecha + 8} y={yLluvia(m)} dy="0.32em" className="cifra text-[11px]" fill={COLOR.azul} opacity={0.85}>{m} mm</text>
           ))}
           <motion.path d={lluvia(serie) ?? ''} fill="none" stroke={COLOR.azul} strokeWidth={1.8} strokeLinejoin="round" pointerEvents="none"
             initial={reducido ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.2, delay: 0.5 }} />
@@ -69,7 +69,7 @@ export function BarrasSemanales({ serie, indice, setIndice }: { serie: PuntoSeri
             <circle cx={xc(indice)} cy={yLluvia(serie[indice].lluvia_mm!)} r={4} fill="#000" stroke={COLOR.azul} strokeWidth={2} pointerEvents="none" />
           )}
           {serie.map((p, i) => (p.semana === 1 || (n <= 60 && p.semana % 13 === 0 && i > 2)) && (
-            <text key={i} x={xc(i)} y={alto - 6} textAnchor="middle" className="mono fill-tinta-3 text-[10px]">{p.semana === 1 ? p.anio : `S${p.semana}`}</text>
+            <text key={i} x={xc(i)} y={alto - 6} textAnchor="middle" className="cifra fill-tinta-3 text-[11px]">{p.semana === 1 ? p.anio : `S${p.semana}`}</text>
           ))}
         </svg>
       )}

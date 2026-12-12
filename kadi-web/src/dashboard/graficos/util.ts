@@ -45,11 +45,11 @@ export function habitantes(n: number): string {
 
 /** Hace cuánto pasó un instante ISO, en palabras cortas. */
 export function haceCuanto(iso: string | null | undefined, ahora = Date.now()): string {
-  if (!iso) return 'sin datos'
+  if (!iso) return 'Sin datos'
   const s = Math.max(0, (ahora - new Date(iso).getTime()) / 1000)
-  if (s < 60) return 'hace segundos'
-  if (s < 3600) return `hace ${Math.round(s / 60)} min`
-  if (s < 86400) return `hace ${Math.round(s / 3600)} h`
+  if (s < 60) return 'Hace segundos'
+  if (s < 3600) return `Hace ${Math.round(s / 60)} min`
+  if (s < 86400) return `Hace ${Math.round(s / 3600)} h`
   const d = Math.round(s / 86400)
-  return `hace ${d} ${d === 1 ? 'día' : 'días'}`
+  return `Hace ${d} ${d === 1 ? 'día' : 'días'}`
 }

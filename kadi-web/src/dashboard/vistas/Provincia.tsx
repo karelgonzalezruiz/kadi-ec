@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { numero, porcentaje } from '../../datos/formato'
 import { Segmentado } from '../componentes/Segmentado'
 import { SelectorProvincia } from '../componentes/SelectorProvincia'
-import { ErrorCarga, Esqueleto, Tarjeta } from '../componentes/Tarjeta'
+import { Detalle, ErrorCarga, Esqueleto, Tarjeta } from '../componentes/Tarjeta'
 import { useConsulta } from '../datos/consulta'
 import type { ProvinciasGeo, PuntoSerieCompleto, RiesgoProvincia } from '../datos/tipos'
 import { rutaRiesgo, useTablero } from '../estado'
@@ -67,11 +67,14 @@ function Encabezado({ r, poblacion }: { r: RiesgoProvincia | undefined; poblacio
       <div className="flex flex-wrap items-center gap-4">
         <SelectorProvincia />
         {r && (
-          <p className="text-[0.8rem] text-tinta-3">
-            {NOMBRE_REGION[r.region]} · {poblacion ? `${habitantes(poblacion)} habitantes · ` : ''}
-            <span className="cifra text-tinta-2">{numero(r.casos)}</span> casos esta semana ·{' '}
-            <span className="cifra text-tinta-2">{numero(r.tasa100k, 1)}</span> por 100 mil
-          </p>
+          <dl className="flex flex-wrap items-center gap-x-6 gap-y-1 text-[0.8rem]">
+            {[['Región', NOMBRE_REGION[r.region] ?? r.region], ['Habitantes', poblacion ? habitantes(poblacion) : '—'], ['Casos por 100 mil', numero(r.tasa100k, 1)]].map(([e, v]) => (
+              <div key={e} className="flex items-baseline gap-2">
+                <dt className="text-tinta-3">{e}</dt>
+                <dd className="cifra font-medium text-tinta">{v}</dd>
+              </div>
+            ))}
+          </dl>
         )}
       </div>
       {r && (
@@ -118,19 +121,13 @@ function EnElTiempo({ serie, horizonte }: { serie: PuntoSerieCompleto[] | undefi
       {!serie ? <Esqueleto className="h-60" /> : (
         <>
           {ultimo && (
-            <div className="mb-3 flex flex-wrap items-center gap-2.5">
-              <span className="cifra text-[2.4rem] font-medium leading-none tracking-[-0.04em]">{porcentaje(ultimo.probabilidad!)}</span>
+            <p className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-[0.8rem] text-tinta-3">
               {cambio != null && (
-                <span className={`mono rounded-full px-2 py-0.5 text-[0.7rem] ${cambio > 0 ? 'bg-rojo/12 text-rojo' : 'bg-verde/12 text-verde'}`}>
-                  {cambio > 0 ? '↑ +' : '↓ −'}{Math.abs(cambio).toFixed(1).replace('.', ',')} pp en una semana
-                </span>
+                <span>En una semana <span className={`cifra font-medium ${cambio > 0 ? 'text-rojo' : 'text-verde'}`}>
+                  {cambio > 0 ? '↑ +' : '↓ −'}{Math.abs(cambio).toFixed(1).replace('.', ',')} pp</span></span>
               )}
-              {haceUnAnio != null && (
-                <span className="mono rounded-full border border-white/[0.08] px-2 py-0.5 text-[0.7rem] text-tinta-3">
-                  hace un año: {porcentaje(haceUnAnio)}
-                </span>
-              )}
-            </div>
+              {haceUnAnio != null && <span>Hace un año <span className="cifra font-medium text-tinta">{porcentaje(haceUnAnio)}</span></span>}
+            </p>
           )}
           <div className="h-[15rem]"><LineaProbabilidad serie={tramo} anterior={anterior} /></div>
         </>
@@ -143,16 +140,21 @@ function CasosYLluvia({ serie, nombre }: { serie: PuntoSerieCompleto[] | undefin
   const [semanas, setSemanas] = useState(52)
   return (
     <Tarjeta className="col-span-12" titulo={`Casos y lluvia en ${nombre}`}
-      subtitulo="Casos semanales frente al umbral endémico (lo normal para la época más dos desviaciones) y la lluvia de CHIRPS."
+      subtitulo="Casos de cada semana frente a lo normal para la época y la lluvia."
       accion={
         <div className="flex flex-wrap items-center justify-end gap-4">
           <Leyenda items={[{ color: '#fff', nombre: 'Casos', trazo: 'barra' }, { color: COLOR.rojo, nombre: 'Brote', trazo: 'barra' },
+            { color: '#fff', nombre: 'Estimada', trazo: 'rayada' },
             { color: COLOR.amarillo, nombre: 'Umbral endémico', trazo: 'punteada' }, { color: COLOR.azul, nombre: 'Lluvia', trazo: 'linea' }]} />
           <Segmentado tamano="chico" etiqueta="Periodo" valor={semanas} alCambiar={setSemanas}
             opciones={[{ valor: 26, texto: '6 meses' }, { valor: 52, texto: '1 año' }, { valor: 156, texto: '3 años' }, { valor: 400, texto: 'Todo' }]} />
         </div>
       }>
       {!serie ? <Esqueleto className="h-72" /> : <div className="h-[18rem]"><CasosLluvia serie={serie.slice(-semanas)} /></div>}
+      <Detalle resumen="¿Qué es el umbral endémico?">
+        Lo normal para esa semana del año en la provincia, más dos desviaciones. Si los casos lo pasan, la semana cuenta como brote.
+        Las semanas rayadas aún no tienen gaceta y se estiman con las anteriores.
+      </Detalle>
     </Tarjeta>
   )
 }
@@ -167,8 +169,6 @@ function Fuentes({ cod, serie }: { cod: string; serie: PuntoSerieCompleto[] | un
   const horizonte = riesgo.datos?.[0]?.horizonte
   const s2 = useSerie(enfermedad, elegidas[1], horizonte)
   const s3 = useSerie(enfermedad, elegidas[2], horizonte)
-  const [enfocada, setEnfocada] = useState<string>('0')
-  const [relleno, setRelleno] = useState(true)
 
   const densidades = useMemo(() => {
     const props = geo.datos?.features.map(f => f.properties) ?? []
@@ -181,32 +181,27 @@ function Fuentes({ cod, serie }: { cod: string; serie: PuntoSerieCompleto[] | un
   const series: SerieRadar[] = lect.flatMap((l, i) => l ? [{
     clave: String(i), nombre: nombre(elegidas[i]), color: COLORES_COMPARACION[i],
     valores: [...l.filas.map(f => f.percentil), l.densidad?.percentil ?? 0],
-    detalles: [...l.filas.map(f => f.actual != null ? f.unidad(f.actual) : 'sin dato'), l.densidad ? `${numero(l.densidad.valor)} hab/km²` : ''],
+    detalles: [...l.filas.map(f => f.actual != null ? f.unidad(f.actual) : 'Sin dato'), l.densidad ? `${numero(l.densidad.valor)} hab/km²` : ''],
   }] : [])
   const propia = lect[0]
 
   return (
     <>
       <Tarjeta className="col-span-12 xl:col-span-5" titulo="Radar de fuentes"
-        subtitulo="Qué tan alta está cada fuente esta semana frente a la historia de la provincia (percentil, 0–100)."
-        accion={
-          <label className="flex cursor-pointer items-center gap-2 text-[0.74rem] text-tinta-2">
-            <input type="checkbox" checked={relleno} onChange={e => setRelleno(e.target.checked)} className="size-3.5 accent-white" />
-            Rellenar área
-          </label>
-        }>
+        subtitulo="Qué tan alta está cada fuente esta semana frente a su historia (0 a 100).">
         {series.length === 0 ? <Esqueleto className="h-80" /> : (
           <>
-            <Segmentado tamano="chico" etiqueta="Provincia al frente" valor={enfocada} alCambiar={setEnfocada}
-              opciones={series.map(s => ({ valor: s.clave, texto: s.nombre }))} />
-            <Radar ejes={EJES} series={series} enfocada={enfocada} relleno={relleno} />
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-[0.72rem] text-tinta-3">
+            <div className="flex flex-wrap items-center gap-2 text-[0.76rem] text-tinta-3">
               Comparar con
               {[1, 2].map(i => (
-                <SelectorProvincia key={i} tamano="chico" arriba etiqueta={`Provincia de comparación ${i}`} color={COLORES_COMPARACION[i]}
+                <SelectorProvincia key={i} tamano="chico" etiqueta={`Provincia de comparación ${i}`} color={COLORES_COMPARACION[i]}
                   valor={elegidas[i]} excluir={[cod]} alCambiar={v => setComparar(c => i === 1 ? [v, c[1]] : [c[0], v])} />
               ))}
             </div>
+            <Radar ejes={EJES} series={series} enfocada="0" relleno />
+            <Detalle resumen="¿Cómo se lee?">
+              Cada eje es un percentil: qué parte de las semanas desde 2020 tuvo un valor igual o menor. 100 es lo más alto registrado.
+            </Detalle>
           </>
         )}
       </Tarjeta>
@@ -216,41 +211,29 @@ function Fuentes({ cod, serie }: { cod: string; serie: PuntoSerieCompleto[] | un
         {!propia ? <Esqueleto className="h-72" /> : (
           <div className="flex flex-1 flex-col"><table className="h-full w-full flex-1 text-left text-[0.8rem]">
             <thead>
-              <tr className="mono border-b border-white/[0.07] text-[0.66rem] uppercase tracking-[0.06em] text-tinta-3">
-                <th className="py-2.5 pr-4 font-normal">Fuente</th>
+              <tr className="border-b border-white/[0.07] text-[0.76rem] text-tinta-3">
                 <th className="py-2.5 pr-3 font-normal">Variable</th>
-                <th className="py-2.5 px-3 text-center font-normal">Esta semana</th>
-                <th className="py-2.5 px-3 text-center font-normal">Normal</th>
-                <th className="w-[26%] py-2.5 pl-3 font-normal">Percentil</th>
+                <th className="py-2.5 px-3 text-right font-normal">Esta semana</th>
+                <th className="py-2.5 pl-3 text-right font-normal">Lo normal</th>
               </tr>
             </thead>
             <tbody>
               {[...propia.filas.map(f => ({ fuente: f.fuente, variable: f.variable, actual: f.actual != null ? f.unidad(f.actual) : '—', normal: f.normal != null ? f.unidad(f.normal) : '—', percentil: f.percentil })),
-                ...(propia.densidad ? [{ fuente: 'INEC', variable: 'Densidad de población', actual: `${numero(propia.densidad.valor)} hab/km²`, normal: 'entre las 24', percentil: propia.densidad.percentil }] : [])]
+                ...(propia.densidad ? [{ fuente: 'INEC', variable: 'Densidad de población', actual: `${numero(propia.densidad.valor)} hab/km²`, normal: '—', percentil: propia.densidad.percentil }] : [])]
                 .map(f => (
                   <tr key={f.variable} className="border-b border-white/[0.04] last:border-0">
-                    <td className="mono whitespace-nowrap py-3 pr-4 text-[0.7rem] text-tinta-3">{f.fuente}</td>
-                    <td className="py-3 pr-3 text-tinta-2">{f.variable}</td>
-                    <td className="cifra whitespace-nowrap py-3 px-3 text-center text-tinta">{f.actual}</td>
-                    <td className="cifra whitespace-nowrap py-3 px-3 text-center text-tinta-3">{f.normal}</td>
-                    <td className="py-3 pl-3">
-                      <div className="flex items-center gap-3">
-                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
-                          <div className="h-full rounded-full bg-white transition-[width] duration-700" style={{ width: `${Math.max(2, f.percentil)}%` }} />
-                        </div>
-                        <span className="cifra w-8 text-right text-tinta">{Math.round(f.percentil)}</span>
-                      </div>
-                    </td>
+                    <td className="py-3 pr-3 text-tinta-2">{f.variable} <span className="text-tinta-3">· {f.fuente}</span></td>
+                    <td className="cifra whitespace-nowrap py-3 px-3 text-right font-medium text-tinta">{f.actual}</td>
+                    <td className="cifra whitespace-nowrap py-3 pl-3 text-right text-tinta-3">{f.normal}</td>
                   </tr>
                 ))}
             </tbody>
           </table></div>
         )}
         {propia && (
-          <p className="pt-5 text-[0.74rem] leading-relaxed text-tinta-3">
-            El percentil dice qué parte de las semanas desde 2020 tuvo un valor igual o menor: 100 es lo más alto registrado.
+          <Detalle resumen="¿Cuánto pesa cada fuente?">
             El modelo pesa sobre todo los casos y brotes recientes; el clima mueve poco el dengue y nada la leptospirosis.
-          </p>
+          </Detalle>
         )}
       </Tarjeta>
     </>

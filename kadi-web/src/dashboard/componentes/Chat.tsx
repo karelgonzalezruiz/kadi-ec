@@ -50,7 +50,7 @@ function Pensando() {
           {paso}…
         </motion.span>
       </AnimatePresence>
-      <span className="mono ml-auto text-tinta-3">{segundos} s</span>
+      <span className="cifra ml-auto text-tinta-3">{segundos} s</span>
     </div>
   )
 }
@@ -176,7 +176,7 @@ export function Chat() {
             <ContenedorK className="size-full" apagado={sinOllama} />
             <span className="vidrio-denso pointer-events-none absolute right-full mr-3 flex items-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5 text-[0.76rem] text-tinta opacity-0 transition-opacity duration-200 group-hover:opacity-100">
               {sinOllama ? 'Chat no disponible' : 'Pregúntale a KADI'}
-              <kbd className="mono rounded border border-white/15 px-1.5 text-[0.68rem] text-tinta-2">/</kbd>
+              <kbd className="rounded font-sans border border-white/15 px-1.5 text-[0.68rem] text-tinta-2">/</kbd>
             </span>
           </motion.button>
         )}
@@ -273,7 +273,7 @@ export function Chat() {
                     </button>
                   )}
                 </form>
-                <p className="mono mt-2 px-1 text-[0.64rem] text-tinta-3">Enter envía · Shift+Enter nueva línea · Esc cierra</p>
+                <p className="mt-2 px-1 text-[0.72rem] text-tinta-3">Enter envía · Shift+Enter nueva línea · Esc cierra</p>
               </div>
             </motion.div>
           </motion.aside>

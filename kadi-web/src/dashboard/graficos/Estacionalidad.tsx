@@ -47,7 +47,7 @@ export function Estacionalidad({ serie }: { serie: PuntoSerieCompleto[] }) {
       <div className="mb-3 flex flex-wrap gap-1.5">
         {anios.map(([a]) => (
           <button key={a} type="button" onPointerEnter={() => setAnioFoco(a)} onPointerLeave={() => setAnioFoco(null)}
-            className={`mono flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[0.68rem] transition-colors ${anioFoco === a ? 'border-white/25 text-tinta' : 'border-white/[0.08] text-tinta-3'}`}>
+            className={`cifra flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[0.68rem] transition-colors ${anioFoco === a ? 'border-white/25 text-tinta' : 'border-white/[0.08] text-tinta-3'}`}>
             <span className="h-0.5 w-3 rounded-full" style={{ background: colorAnio(a, actual) }} />{a}
           </button>
         ))}
@@ -57,7 +57,7 @@ export function Estacionalidad({ serie }: { serie: PuntoSerieCompleto[] }) {
           <svg width={ancho} height={alto} className="block" role="img" aria-label="Casos por semana epidemiológica de cada año">
             <Rejilla marcas={marcasY} y={y} x0={M.izquierda} x1={ancho - M.derecha} formato={v => numero(v)} />
             {[1, 10, 20, 30, 40, 52].map(s => (
-              <text key={s} x={x(s)} y={alto - 6} textAnchor="middle" className="mono fill-tinta-3 text-[10px]">S{s}</text>
+              <text key={s} x={x(s)} y={alto - 6} textAnchor="middle" className="cifra fill-tinta-3 text-[11px]">S{s}</text>
             ))}
             {orden.map(([a, puntos], i) => {
               const foco = anioFoco == null ? a >= actual - 1 : anioFoco === a
@@ -76,7 +76,7 @@ export function Estacionalidad({ serie }: { serie: PuntoSerieCompleto[] }) {
         )}
         {semana != null && (
           <Burbuja x={x(semana)} y={4} ancho={ancho}>
-            <p className="mono text-[0.68rem] text-tinta-3">Semana {semana}</p>
+            <p className="cifra text-[0.68rem] text-tinta-3">Semana {semana}</p>
             {[...anios].reverse().map(([a, puntos]) => {
               const p = puntos.find(q => q.semana === semana)
               return p ? <FilaBurbuja key={a} color={colorAnio(a, actual)} trazo="linea" nombre={String(a)} valor={numero(p.casos)} /> : null

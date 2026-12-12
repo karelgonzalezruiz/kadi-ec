@@ -66,7 +66,7 @@ export function Radar({ ejes, series, enfocada, relleno }: { ejes: EjeRadar[]; s
           )
         })}
       </svg>
-      <div className="mt-2 flex min-h-[2.2rem] items-center justify-between gap-3 border-t border-white/[0.06] pt-3 text-[0.78rem]">
+      <div className="mt-2 flex min-h-[2.2rem] items-center justify-between gap-3 pt-1 text-[0.78rem]">
         {activa && indiceEje != null ? (
           <p className="flex items-baseline gap-2 text-tinta-2">
             <span className="size-2 self-center rounded-full" style={{ background: activa.color }} />
@@ -74,7 +74,7 @@ export function Radar({ ejes, series, enfocada, relleno }: { ejes: EjeRadar[]; s
             <span className="cifra text-[1rem] font-medium text-tinta">{Math.round(activa.valores[indiceEje])}</span>
             {(activa.detalles?.[indiceEje] ?? ejes[indiceEje].detalle) && <span className="text-tinta-3">{activa.detalles?.[indiceEje] ?? ejes[indiceEje].detalle}</span>}
           </p>
-        ) : <p className="text-tinta-3">Pasa el mouse por un vértice para ver su valor.</p>}
+        ) : null}
       </div>
     </div>
   )
