@@ -1,0 +1,2 @@
+# Además de la ingesta (ingestion/requirements.txt)
+psycopg[binary]

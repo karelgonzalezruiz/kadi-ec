@@ -1,0 +1,9 @@
+# Solo lo que necesita la imagen del motor (la API y la web tienen su propio contexto)
+*
+!kadi-core
+!ingestion
+!infra/motor
+!infra/spark
+**/build
+**/.gradle
+**/__pycache__

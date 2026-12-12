@@ -18,14 +18,14 @@ import org.apache.spark.sql.streaming.Trigger;
  * Capa de velocidad de KADI: Spark Structured Streaming desde Kafka hasta {@code alertas-riesgo}.
  *
  * <pre>
- * spark-submit --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.10
- *     --class ec.kadi.streaming.StreamingApp kadi-streaming.jar
- *     [--bootstrap kafka:9092] [--trigger 5]
+ * spark-submit --jars (conector de Kafka) --class ec.kadi.streaming.StreamingApp kadi-streaming.jar
+ *     [--bootstrap kafka:9092] [--trigger 5] [--checkpoint hdfs://namenode:8020/checkpoints/streaming]
  *     [--processed hdfs://namenode:8020/processed] [--models hdfs://namenode:8020/models]
  * </pre>
  *
- * Lee los tópicos {@code casos-reportados}, {@code clima} y {@code satelite-agua} desde el
- * final (solo mensajes nuevos) y procesa un micro-lote cada {@code --trigger} segundos.
+ * Lee los tópicos {@code casos-reportados}, {@code clima} y {@code satelite-agua} y procesa un
+ * micro-lote cada {@code --trigger} segundos. La primera vez empieza en los mensajes nuevos; después
+ * retoma donde quedó, gracias al checkpoint: lo que llegue con KADI apagado se procesa al encenderlo.
  */
 public final class StreamingApp {
 
@@ -39,7 +39,7 @@ public final class StreamingApp {
         String bootstrap = opciones.getOrDefault("bootstrap", "kafka:9092");
         String trigger = opciones.getOrDefault("trigger", "5") + " seconds";
         String checkpoint = opciones.getOrDefault("checkpoint",
-                "hdfs://namenode:8020/checkpoints/alertas-" + System.currentTimeMillis());
+                "hdfs://namenode:8020/checkpoints/streaming");
 
         SparkSession spark = SparkSession.builder().appName("kadi-streaming").getOrCreate();
         spark.sparkContext().setLogLevel("WARN");
@@ -79,7 +79,7 @@ public final class StreamingApp {
                 .trigger(Trigger.ProcessingTime(trigger))
                 .option("checkpointLocation", checkpoint)
                 .start();
-        System.out.printf("[kadi-streaming] escuchando Kafka en %s; alertas hacia %s (Ctrl+C para detener)%n",
+        System.out.printf("[kadi-streaming] escuchando Kafka en %s; alertas hacia %s%n",
                 bootstrap, ProcesadorLote.TOPICO_ALERTAS);
         consulta.awaitTermination();
     }

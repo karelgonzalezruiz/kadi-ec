@@ -18,9 +18,3 @@ tasks.named('jar') {
     }
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
-
-// Copia el jar a dist/, que el clúster monta como /opt/kadi/jobs
-tasks.register('dist', Copy) {
-    from tasks.named('jar')
-    into rootProject.file('../dist')
-}

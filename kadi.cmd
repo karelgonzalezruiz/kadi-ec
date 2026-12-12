@@ -1,0 +1,3 @@
+@echo off
+rem KADI en Windows. Doble clic abre un menu; tambien: kadi encender, kadi apagar, kadi estado...
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\kadi.ps1" %*

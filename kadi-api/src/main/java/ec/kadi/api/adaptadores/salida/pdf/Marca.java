@@ -10,26 +10,31 @@ import org.apache.pdfbox.pdmodel.PDPageContentStream;
 
 /**
  * Logotipo e isotipo de KADI en vectores, con los trazos de {@code docs/brand/kadi-logo-*.svg}.
- * Los arcos de la D se pasaron a curvas de Bézier (cuarto de círculo de radio 30).
+ * Los arcos de la D se pasaron a curvas de Bézier (cuartos de círculo de radio 50 y 34).
  */
 final class Marca {
 
     private static final Pattern COMANDO = Pattern.compile("([MHVLCZ])([^MHVLCZ]*)");
     private static final Pattern NUMERO = Pattern.compile("-?\\d+(?:\\.\\d+)?");
 
-    /** Logotipo completo: K con estela, A, D e I. */
+    /** Logotipo completo: el isotipo y, a su derecha, la palabra KADI. */
     static final Marca LOGO = new Marca(
-            "M0,0 H30 V100 H0 Z",
-            "M36,30 C126,-14 300,-58 650,-50 C320,-46 146,4 70,50 L146,100 L110,100 L36,51.3 Z",
-            "M243,0 L273,0 L330,100 L292,100 L258,40.4 L224,100 L186,100 Z",
-            "M370,0 H480 C496.57,0 510,13.43 510,30 V70 C510,86.57 496.57,100 480,100 H370 Z M400,17 V83 H480 V17 Z",
-            "M550,0 H580 V100 H550 Z");
+            "M0,16.25 C27.5,11.25 50,6.25 75,6.25 C102.5,6.25 127.5,5 150,2.5 C130,10 105,22.5 75,22.5 C50,22.5 25,20 0,18.75 Z",
+            "M75,25 C60,45 32.5,72.5 2.5,97.5 H26.25 C45,77.5 65,52.5 75,25 Z",
+            "M75,25 C85,52.5 105,77.5 123.75,97.5 H147.5 C117.5,72.5 90,45 75,25 Z",
+            "M184,0 H200 V100 H184 Z",
+            "M210,50 L260,0 H283 L233,50 L283,100 H260 Z",
+            "M306,100 L349,0 H371 L414,100 H396 L360,17 L324,100 Z",
+            "M438,0 H454 V100 H438 Z",
+            "M464,0 H488 C515.61,0 538,22.39 538,50 C538,77.61 515.61,100 488,100 H464 V84 H488 "
+                    + "C506.78,84 522,68.78 522,50 C522,31.22 506.78,16 488,16 H464 Z",
+            "M566,0 H582 V100 H566 Z");
 
-    /** Isotipo: la K con su estela. */
+    /** Isotipo: la K tumbada. */
     static final Marca ISOTIPO = new Marca(
-            "M0,0 H30 V100 H0 Z",
-            "M36,30 C96,-6 150,-36 232,-36 C160,-28 112,22 70,50 L146,100 L110,100 L36,51.3 Z");
-
+            "M0,13 C22,9 40,5 60,5 C82,5 102,4 120,2 C104,8 84,18 60,18 C40,18 20,16 0,15 Z",
+            "M60,20 C48,36 26,58 2,78 H21 C36,62 52,42 60,20 Z",
+            "M60,20 C68,42 84,62 99,78 H118 C94,58 72,36 60,20 Z");
 
     private final List<String> trazos;
     private final double xMin;

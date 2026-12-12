@@ -13,80 +13,81 @@ Está hecho con HDFS, Kafka, Spark (batch, Structured Streaming y MLlib) y una A
 
 Es el proyecto final de Procesamiento Masivo de Datos (UEES), de Karel Lázaro González Ruiz y Juan Diego Sotomayor Jiménez.
 
-## Requisitos
+## Encender y apagar
 
-- Git
-- Docker Desktop con unos 8 GB de RAM (en Windows, sobre WSL 2)
-- Python 3.10 o superior. En Windows usa el de python.org; el de MSYS2 no sirve.
-- JDK 17 o superior
-- Unos 3 GB de disco para los datos
-
-Si tu PC tiene poca memoria, al final de `.env.example` hay una configuración ligera.
-
-## Levantar el clúster
+Solo hacen falta Git y Docker Desktop con unos 8 GB de RAM (en Windows, sobre WSL 2). Java, Python y Spark van dentro de los contenedores.
 
 ```bash
 git clone https://github.com/karelgonzalezruiz/kadi-ec.git
 cd kadi-ec
-cp .env.example .env
-docker compose up -d
 ```
 
-La primera vez descarga unos 3 GB de imágenes. Al arrancar se crean solas las carpetas de HDFS (`/raw`, `/processed` y `/models`) y los tópicos de Kafka.
+| | Windows | macOS y Linux |
+|---|---|---|
+| Encender | `.\kadi encender` | `bash kadi.sh encender` |
+| Apagar | `.\kadi apagar` | `bash kadi.sh apagar` |
+| Ver cómo va | `.\kadi estado` | `bash kadi.sh estado` |
+
+En Windows también sirve el doble clic en `kadi.cmd`, que abre un menú.
+
+Encender abre Docker si está cerrado, crea el `.env` la primera vez y levanta todo, incluido el streaming. La web queda en http://localhost:8082 en unos 15 segundos y el streaming, en menos de un minuto. Al apagar no se borra nada.
+
+Si no usas estos comandos, `docker compose up -d` y `docker compose stop` hacen lo mismo.
+
+### La primera vez
+
+La primera vez no hay datos ni modelos, así que KADI los prepara solo, en este orden:
+
+| Etapa | Tiempo aproximado |
+|---|---|
+| Descargar las imágenes de Docker y construir las de KADI | 10 min |
+| Descargar y leer las gacetas del MSP, el clima y la población | 1 hora |
+| Limpiar e integrar los datos con Spark | 3 min |
+| Entrenar los modelos | 25 min |
+| Publicar los resultados y encender el streaming | 2 min |
+
+Mientras tanto la landing abre con los últimos datos guardados y el dashboard avisa que se están preparando. `kadi estado` dice en qué etapa va. Si se interrumpe, al encender de nuevo sigue desde la etapa que faltaba.
+
+Los datos ocupan unos 800 MB. Si tu PC tiene poca memoria, al final de `.env.example` hay una configuración ligera.
+
+### Otros comandos
+
+| Comando | Qué hace |
+|---|---|
+| `kadi actualizar` | Baja los datos nuevos, reentrena y publica. La web sigue funcionando mientras tanto |
+| `kadi reproducir 2026-30 2026-48 5` | Envía esas semanas por Kafka, una cada 5 segundos, para ver el streaming en vivo |
+| `kadi registro` | Muestra lo que va haciendo el motor |
+| `kadi construir` | Reconstruye las imágenes después de cambiar el código |
+
+### Direcciones
 
 | Servicio | Dirección |
 |---|---|
+| Web (landing y dashboard) | http://localhost:8082 |
+| API | http://localhost:8081 |
 | HDFS | http://localhost:9870 |
 | Spark | http://localhost:8080 |
+| Job de streaming | http://localhost:4040 |
 | Historial de Spark | http://localhost:18080 |
 | Kafka UI | http://localhost:8090 |
 | MLflow | http://localhost:5000 |
-| Web (landing y dashboard) | http://localhost:8082 |
-| API | http://localhost:8081 |
 | Kafka | `localhost:9094` |
 | PostgreSQL | `localhost:5432`, usuario y clave `kadi` |
 
-Para apagarlo, `docker compose down`. Con `-v` también se borran los datos.
-
-## Cargar los datos y entrenar
-
-Los scripts se corren en este orden:
-
-```bash
-bash scripts/ingesta.sh     # descarga los datos y los copia a HDFS
-bash scripts/batch.sh       # limpia, integra y calcula las variables
-bash scripts/modelo.sh      # entrena y compara los modelos
-bash scripts/servicio.sh    # publica los resultados en PostgreSQL y levanta la API
-```
-
-En Windows hay un `.ps1` para cada uno:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\ingesta.ps1
-```
-
-La ingesta tarda alrededor de una hora, casi todo en bajar y leer los PDF del MSP. El batch toma unos 3 minutos y el entrenamiento, unos 25.
-
-Opciones de la ingesta:
-
-| Bash | PowerShell | Qué hace |
-|---|---|---|
-| `--con-earthengine` | `-ConEarthEngine` | También baja la lluvia y el agua estancada |
-| `--sin-descarga-msp` | `-SinDescargaMsp` | Usa los PDF que ya están descargados |
-| `--sin-hdfs` | `-SinHdfs` | No copia nada a HDFS |
+## Datos
 
 ### Earth Engine
 
-El histórico de lluvia (CHIRPS) y el agua estancada (Sentinel-1) salen de Google Earth Engine, que pide una cuenta. Las últimas semanas de lluvia se bajan de UCSB, sin cuenta. Usamos el proyecto `kadi-sentinel`; para usar otro, cambia la variable `GEE_PROJECT`.
+El histórico de lluvia (CHIRPS) y el agua estancada (Sentinel-1) salen de Google Earth Engine, que pide una cuenta. Es opcional: sin ella, la lluvia se toma de Open-Meteo y el agua estancada queda vacía.
+
+Para usarla, inicia sesión una vez en tu PC (con Python instalado) y enciende KADI, que encuentra la sesión sola:
 
 ```bash
-.venv/Scripts/earthengine authenticate                      # en macOS y Linux: .venv/bin/
-.venv/Scripts/python -m ingestion.satelite.verificar_gee    # prueba la conexión
+pip install earthengine-api
+earthengine authenticate
 ```
 
-El inicio de sesión usa el puerto 8085, así que tiene que estar libre.
-
-Sin Earth Engine el batch funciona igual: toma la lluvia de Open-Meteo y deja vacía el agua estancada.
+Usamos el proyecto `kadi-sentinel`; para usar otro, cambia `GEE_PROJECT` en `.env`. Las últimas semanas de lluvia se bajan de UCSB.
 
 ### Fecha de corte
 
@@ -129,16 +130,11 @@ El modelo que hace los pronósticos se entrena al final con todas las semanas. L
 
 ### Streaming
 
-Hacen falta dos terminales:
+Se enciende con todo lo demás y queda escuchando `casos-reportados`, `clima` y `satelite-agua`. Spark aplica los modelos y manda a `alertas-riesgo` el riesgo de cada provincia. Los mensajes con errores, o de una semana que aún no pasó por el batch, van a `ingesta-errores` con el motivo.
 
-```bash
-bash scripts/streaming.sh                                                           # escucha Kafka
-bash scripts/streaming.sh --reproducir --desde 2026-30 --hasta 2026-48 --segundos 5  # envía el histórico
-```
+Guarda hasta dónde leyó: lo que llegue con KADI apagado se procesa al encenderlo. Si hay semanas publicadas que todavía no pasaron por el streaming, las envía al arrancar.
 
-En PowerShell las opciones son `-Reproducir`, `-Desde`, `-Hasta` y `-Segundos`.
-
-El reproductor publica una semana cada pocos segundos en `casos-reportados`, `clima` y `satelite-agua`. Spark aplica los modelos y manda a `alertas-riesgo` el riesgo de cada provincia. Los mensajes con errores, o de una semana que aún no pasó por el batch, van a `ingesta-errores` con el motivo.
+El programa que encadena todo es `infra/motor/motor.py`.
 
 ## API
 
@@ -167,13 +163,13 @@ Si no se indica la semana, usa la última.
 
 ### Ollama
 
-Un modelo de lenguaje local redacta las explicaciones y el boletín, y responde el chat. Para activarlo, pon esto en `.env` y vuelve a correr `docker compose up -d`:
+Un modelo de lenguaje local redacta las explicaciones y el boletín, y responde el chat. Si tu PC tiene una GPU NVIDIA, `kadi encender` lo activa al crear el `.env`. Para activarlo a mano, pon esto en `.env` y vuelve a encender:
 
 ```
 COMPOSE_PROFILES=completo,llm
 ```
 
-Descarga 5,2 GB. Corre en el procesador, pero va lento; si tienes una GPU NVIDIA, en `.env.example` están las líneas para usarla. Sin Ollama, las explicaciones y el boletín salen de una plantilla y el chat no está disponible.
+Descarga 5,2 GB. También corre en el procesador, pero va lento. Sin Ollama, las explicaciones y el boletín salen de una plantilla y el chat no está disponible.
 
 La API revisa que las cifras de cada texto existan en los datos antes de mostrarlo.
 
@@ -181,7 +177,7 @@ La API revisa que las cifras de cada texto existan en los datos antes de mostrar
 
 1. Crea un bot con [@BotFather](https://t.me/BotFather) y copia el token en `TELEGRAM_TOKEN`, dentro de `.env`.
 2. Escríbele `/start`, busca el id del chat en `https://api.telegram.org/bot<token>/getUpdates` y cópialo en `TELEGRAM_CHAT_ID`.
-3. Reinicia la API con `docker compose up -d api`.
+3. Vuelve a encender KADI.
 
 | Comando | Qué hace |
 |---|---|
@@ -201,14 +197,15 @@ El pronóstico es a 3 semanas. Si el MSP todavía no publica la última gaceta d
 kadi-ec/
 ├── docker-compose.yml       # el clúster
 ├── docker-compose.gpu.yml   # GPU NVIDIA para Ollama (opcional)
-├── infra/                   # configuración de Hadoop, Kafka y Spark
+├── kadi.cmd, kadi.sh        # encender, apagar y lo demás
+├── infra/                   # motor y configuración de Hadoop, Kafka y Spark
 ├── ingestion/               # descarga y lectura de datos (Python)
-├── scripts/                 # un script por etapa
 ├── kadi-core/               # batch, modelos, productores y streaming (Java)
 ├── kadi-api/                # API, bot de Telegram y boletín (Java)
 ├── kadi-web/                # landing y dashboard (React, Vite y nginx)
-├── informe/                 # figuras del informe
-└── docs/                    # logo y figuras
+├── informe/                 # código de las figuras del informe
+├── scripts/                 # lo que ejecuta kadi.cmd
+└── docs/                    # logos y figuras
 ```
 
 GitHub Actions compila y prueba todo en cada push.

@@ -96,5 +96,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Sintaxis de los scripts de ingesta
-        run: python -m compileall -q ingestion
+      - name: Sintaxis de la ingesta y del motor
+        run: python -m compileall -q ingestion infra/motor
+      - name: Sintaxis de los comandos
+        run: bash -n kadi.sh && sh -n infra/kafka/create-topics.sh && bash -n infra/hdfs/init-hdfs.sh
+      - name: Construir la imagen del motor
+        run: docker compose build motor

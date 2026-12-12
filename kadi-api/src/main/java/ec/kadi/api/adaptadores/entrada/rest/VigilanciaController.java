@@ -32,6 +32,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.ProblemDetail;
+import org.springframework.r2dbc.BadSqlGrammarException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -264,6 +265,16 @@ public class VigilanciaController {
     @ExceptionHandler(ModeloNoDisponible.class)
     public ProblemDetail modeloNoDisponible(ModeloNoDisponible e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
+    }
+
+    /** Instalación nueva: las tablas las crea el motor cuando termina de preparar los datos. */
+    @ExceptionHandler(BadSqlGrammarException.class)
+    public ProblemDetail preparando(BadSqlGrammarException e) {
+        if (e.getR2dbcException() != null && "42P01".equals(e.getR2dbcException().getSqlState())) {
+            return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+                    "KADI está preparando los datos por primera vez.");
+        }
+        throw e;
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

@@ -1,5 +1,10 @@
 name: kadi
 
+# Todo vuelve solo al abrir Docker Desktop, salvo que se haya apagado a propósito (kadi apagar)
+x-siempre: &siempre
+  restart: unless-stopped
+  stop_grace_period: 20s   # margen para cerrar bien (guardar datos, confirmar mensajes)
+
 x-hadoop: &hadoop
   image: apache/hadoop:${HADOOP_VERSION:-3.4.2}
   user: root
@@ -11,13 +16,19 @@ x-spark: &spark
   networks: [kadi]
   volumes:
     - ./infra/spark/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
-    - ./dist:/opt/kadi/jobs
-    - ./data:/data
+
+# Se revisa cada segundo mientras arranca y cada 30 s después: así cada servicio sigue apenas puede
+x-salud: &salud
+  interval: 30s
+  timeout: 10s
+  retries: 5
+  start_period: 3m
+  start_interval: 1s
 
 services:
   # ---------- HDFS ----------
   namenode:
-    <<: *hadoop
+    <<: [*hadoop, *siempre]
     hostname: namenode
     # Formatea solo la primera vez (cuando el volumen no tiene metadatos)
     command:
@@ -35,16 +46,12 @@ services:
       - "8020:8020"
     volumes:
       - namenode:/hadoop/dfs/name
-      - ./data:/kadi-data:ro
-      - ./infra/hdfs:/opt/kadi/hdfs:ro
     healthcheck:
-      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/localhost/9870'"]
-      interval: 10s
-      timeout: 5s
-      retries: 30
+      <<: *salud
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/namenode/8020 && echo > /dev/tcp/namenode/9870"]
 
   datanode:
-    <<: *hadoop
+    <<: [*hadoop, *siempre]
     hostname: datanode
     command: ["hdfs", "datanode"]
     environment:
@@ -71,6 +78,7 @@ services:
 
   # ---------- Kafka (KRaft, sin ZooKeeper) ----------
   kafka:
+    <<: *siempre
     image: apache/kafka:${KAFKA_VERSION:-4.2.2}
     hostname: kafka
     networks: [kadi]
@@ -96,10 +104,8 @@ services:
     volumes:
       - kafka:/var/lib/kafka/data
     healthcheck:
-      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
-      interval: 10s
-      timeout: 15s
-      retries: 30
+      <<: *salud
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/localhost/9092"]
 
   kafka-init:
     image: apache/kafka:${KAFKA_VERSION:-4.2.2}
@@ -113,6 +119,7 @@ services:
     restart: "no"
 
   kafka-ui:
+    <<: *siempre
     image: kafbat/kafka-ui:${KAFKA_UI_VERSION:-v1.5.1}
     networks: [kadi]
     ports:
@@ -127,7 +134,7 @@ services:
 
   # ---------- Spark standalone ----------
   spark-master:
-    <<: *spark
+    <<: [*spark, *siempre]
     hostname: spark-master
     command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master"]
     environment:
@@ -136,10 +143,12 @@ services:
     ports:
       - "8080:8080"
       - "7077:7077"
-      - "4040:4040"
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/spark-master/7077"]
 
   spark-worker:
-    <<: *spark
+    <<: [*spark, *siempre]
     command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077"]
     environment:
       SPARK_NO_DAEMONIZE: "true"
@@ -148,10 +157,11 @@ services:
     deploy:
       replicas: ${SPARK_WORKERS:-2}
     depends_on:
-      - spark-master
+      spark-master:
+        condition: service_healthy
 
   spark-history:
-    <<: *spark
+    <<: [*spark, *siempre]
     hostname: spark-history
     command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.history.HistoryServer"]
     environment:
@@ -163,8 +173,48 @@ services:
       hdfs-init:
         condition: service_completed_successfully
 
+  # ---------- Motor ----------
+  # Hace lo que falte (ingesta, batch, modelos, publicación) y deja el streaming encendido.
+  # Ver infra/motor/motor.py; el avance se consulta con "kadi estado" o "kadi registro".
+  motor:
+    <<: *siempre
+    build:
+      context: .
+      dockerfile: infra/motor/Dockerfile
+      args:
+        SPARK_VERSION: ${SPARK_VERSION:-3.5.10-java17-python3}
+    image: kadi-motor:local
+    hostname: motor
+    init: true
+    networks: [kadi]
+    ports:
+      - "4040:4040"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-kadi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kadi}
+      GEE_PROJECT: ${GEE_PROJECT:-kadi-sentinel}
+    volumes:
+      - ./data:/opt/kadi/data
+      - ./infra/spark/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+      # Sesión de Earth Engine de esta PC, si existe (opcional; ver README)
+      - ${EARTHENGINE_DIR:-${USERPROFILE:-${HOME}}/.config/earthengine}:/root/.config/earthengine:ro
+    healthcheck:
+      <<: *salud
+      test: ["CMD", "grep", "-q", "^Listo", "/tmp/kadi-estado"]
+      start_period: 4h
+    depends_on:
+      hdfs-init:
+        condition: service_completed_successfully
+      kafka-init:
+        condition: service_completed_successfully
+      spark-master:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
   # ---------- Capa de servicio ----------
   postgres:
+    <<: *siempre
     image: postgis/postgis:${POSTGIS_VERSION:-17-3.7-alpine}
     networks: [kadi]
     ports:
@@ -176,13 +226,12 @@ services:
     volumes:
       - postgres:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kadi} -d kadi"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
+      <<: *salud
+      test: ["CMD-SHELL", "pg_isready -h localhost -U ${POSTGRES_USER:-kadi} -d kadi"]
 
   # API (Spring WebFlux): vistas batch, historial de alertas y WebSocket en vivo
   api:
+    <<: *siempre
     build: ./kadi-api
     image: kadi-api:local
     networks: [kadi]
@@ -199,12 +248,9 @@ services:
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
       JAVA_TOOL_OPTIONS: -Xmx384m
     healthcheck:
+      <<: *salud
       # la imagen JRE no trae curl: se consulta /actuator/health con bash
       test: ["CMD", "bash", "-c", 'exec 3<>/dev/tcp/localhost/8081 && printf "GET /actuator/health HTTP/1.0\r\n\r\n" >&3 && grep -q UP <&3']
-      interval: 15s
-      timeout: 5s
-      retries: 10
-      start_period: 40s
     depends_on:
       postgres:
         condition: service_healthy
@@ -213,6 +259,7 @@ services:
 
   # Landing y dashboard: nginx sirve la app y reenvía /api y /ws a la API.
   web:
+    <<: *siempre
     build: ./kadi-web
     image: kadi-web:local
     networks: [kadi]
@@ -224,6 +271,7 @@ services:
   # ---------- Extras (perfiles; ver COMPOSE_PROFILES en .env) ----------
   # Registro de experimentos del modelo (perfil "completo")
   mlflow:
+    <<: *siempre
     image: ghcr.io/mlflow/mlflow:${MLFLOW_VERSION:-v3.18.1}
     profiles: [completo]
     networks: [kadi]
@@ -231,6 +279,7 @@ services:
       - "5000:5000"
     command: >
       mlflow server --host 0.0.0.0 --port 5000
+      --workers 1
       --backend-store-uri sqlite:////mlflow/mlflow.db
       --artifacts-destination /mlflow/artifacts --serve-artifacts
       --allowed-hosts "*"
@@ -240,6 +289,7 @@ services:
   # Modelo de lenguaje local para explicar alertas y redactar el boletín (perfil "llm"). Corre en el
   # procesador; con una GPU NVIDIA se agrega docker-compose.gpu.yml (ver .env.example)
   ollama:
+    <<: *siempre
     image: ollama/ollama:${OLLAMA_VERSION:-0.40.21}
     profiles: [llm]
     networks: [kadi]

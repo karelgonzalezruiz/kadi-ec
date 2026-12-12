@@ -7,6 +7,9 @@ server:
 spring:
   application:
     name: kadi-api
+  # al apagar no se espera a los dashboards conectados en vivo: se reconectan solos
+  lifecycle:
+    timeout-per-shutdown-phase: 2s
   r2dbc:
     url: r2dbc:postgresql://${POSTGRES_HOST:localhost}:5432/kadi
     username: ${POSTGRES_USER:kadi}

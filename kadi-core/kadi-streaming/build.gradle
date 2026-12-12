@@ -1,12 +1,22 @@
 // Fase 4: Spark Structured Streaming. Consume casos, clima y agua desde Kafka, aplica los
 // modelos de /models y publica las alertas en alertas-riesgo.
-// El conector de Kafka para Spark se agrega al ejecutar (--packages), igual que Spark.
+// El conector de Kafka para Spark va aparte (--jars): conectorKafka lo deja en build/conector.
+
+configurations {
+    conector {
+        transitive = false   // lo demás ya viene con Spark
+    }
+}
 
 dependencies {
     implementation project(':kadi-common')
     implementation project(':kadi-ml')
     compileOnly "org.apache.spark:spark-sql_${rootProject.scalaBinary}:${rootProject.sparkVersion}"
     compileOnly "org.apache.spark:spark-mllib_${rootProject.scalaBinary}:${rootProject.sparkVersion}"
+    conector "org.apache.spark:spark-sql-kafka-0-10_${rootProject.scalaBinary}:${rootProject.sparkVersion}"
+    conector "org.apache.spark:spark-token-provider-kafka-0-10_${rootProject.scalaBinary}:${rootProject.sparkVersion}"
+    conector 'org.apache.kafka:kafka-clients:3.4.1'
+    conector 'org.apache.commons:commons-pool2:2.11.1'
 }
 
 tasks.named('jar') {
@@ -21,7 +31,7 @@ tasks.named('jar') {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
-tasks.register('dist', Copy) {
-    from tasks.named('jar')
-    into rootProject.file('../dist')
+tasks.register('conectorKafka', Copy) {
+    from configurations.conector
+    into layout.buildDirectory.dir('conector')
 }

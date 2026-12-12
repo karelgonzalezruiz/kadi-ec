@@ -8,3 +8,4 @@ HDFS-SITE.XML_dfs.webhdfs.enabled=true
 HDFS-SITE.XML_dfs.namenode.datanode.registration.ip-hostname-check=false
 HDFS-SITE.XML_dfs.client.use.datanode.hostname=true
 HDFS-SITE.XML_dfs.datanode.use.datanode.hostname=true
+HDFS-SITE.XML_dfs.namenode.safemode.extension=0
