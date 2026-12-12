@@ -1,12 +1,12 @@
 import { motion } from 'motion/react'
 import { type ReactNode, useId } from 'react'
+import { IconoPdf } from '../componentes/marca/IconoPdf'
 import { Encabezado, Seccion } from '../componentes/Seccion'
 import { useDatosLanding } from '../datos/api'
 import { porcentaje } from '../datos/formato'
 import { casosPorMes, temasDelRiesgo } from '../datos/resumen'
 import type { DetalleProvincia, RiesgoProvincia } from '../datos/tipos'
 import { COLOR_NIVEL } from '../dashboard/graficos/util'
-import { CaratulaBoletin } from './CaratulaBoletin'
 
 const TEXTO = '#FFFFFF'
 const TENUE = 'rgb(255 255 255 / 0.28)'
@@ -193,7 +193,7 @@ function Historial({ detalle }: { detalle?: DetalleProvincia }) {
 function Boletin() {
   return (
     <div className="absolute inset-0 grid place-items-center">
-      <CaratulaBoletin className="h-[88%] rounded-[3px] shadow-[0_0_0_1px_rgb(255_255_255/0.14)] transition-transform duration-500 ease-salida group-hover:-translate-y-1.5" />
+      <IconoPdf className="h-[78%] transition-transform duration-500 ease-salida group-hover:-translate-y-1.5" />
     </div>
   )
 }
