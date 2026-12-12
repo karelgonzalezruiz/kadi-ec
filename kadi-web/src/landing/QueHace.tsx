@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { Encabezado, Seccion } from '../componentes/Seccion'
 import { useDatosLanding } from '../datos/api'
 import { porcentaje } from '../datos/formato'
-import type { RiesgoProvincia } from '../datos/tipos'
+import type { DetalleProvincia, RiesgoProvincia } from '../datos/tipos'
 import { COLOR_NIVEL } from '../dashboard/graficos/util'
 import { CaratulaBoletin } from './CaratulaBoletin'
 
@@ -146,6 +146,36 @@ function Alertas({ top }: { top: RiesgoProvincia[] }) {
   )
 }
 
+/** Medio año de casos y lluvia de la provincia con más riesgo, como en la sección Provincia del dashboard. */
+function Historial({ detalle }: { detalle?: DetalleProvincia }) {
+  const serie = detalle?.serie.slice(-26) ?? []
+  if (!detalle || serie.length < 2) return null
+  const paso = 320 / serie.length
+  const maxCasos = Math.max(1, ...serie.map(p => Math.max(p.casos, p.umbral)))
+  const maxLluvia = Math.max(1, ...serie.map(p => p.lluvia_mm ?? 0))
+  const x = (i: number) => 40 + (i + 0.5) * paso
+  const linea = (valor: (p: (typeof serie)[number]) => number) => serie.map((p, i) => `${x(i)},${valor(p)}`).join(' ')
+  return (
+    <Lienzo>
+      <text x="40" y="38" fontSize="15" fill={TEXTO} style={SANS}>{detalle.provincia}</text>
+      <text x="360" y="38" textAnchor="end" fontSize="13" fill={MEDIO} style={SANS}>Casos y <tspan fill="var(--color-azul)">lluvia</tspan></text>
+      {/* Las barras y el umbral crecen juntos al pasar el mouse: la comparación siempre es correcta */}
+      <g className="origin-[0_172px] scale-y-[0.85] transition-transform duration-700 ease-salida group-hover:scale-y-100">
+      {serie.map((p, i) => {
+        const alto = Math.max(1.5, (p.casos / maxCasos) * 112)
+        return (
+          <rect key={i} x={x(i) - paso * 0.32} y={172 - alto} width={paso * 0.64} height={alto} rx="1"
+            fill={p.casos > p.umbral && p.casos >= 2 ? 'var(--color-riesgo-alto)' : 'rgb(255 255 255 / 0.75)'} />
+        )
+      })}
+      <polyline points={linea(p => 172 - (p.umbral / maxCasos) * 112)} fill="none" stroke="var(--color-riesgo-medio)" strokeWidth="1.2" strokeDasharray="3 3" />
+      </g>
+      <polyline points={linea(p => 172 - ((p.lluvia_mm ?? 0) / maxLluvia) * 60)} fill="none" stroke="var(--color-azul)" strokeWidth="1.8" strokeLinejoin="round" />
+      <line x1="40" x2="360" y1="172" y2="172" stroke={MUY_TENUE} />
+    </Lienzo>
+  )
+}
+
 function Boletin() {
   return (
     <div className="absolute inset-0 grid place-items-center">
@@ -171,7 +201,7 @@ export function Telegram({ top }: { top?: RiesgoProvincia }) {
   )
 }
 
-/** Las ocho capacidades del sistema, cada una con una maqueta pequeña que se mueve al pasar el mouse. */
+/** Las nueve capacidades del sistema, cada una con una maqueta pequeña que se mueve al pasar el mouse. */
 export function QueHace() {
   const datos = useDatosLanding()
   const top = datos ? [...datos.riesgo.dengue].sort((a, b) => a.ranking - b.ranking) : []
@@ -182,13 +212,14 @@ export function QueHace() {
     { titulo: 'Simulador «¿y si llueve?»', texto: 'Cambia la lluvia o los casos y mira cómo se mueve la probabilidad.', maqueta: <Simulador /> },
     { titulo: 'Chat con IA local', texto: 'Pregunta en español por el riesgo, los casos o las alertas. Responde con los datos, sin salir del equipo.', ancha: true, maqueta: <Chat top={top} /> },
     { titulo: 'Alertas en vivo', texto: 'Cada semana nueva entra por Kafka y las alertas llegan en segundos.', maqueta: <Alertas top={top} /> },
-    { titulo: 'Boletín semanal en PDF', texto: 'Mapa, ranking y recomendaciones en un documento listo para imprimir o enviar.', ancha: true, maqueta: <Boletin /> },
+    { titulo: 'Boletín semanal en PDF', texto: 'Mapa, ranking y recomendaciones en un documento listo para imprimir o enviar.', maqueta: <Boletin /> },
+    { titulo: 'Historial desde 2020', texto: 'Los casos y la lluvia de cada provincia, semana a semana, frente a lo normal para la época.', maqueta: <Historial detalle={datos?.detalle} /> },
     { titulo: 'Avisos por Telegram', texto: 'Suscríbete al bot y recibe en el teléfono las alertas de tu provincia.', ancha: true, maqueta: <Telegram top={top[0]} /> },
   ]
   return (
     <Seccion id="que-hace">
       <Encabezado numero="02" nombre="Qué hace">Todo lo que necesita una brigada para llegar antes</Encabezado>
-      <div className="mt-16 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 2xl:gap-5">
+      <div className="mt-16 grid grid-flow-dense grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 2xl:gap-5">
         {tarjetas.map((t, i) => (
           <Tarjeta key={t.titulo} titulo={t.titulo} texto={t.texto} ancha={t.ancha} indice={i}>{t.maqueta}</Tarjeta>
         ))}
