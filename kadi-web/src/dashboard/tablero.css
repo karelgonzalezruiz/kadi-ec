@@ -1,0 +1,116 @@
+/* Dashboard: negro puro, panel de cristal y tarjetas con luz que sigue al cursor. */
+
+/* Todo el dashboard mide en rem: la raíz crece con la pantalla hasta 4K. */
+html:has(.tablero) {
+  font-size: clamp(14px, 0.34vw + 9.5px, 22px);
+  background: #000;
+}
+
+.tablero {
+  /* Ancho del panel: 2/3 de la pantalla, sin bajar de 1 100 px ni comerse los márgenes del riel */
+  --panel: min(clamp(1100px, 66.666vw, 2560px), calc(100vw - 11rem));
+  --margen: calc((100vw - var(--panel)) / 2);
+  min-height: 100dvh;
+  background: #000;
+  color: var(--color-tinta);
+  font-family: var(--font-geist);
+  font-feature-settings: "ss01", "cv11";
+}
+@media (max-width: 1023px) {
+  .tablero { --panel: calc(100vw - 1.5rem); }
+}
+
+.cifra {
+  font-family: var(--font-geist-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+/* Panel principal */
+.vidrio-panel {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.035), rgb(255 255 255 / 0.015));
+  backdrop-filter: blur(24px) saturate(130%);
+  -webkit-backdrop-filter: blur(24px) saturate(130%);
+  border: 1px solid rgb(255 255 255 / 0.08);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.07),
+    0 50px 140px -40px rgb(0 0 0 / 1),
+    0 0 0 1px rgb(0 0 0 / 0.6);
+}
+
+/* Riel, cabecera y paneles flotantes */
+.vidrio {
+  background: rgb(18 18 18 / 0.72);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border: 1px solid rgb(255 255 255 / 0.09);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 20px 60px -20px rgb(0 0 0 / 0.9);
+}
+.vidrio-denso {
+  background: rgb(14 14 14 / 0.94);
+  backdrop-filter: blur(28px) saturate(140%);
+  -webkit-backdrop-filter: blur(28px) saturate(140%);
+  border: 1px solid rgb(255 255 255 / 0.1);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 30px 80px -20px rgb(0 0 0 / 0.95);
+}
+
+/* Tarjeta de cristal: el borde se enciende cerca del cursor y un foco suave la recorre por dentro */
+.tarjeta {
+  position: relative;
+  isolation: isolate;
+  border-radius: 1.25rem;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.05), rgb(255 255 255 / 0.018));
+  border: 1px solid rgb(255 255 255 / 0.07);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.06),
+    0 24px 60px -28px rgb(0 0 0 / 0.95),
+    0 2px 6px -2px rgb(0 0 0 / 0.6);
+}
+.tarjeta::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: radial-gradient(18rem circle at var(--x, 50%) var(--y, -200%), rgb(255 255 255 / 0.42), transparent 62%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: var(--luz, 0);
+  transition: opacity 400ms ease;
+  pointer-events: none;
+}
+.tarjeta::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(26rem circle at var(--x, 50%) var(--y, -200%), rgb(255 255 255 / 0.045), transparent 60%);
+  opacity: var(--luz, 0);
+  transition: opacity 400ms ease;
+  pointer-events: none;
+}
+
+/* Barra de desplazamiento discreta */
+.tablero ::-webkit-scrollbar { width: 10px; height: 10px; }
+.tablero ::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 0.12); border-radius: 9999px; border: 3px solid transparent; background-clip: content-box; }
+.tablero ::-webkit-scrollbar-track { background: transparent; }
+
+/* Esqueleto mientras llegan los datos */
+@keyframes brillo-carga {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+.esqueleto {
+  border-radius: 0.5rem;
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.04) 30%, rgb(255 255 255 / 0.09) 50%, rgb(255 255 255 / 0.04) 70%);
+  background-size: 200% 100%;
+  animation: brillo-carga 1.6s ease-in-out infinite;
+}
+
+/* El orbe del chat respira */
+@keyframes respira-orbe {
+  0%, 100% { transform: scale(1); opacity: 0.55; }
+  50% { transform: scale(1.18); opacity: 0; }
+}

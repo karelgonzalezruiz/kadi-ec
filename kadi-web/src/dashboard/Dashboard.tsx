@@ -1,14 +1,74 @@
-import { Link } from 'react-router'
+import './tablero.css'
+import { AnimatePresence, motion } from 'motion/react'
+import { type ComponentType, useEffect, useRef } from 'react'
+import { Cabecera } from './componentes/Cabecera'
+import { Estrellas } from './componentes/Estrellas'
+import { Riel } from './componentes/Riel'
+import { Esqueleto, Tarjeta, useLuzTarjetas } from './componentes/Tarjeta'
+import { ProveedorTablero, useTablero } from './estado'
+import type { IdSeccion } from './secciones'
 
-/** Marcador hasta que se construya el dashboard. */
-export default function Dashboard() {
+/** Mientras se construye una sección: la forma de sus bloques. */
+function EnConstruccion() {
   return (
-    <main className="puntos grid min-h-dvh place-items-center text-center">
-      <div>
-        <p className="rotulo text-sm text-texto-3">Dashboard</p>
-        <h1 className="titular mt-4 text-[clamp(40px,5vw,96px)]">El dashboard llega pronto</h1>
-        <Link to="/" className="rotulo mt-8 inline-block text-sm text-texto-2 hover:text-texto">← Volver al inicio</Link>
-      </div>
+    <div className="grid grid-cols-12 gap-4">
+      {[4, 4, 4, 7, 5].map((columnas, i) => (
+        <div key={i} style={{ gridColumn: `span ${columnas}` }}>
+          <Tarjeta className="h-full min-h-[14rem]" titulo={<Esqueleto className="h-4 w-32" />}>
+            <Esqueleto className="mt-2 min-h-[8rem] w-full flex-1" />
+          </Tarjeta>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+const CONTENIDO: Record<IdSeccion, ComponentType> = {
+  panorama: EnConstruccion,
+  provincia: EnConstruccion,
+  escenarios: EnConstruccion,
+  tendencias: EnConstruccion,
+  modelo: EnConstruccion,
+  alertas: EnConstruccion,
+}
+
+function Panel() {
+  const { seccion } = useTablero()
+  const panel = useRef<HTMLElement>(null)
+  useLuzTarjetas(panel)
+  const Contenido = CONTENIDO[seccion.id]
+
+  // Al cambiar de sección, vuelve arriba del panel.
+  useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }) }, [seccion.id])
+
+  return (
+    <main ref={panel} className="vidrio-panel relative mx-auto mb-24 mt-6 w-[var(--panel)] rounded-[1.75rem] lg:mb-10 2xl:mt-10">
+      <Cabecera />
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div key={seccion.id} className="px-7 pb-8 pt-6 2xl:px-9 2xl:pb-10"
+          initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}>
+          <Contenido />
+        </motion.div>
+      </AnimatePresence>
     </main>
+  )
+}
+
+export default function Dashboard() {
+  useEffect(() => {
+    const anterior = document.title
+    document.title = 'Dashboard · KADI'
+    return () => { document.title = anterior }
+  }, [])
+
+  return (
+    <ProveedorTablero>
+      <div className="tablero relative isolate overflow-x-clip">
+        <Estrellas />
+        <Riel />
+        <Panel />
+      </div>
+    </ProveedorTablero>
   )
 }

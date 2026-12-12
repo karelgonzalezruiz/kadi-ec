@@ -20,6 +20,19 @@
   --font-cifra: "Michroma", "IBM Plex Sans", sans-serif;
 
   --ease-salida: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Dashboard: neutros puros y colores puros (Apple, modo oscuro) */
+  --color-negro: #000000;
+  --color-tinta: #FFFFFF;
+  --color-tinta-2: #A1A1A1;
+  --color-tinta-3: #6B6B6B;
+  --color-rojo: #FF453A;
+  --color-amarillo: #FFD60A;
+  --color-verde: #32D74B;
+  --color-azul: #0A84FF;
+  --color-cian: #64D2FF;
+  --font-geist: "Geist Variable", system-ui, sans-serif;
+  --font-geist-mono: "Geist Mono Variable", ui-monospace, monospace;
 }
 
 @layer base {
