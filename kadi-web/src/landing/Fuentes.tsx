@@ -133,18 +133,18 @@ export function Fuentes() {
   }, [reducido])
 
   const prioridad = (
-    <div className="rounded-[3px] border border-borde bg-fondo/80 p-5 2xl:p-7">
+    <div className="rounded-2xl border border-white/10 bg-black/50 p-5 shadow-[inset_0_1px_0_rgb(255_255_255/0.08),0_30px_80px_-30px_rgb(0_0_0)] backdrop-blur-xl 2xl:p-7">
       <p className="rotulo text-[11px] text-texto-3 2xl:text-[12.5px]">Prioridad de esta semana</p>
       <ol className="mt-4 space-y-3">
         {resumen?.top(3).map(r => (
           <li key={r.cod_provincia} className="flex items-center gap-3 text-[15px] 2xl:text-[18px]">
-            <span className="size-2 shrink-0 rounded-full" style={{ background: COLOR_NIVEL[r.nivel] }} />
+            <span className="size-2 shrink-0 rounded-full" style={{ background: COLOR_NIVEL[r.nivel], boxShadow: `0 0 8px ${COLOR_NIVEL[r.nivel]}` }} />
             <span className="text-texto">{r.provincia}</span>
-            <span className="rotulo ml-auto tabular-nums text-texto-2">{porcentaje(r.probabilidad)}</span>
+            <span className="ml-auto font-medium tabular-nums text-texto">{porcentaje(r.probabilidad)}</span>
           </li>
         ))}
       </ol>
-      <p className="mt-5 border-t border-borde pt-3 text-[12.5px] text-texto-3 2xl:text-[14px]">Dengue · semana {resumen?.rango}</p>
+      <p className="mt-5 border-t border-white/[0.08] pt-3 text-[12.5px] text-texto-3 2xl:text-[14px]">Dengue · semana {resumen?.rango}</p>
     </div>
   )
 
@@ -159,17 +159,17 @@ export function Fuentes() {
 
       {/* Diagrama completo desde 1024 px */}
       <motion.div initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true, amount: 0.2 }} transition={{ duration: 1 }}
-        className="relative mt-16 hidden aspect-[16/7] overflow-hidden rounded-[3px] border border-borde bg-superficie lg:block">
-        <div aria-hidden className="puntos absolute inset-0 opacity-60" />
+        className="tarjeta mt-16 hidden aspect-[16/7] !rounded-[1.75rem] lg:block">
+        <div aria-hidden className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(30%_50%_at_50%_50%,rgb(255_255_255/0.06),transparent_70%)]" />
         <svg viewBox={`0 0 ${ANCHO} ${ALTO}`} className="absolute inset-0 h-full w-full" aria-hidden>
           {ENTRADAS.map((d, i) => (
-            <path key={d} d={d} fill="none" stroke="#F5F3EE" strokeWidth="1.2"
+            <path key={d} d={d} fill="none" stroke="#FFFFFF" strokeWidth="1.2"
               style={{ opacity: reducido || i === activa ? 0.55 : 0.18, transition: 'opacity 600ms' }} />
           ))}
-          {FILAS.map(y => <circle key={y} cx={INICIO} cy={y} r="3.5" fill="#F5F3EE" opacity=".5" />)}
-          <path d={SALIDA} fill="none" stroke="#F5F3EE" strokeWidth="1.2" opacity=".45" />
+          {FILAS.map(y => <circle key={y} cx={INICIO} cy={y} r="3.5" fill="#FFFFFF" opacity=".5" />)}
+          <path d={SALIDA} fill="none" stroke="#FFFFFF" strokeWidth="1.2" opacity=".45" />
           {ORBITAS.map(o => (
-            <ellipse key={o.rx} cx={CENTRO.x} cy={CENTRO.y} rx={o.rx} ry={o.ry} fill="none" stroke="#F5F3EE"
+            <ellipse key={o.rx} cx={CENTRO.x} cy={CENTRO.y} rx={o.rx} ry={o.ry} fill="none" stroke="#FFFFFF"
               strokeOpacity=".16" strokeDasharray="2 5" transform={`rotate(${o.giro} ${CENTRO.x} ${CENTRO.y})`} />
           ))}
         </svg>
@@ -178,7 +178,7 @@ export function Fuentes() {
         {FUENTES.map((f, i) => (
           <div key={f.sigla} className="absolute flex -translate-y-1/2 items-center gap-4"
             style={{ left: pct(48, ANCHO), top: pct(FILAS[i], ALTO), width: pct(INICIO - 70, ANCHO) }}>
-            <span className={`rotulo grid aspect-square w-[clamp(46px,3.4vw,96px)] shrink-0 place-items-center rounded-full border text-[clamp(8.5px,0.55vw,14px)] transition-colors duration-500 ${i === activa && !reducido ? 'border-texto/70 bg-white/[0.08] text-texto' : 'border-borde bg-fondo text-texto-2'}`}>
+            <span className={`rotulo grid aspect-square w-[clamp(46px,3.4vw,96px)] shrink-0 place-items-center rounded-full border text-[clamp(8.5px,0.55vw,14px)] transition-colors duration-500 ${i === activa && !reducido ? 'border-white/60 bg-white/[0.1] text-texto shadow-[0_0_24px_rgb(255_255_255/0.18)]' : 'border-white/10 bg-black/60 text-texto-2'}`}>
               {f.sigla}
             </span>
             <span className="min-w-0">
@@ -190,7 +190,7 @@ export function Fuentes() {
         ))}
 
         <div className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: pct(CENTRO.x, ANCHO), top: pct(CENTRO.y, ALTO) }}>
-          <IsotipoPlano className="w-[clamp(96px,7.4vw,230px)] text-texto drop-shadow-[0_0_28px_rgb(245_243_238/0.18)]" />
+          <IsotipoPlano className="w-[clamp(96px,7.4vw,230px)] text-texto drop-shadow-[0_0_28px_rgb(255_255_255/0.18)]" />
         </div>
         <p className="rotulo absolute -translate-x-1/2 text-[clamp(9px,0.6vw,14px)] text-texto-3" style={{ left: pct(CENTRO.x, ANCHO), top: pct(CENTRO.y + 120, ALTO) }}>
           Spark · MLlib
@@ -204,8 +204,8 @@ export function Fuentes() {
       {/* Versión apilada para pantallas angostas */}
       <div className="mt-12 space-y-3 lg:hidden">
         {FUENTES.map(f => (
-          <div key={f.sigla} className="flex items-center gap-4 rounded-[3px] border border-borde bg-superficie p-4">
-            <span className="rotulo grid size-12 shrink-0 place-items-center rounded-full border border-borde text-[9px] text-texto-2">{f.sigla}</span>
+          <div key={f.sigla} className="tarjeta flex items-center gap-4 p-4">
+            <span className="rotulo grid size-12 shrink-0 place-items-center rounded-full border border-white/10 text-[9px] text-texto-2">{f.sigla}</span>
             <span>
               <span className="block text-[15px] text-texto">{f.nombre}</span>
               <span className="block text-[13px] text-texto-3">{f.detalle}</span>

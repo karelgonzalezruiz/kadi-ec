@@ -41,7 +41,7 @@ function Puntos({ puntos, paso, riesgo, encendido, resaltada, alResaltar }: Omit
         return (
           <g key={cod} onPointerEnter={() => alResaltar(cod)}
             style={{ opacity: resaltada && resaltada !== cod ? 0.32 : 1, transition: 'opacity 250ms' }}>
-            <g className={encendido && nivel === 'alto' ? 'animate-[late_2.6s_ease-in-out_infinite]' : undefined}
+            <g className={encendido && nivel === 'alto' ? 'animate-[late-suave_2.6s_ease-in-out_infinite]' : undefined}
               style={{
                 fill: encendido && nivel ? COLOR_NIVEL[nivel] : 'var(--color-sin-dato)',
                 transition: 'fill 700ms cubic-bezier(0.22, 1, 0.36, 1)',
@@ -70,7 +70,7 @@ export function MapaPuntos({ riesgo, provincias, resaltada, alResaltar }: Props)
       <div className="mx-auto w-[86%]">
         <Puntos puntos={continente} paso={PASO} {...comun} />
       </div>
-      <figure className="absolute bottom-0 right-0 w-[28%] rounded-[3px] border border-borde bg-fondo/60 p-3">
+      <figure className="absolute bottom-0 right-0 w-[28%] rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3 backdrop-blur-md">
         <Puntos puntos={islas} paso={PASO_GALAPAGOS} {...comun} />
         <figcaption className="rotulo mt-2 text-[10.5px] text-texto-3 2xl:text-[12px]">Galápagos · a 1 000 km</figcaption>
       </figure>

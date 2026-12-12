@@ -38,12 +38,12 @@ function Etiquetas({ indice, separacion }: { indice: number; separacion: number 
         const y1 = yPlaca - 70 + k * 46
         return (
           <g key={t}>
-            <circle cx={x0} cy={y0} r="3" fill="#F5F3EE" />
-            <motion.path d={`M${x0},${y0} L${ETIQUETA_X - 40},${y1} H${ETIQUETA_X - 8}`} fill="none" stroke="#F5F3EE" strokeOpacity=".45"
+            <circle cx={x0} cy={y0} r="3" fill="#FFFFFF" />
+            <motion.path d={`M${x0},${y0} L${ETIQUETA_X - 40},${y1} H${ETIQUETA_X - 8}`} fill="none" stroke="#FFFFFF" strokeOpacity=".45"
               initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ delay: 0.1 + k * 0.08, duration: 0.5, ease: SALIDA }} />
             <motion.g initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3 + k * 0.08, duration: 0.4 }}>
-              <rect x={ETIQUETA_X} y={y1 - 15} width={t.length * 9.2 + 26} height="30" rx="15" fill="#141413" stroke="#F5F3EE" strokeOpacity=".3" />
-              <text x={ETIQUETA_X + 13} y={y1 + 5} fontSize="13" fill="#F5F3EE" style={{ fontFamily: 'var(--font-mono)', letterSpacing: '0.04em' }}>{t}</text>
+              <rect x={ETIQUETA_X} y={y1 - 15} width={t.length * 9.2 + 26} height="30" rx="15" fill="#141414" stroke="#FFFFFF" strokeOpacity=".3" />
+              <text x={ETIQUETA_X + 13} y={y1 + 5} fontSize="13" fill="#FFFFFF" style={{ fontFamily: 'var(--font-mono)', letterSpacing: '0.04em' }}>{t}</text>
             </motion.g>
           </g>
         )
@@ -74,12 +74,12 @@ export function Fases() {
             <h2 className="titular max-w-[11em] text-[clamp(34px,3.2vw,104px)]">De la gaceta a la alerta, en cinco capas</h2>
 
             <ol className="relative mt-12 hidden lg:block">
-              <span aria-hidden className="absolute bottom-3 left-[5px] top-3 w-px bg-borde" />
+              <span aria-hidden className="absolute bottom-3 left-[5px] top-3 w-px bg-white/10" />
               {FASES.map((f, i) => {
                 const es = i === activa
                 return (
                   <li key={f.numero} className="relative pl-10">
-                    <span aria-hidden className={`absolute left-0 top-[14px] size-[11px] rounded-full border transition-all duration-500 ${es ? 'border-texto bg-texto shadow-[0_0_0_6px_rgb(245_243_238/0.08),0_0_22px_rgb(245_243_238/0.45)]' : 'border-texto-3 bg-fondo'}`} />
+                    <span aria-hidden className={`absolute left-0 top-[14px] size-[11px] rounded-full border transition-all duration-500 ${es ? 'border-texto bg-texto shadow-[0_0_0_6px_rgb(255_255_255/0.08),0_0_22px_rgb(255_255_255/0.45)]' : 'border-texto-3 bg-fondo'}`} />
                     <button type="button" onClick={() => irA(`fase-${f.numero}`)}
                       className={`rotulo flex items-baseline gap-3 py-2.5 text-left text-[12px] transition-colors duration-300 2xl:text-[13.5px] ${es ? 'text-texto' : 'text-texto-3 hover:text-texto-2'}`}>
                       <span>{f.numero}</span><span>{f.nombre}</span>
@@ -91,7 +91,7 @@ export function Fases() {
                           <p className="max-w-[34em] pb-3 text-[clamp(15px,0.95vw,22px)] leading-relaxed text-texto-2">{f.texto}</p>
                           <p className="flex flex-wrap gap-2 pb-5">
                             {f.tecnologias.map(t => (
-                              <span key={t} className="rotulo rounded-full border border-borde px-3 py-1 text-[10.5px] text-texto-2 2xl:text-[12px]">{t}</span>
+                              <span key={t} className="rotulo rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[10.5px] text-texto-2 backdrop-blur-sm 2xl:text-[12px]">{t}</span>
                             ))}
                           </p>
                         </motion.div>

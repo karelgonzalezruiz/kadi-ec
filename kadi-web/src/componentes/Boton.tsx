@@ -15,30 +15,30 @@ interface Props {
   className?: string
 }
 
-const BASE = 'group rotulo inline-flex select-none items-center justify-center gap-2 rounded-full whitespace-nowrap ' +
+const BASE = 'group font-medium tracking-[-0.01em] inline-flex select-none items-center justify-center gap-2 rounded-full whitespace-nowrap ' +
   'transition-[background-color,border-color,color,transform] duration-200 ease-out active:scale-[0.98] ' +
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-texto'
 
 const VARIANTES = {
-  principal: 'bg-boton text-fondo hover:bg-texto',
+  principal: 'bg-white text-black shadow-[0_0_0_1px_rgb(255_255_255/0.2),0_8px_30px_-8px_rgb(255_255_255/0.35)] hover:bg-white/90',
   cristal: 'cristal text-texto hover:bg-white/10 hover:border-white/25',
 }
 
 const TAMANOS = {
-  normal: 'h-12 px-6 text-[13px] 2xl:h-14 2xl:px-7 2xl:text-[14px]',
-  chico: 'h-9 px-4 text-[11.5px]',
+  normal: 'h-12 px-6 text-[15px] 2xl:h-14 2xl:px-7 2xl:text-[16px]',
+  chico: 'h-9 px-4 text-[13px]',
 }
 
 // Con flecha: --c es el diámetro del círculo y --i su separación del borde. El texto deja a la derecha
 // el lugar del círculo y, al pasar el mouse, se corre lo mismo que el círculo para quedar centrado al otro lado.
 const CON_FLECHA = {
-  normal: '[--c:38px] [--i:5px] [--d:35px] h-12 pl-[22px] pr-[calc(var(--c)+var(--i)+14px)] text-[13px] ' +
-    '2xl:[--c:44px] 2xl:[--i:6px] 2xl:[--d:42px] 2xl:h-14 2xl:pl-[26px] 2xl:text-[14px]',
-  chico: '[--c:28px] [--i:4px] [--d:26px] h-9 pl-4 pr-[calc(var(--c)+var(--i)+10px)] text-[11.5px]',
+  normal: '[--c:38px] [--i:5px] [--d:35px] h-12 pl-[22px] pr-[calc(var(--c)+var(--i)+14px)] text-[15px] ' +
+    '2xl:[--c:44px] 2xl:[--i:6px] 2xl:[--d:42px] 2xl:h-14 2xl:pl-[26px] 2xl:text-[16px]',
+  chico: '[--c:28px] [--i:4px] [--d:26px] h-9 pl-4 pr-[calc(var(--c)+var(--i)+10px)] text-[13px]',
 }
 
 const CIRCULO = {
-  principal: 'bg-fondo text-texto',
+  principal: 'bg-black text-white',
   cristal: 'bg-texto text-fondo',
 }
 

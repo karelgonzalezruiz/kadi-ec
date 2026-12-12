@@ -13,16 +13,16 @@ const NIVEL: Record<Nivel, string> = { alto: 'Alto', medio: 'Medio', bajo: 'Bajo
 function Fila({ r, resaltada, alResaltar }: { r: RiesgoProvincia; resaltada: boolean; alResaltar: (c: string | null) => void }) {
   return (
     <li onPointerEnter={() => alResaltar(r.cod_provincia)} onPointerLeave={() => alResaltar(null)}
-      className={`grid grid-cols-[2ch_1fr_auto] items-center gap-x-4 border-t border-borde py-3.5 transition-colors duration-200 2xl:py-4 ${resaltada ? 'bg-white/[0.03]' : ''}`}>
+      className={`-mx-3 grid grid-cols-[2ch_1fr_auto] items-center gap-x-4 rounded-xl px-3 py-3 transition-colors duration-200 2xl:py-3.5 ${resaltada ? 'bg-white/[0.05]' : ''}`}>
       <span className="rotulo text-[11px] text-texto-3 2xl:text-[12px]">{String(r.ranking).padStart(2, '0')}</span>
       <span className="min-w-0">
         <span className="block truncate text-[15px] text-texto 2xl:text-[17px]">{r.provincia}</span>
-        <span className="mt-2 block h-[2px] w-full bg-borde">
-          <span className="block h-full origin-left" style={{ width: `${Math.max(r.probabilidad * 100, 1.5)}%`, background: COLOR_NIVEL[r.nivel] }} />
+        <span className="mt-2 block h-[3px] w-full overflow-hidden rounded-full bg-white/[0.07]">
+          <span className="block h-full rounded-full" style={{ width: `${Math.max(r.probabilidad * 100, 1.5)}%`, background: COLOR_NIVEL[r.nivel], boxShadow: `0 0 10px ${COLOR_NIVEL[r.nivel]}` }} />
         </span>
       </span>
       <span className="text-right">
-        <span className="rotulo block text-[15px] tabular-nums text-texto 2xl:text-[17px]">{porcentaje(r.probabilidad)}</span>
+        <span className="block text-[15px] font-medium tabular-nums text-texto 2xl:text-[17px]">{porcentaje(r.probabilidad)}</span>
         <span className="rotulo mt-1 flex items-center justify-end gap-1.5 text-[10.5px] text-texto-3 2xl:text-[11.5px]">
           <span className="size-1.5 rounded-full" style={{ background: COLOR_NIVEL[r.nivel] }} />
           {NIVEL[r.nivel]}
@@ -37,7 +37,7 @@ function Lectura({ r, enfermedad }: { r: RiesgoProvincia | undefined; enfermedad
   if (!r) return null
   const sobre = r.casos > r.umbral
   return (
-    <div className="rounded-[3px] border border-borde bg-superficie p-6 sm:col-span-2 lg:col-span-1 2xl:col-span-2 2xl:p-8">
+    <div className="tarjeta p-6 sm:col-span-2 lg:col-span-1 2xl:col-span-2 2xl:p-8">
       <p className="rotulo text-[11px] text-texto-3 2xl:text-[12px]">Lectura · {NOMBRE[enfermedad]}</p>
       <p className="mt-4 text-[clamp(15px,0.95vw,22px)] leading-relaxed text-texto-2">
         <span className="text-texto">{r.provincia}</span> encabeza el ranking con {porcentaje(r.probabilidad)}. En la última
@@ -71,15 +71,15 @@ export function EstaSemana() {
         </p>
       </div>
 
-      <div className="mt-14 grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-16">
-        <div className="lg:col-span-7">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-borde pb-4">
-            <div role="tablist" aria-label="Enfermedad" className="isolate flex gap-1 rounded-full border border-borde p-1">
+      <div className="mt-14 grid grid-cols-1 gap-5 lg:grid-cols-12 2xl:gap-6">
+        <div className="tarjeta p-6 lg:col-span-7 2xl:p-8">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.07] pb-5">
+            <div role="tablist" aria-label="Enfermedad" className="isolate flex gap-1 rounded-full border border-white/[0.08] bg-white/[0.03] p-1">
               {(['dengue', 'leptospirosis'] as const).map(e => (
                 <button key={e} role="tab" type="button" aria-selected={enfermedad === e} onClick={() => setEnfermedad(e)}
-                  className={`rotulo relative h-8 rounded-full px-4 text-[11.5px] transition-colors duration-200 2xl:h-9 2xl:text-[12.5px] ${enfermedad === e ? 'text-fondo' : 'text-texto-2 hover:text-texto'}`}>
+                  className={`relative h-8 rounded-full px-4 text-[13px] font-medium transition-colors duration-200 2xl:h-9 2xl:text-[14px] ${enfermedad === e ? 'text-black' : 'text-texto-2 hover:text-texto'}`}>
                   {enfermedad === e && (
-                    <motion.span layoutId="pestana-enfermedad" className="absolute inset-0 -z-10 rounded-full bg-boton"
+                    <motion.span layoutId="pestana-enfermedad" className="absolute inset-0 -z-10 rounded-full bg-white"
                       transition={{ type: 'spring', duration: 0.45, bounce: 0.15 }} />
                   )}
                   {NOMBRE[e]}
@@ -105,16 +105,16 @@ export function EstaSemana() {
           </ul>
         </div>
 
-        <div className="grid grid-cols-1 content-start gap-10 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-1 2xl:grid-cols-2">
+        <div className="grid grid-cols-1 content-start gap-5 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-1 2xl:grid-cols-2 2xl:gap-6">
           {(['dengue', 'leptospirosis'] as const).map(e => (
-            <div key={e} className={`transition-opacity duration-300 ${enfermedad === e ? '' : 'opacity-60 hover:opacity-100'}`}>
+            <div key={e} className={`tarjeta p-6 transition-opacity duration-300 2xl:p-7 ${enfermedad === e ? '' : 'opacity-60 hover:opacity-100'}`}>
               <button type="button" onClick={() => setEnfermedad(e)} className="w-full text-left">
                 <p className="titular text-[clamp(24px,1.7vw,44px)]">{NOMBRE[e]}</p>
                 <p className="rotulo mt-2 text-[11px] text-texto-3 2xl:text-[12px]">
                   {resumen[e].altos.length} en alto · {resumen[e].medios.length} en medio
                 </p>
               </button>
-              <ol className="mt-5 border-b border-borde">
+              <ol className="mt-4">
                 {resumen[e].top(5).map(r => (
                   <Fila key={r.cod_provincia} r={r} resaltada={resaltada === r.cod_provincia && enfermedad === e}
                     alResaltar={c => { if (enfermedad === e) setResaltada(c) }} />

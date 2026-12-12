@@ -17,7 +17,7 @@ function Columna({ titulo, children }: { titulo: string; children: ReactNode }) 
 /** Pie con columnas y el logo gigante difuminado, cortado por el borde inferior. */
 export function Pie() {
   return (
-    <footer className="relative overflow-hidden border-t border-borde px-[clamp(20px,5vw,96px)] pt-20">
+    <footer className="relative overflow-hidden border-t border-white/[0.07] px-[clamp(20px,5vw,96px)] pt-20">
       <div className="mx-auto grid max-w-[max(1680px,80vw)] grid-cols-2 gap-10 md:grid-cols-5">
         <div className="col-span-2">
           <IsotipoPlano className="h-7 text-texto" />

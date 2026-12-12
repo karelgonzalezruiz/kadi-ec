@@ -18,7 +18,7 @@ function Hojas() {
     <g {...LINEA} strokeWidth="1.2">
       {[0, 1, 2].map(i => (
         <g key={i} transform={`translate(${36 + i * 26},${40 + i * 22})`}>
-          <rect width="70" height="92" fill="#141413" />
+          <rect width="70" height="92" fill="#141414" />
           {[16, 28, 40, 52, 64].map(y => <line key={y} x1="10" x2={y === 64 ? 40 : 60} y1={y} y2={y} />)}
         </g>
       ))}
@@ -67,7 +67,7 @@ function Carriles({ activa }: { activa: boolean }) {
         <g key={y}>
           <line x1="28" x2="232" y1={y} y2={y} stroke="currentColor" vectorEffect="non-scaling-stroke" strokeOpacity=".6" />
           {[0, 1].map(k => (
-            <rect key={k} x={40 + k * 90 + i * 22} y={y - 9} width="30" height="18" fill="#141413" stroke="currentColor"
+            <rect key={k} x={40 + k * 90 + i * 22} y={y - 9} width="30" height="18" fill="#141414" stroke="currentColor"
               vectorEffect="non-scaling-stroke"
               className={activa ? 'animate-[flujo_2.4s_linear_infinite]' : undefined} style={{ animationDelay: `${-(i * 0.6 + k * 1.2)}s` }} />
           ))}
@@ -87,7 +87,7 @@ function Pantalla({ activa }: { activa: boolean }) {
           fill={activa && [18, 19, 26, 27].includes(i) ? 'var(--color-riesgo-alto)' : 'currentColor'}
           fillOpacity={activa && [18, 19, 26, 27].includes(i) ? 1 : 0.55} />
       ))}
-      <rect x="166" y="150" width="78" height="46" rx="8" fill="#141413" stroke="currentColor" vectorEffect="non-scaling-stroke" />
+      <rect x="166" y="150" width="78" height="46" rx="8" fill="#141414" stroke="currentColor" vectorEffect="non-scaling-stroke" />
       {[166, 178].map(y => <line key={y} x1="178" x2={y === 178 ? 214 : 232} y1={y} y2={y} stroke="currentColor" vectorEffect="non-scaling-stroke" />)}
     </g>
   )
@@ -104,12 +104,12 @@ export function PlacaIsometrica({ indice, activa, children }: { indice: number; 
   const izquierda = aPantalla(0, LADO)
   const cara = [arriba, derecha, abajo, izquierda].map(p => p.join(',')).join(' ')
   const bajar = ([x, y]: [number, number]) => `${x},${y + GROSOR}`
-  const trazo = activa ? 'rgb(245 243 238 / 0.9)' : 'rgb(245 243 238 / 0.22)'
+  const trazo = activa ? 'rgb(255 255 255 / 0.9)' : 'rgb(255 255 255 / 0.22)'
   return (
-    <g style={{ color: activa ? '#F5F3EE' : 'rgb(245 243 238 / 0.2)', transition: 'color 500ms' }}>
-      <polygon points={`${izquierda.join(',')} ${abajo.join(',')} ${bajar(abajo)} ${bajar(izquierda)}`} fill="#0E0E0D" stroke={trazo} strokeWidth="1" style={{ transition: 'stroke 500ms' }} />
-      <polygon points={`${abajo.join(',')} ${derecha.join(',')} ${bajar(derecha)} ${bajar(abajo)}`} fill="#121211" stroke={trazo} strokeWidth="1" style={{ transition: 'stroke 500ms' }} />
-      <polygon points={cara} fill={activa ? '#1C1C1A' : '#141413'} stroke={trazo} strokeWidth="1" style={{ transition: 'fill 500ms, stroke 500ms' }} />
+    <g style={{ color: activa ? '#FFFFFF' : 'rgb(255 255 255 / 0.2)', transition: 'color 500ms' }}>
+      <polygon points={`${izquierda.join(',')} ${abajo.join(',')} ${bajar(abajo)} ${bajar(izquierda)}`} fill="#0E0E0E" stroke={trazo} strokeWidth="1" style={{ transition: 'stroke 500ms' }} />
+      <polygon points={`${abajo.join(',')} ${derecha.join(',')} ${bajar(derecha)} ${bajar(abajo)}`} fill="#121212" stroke={trazo} strokeWidth="1" style={{ transition: 'stroke 500ms' }} />
+      <polygon points={cara} fill={activa ? '#1C1C1C' : '#141414'} stroke={trazo} strokeWidth="1" style={{ transition: 'fill 500ms, stroke 500ms, filter 500ms', filter: activa ? 'drop-shadow(0 0 18px rgb(255 255 255 / 0.18))' : 'none' }} />
       <g transform={`matrix(${C} ${S} ${-C} ${S} 0 ${-LADO * S})`}>
         <Dibujo activa={activa} />
       </g>

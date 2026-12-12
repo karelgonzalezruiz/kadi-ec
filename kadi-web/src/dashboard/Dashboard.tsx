@@ -24,6 +24,27 @@ const CONTENIDO: Record<IdSeccion, ComponentType> = {
   alertas: Alertas,
 }
 
+/** Con ?maqueta el dashboard se muestra quieto dentro del hero de la landing: riel abierto, sin chat ni estrellas. */
+const MAQUETA = typeof location !== 'undefined' && new URLSearchParams(location.search).has('maqueta')
+
+// Dentro del iframe inclinado del hero el navegador no detecta bien qué está a la vista (transformación 3D del padre):
+// en la maqueta todo cuenta como visible, para que los gráficos que se animan al aparecer se dibujen completos.
+if (MAQUETA) {
+  class SiempreVisible {
+    private alVer: IntersectionObserverCallback
+    constructor(alVer: IntersectionObserverCallback) { this.alVer = alVer }
+    observe(el: Element) {
+      const r = el.getBoundingClientRect()
+      queueMicrotask(() => this.alVer([{ isIntersecting: true, intersectionRatio: 1, target: el, boundingClientRect: r,
+        intersectionRect: r, rootBounds: null, time: performance.now() }], this as unknown as IntersectionObserver))
+    }
+    unobserve() {}
+    disconnect() {}
+    takeRecords() { return [] }
+  }
+  window.IntersectionObserver = SiempreVisible as unknown as typeof IntersectionObserver
+}
+
 function Panel() {
   const { seccion } = useTablero()
   const panel = useRef<HTMLElement>(null)
@@ -34,7 +55,7 @@ function Panel() {
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }) }, [seccion.id])
 
   return (
-    <main ref={panel} className="vidrio-panel relative mx-auto mb-24 mt-6 w-[var(--panel)] rounded-[1.75rem] lg:mb-10 2xl:mt-10">
+    <main ref={panel} className={`vidrio-panel relative mb-24 mt-6 w-[var(--panel)] rounded-[1.75rem] lg:mb-10 ${MAQUETA ? 'ml-[14.5rem]' : 'mx-auto 2xl:mt-10'}`}>
       <Cabecera />
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={seccion.id} className="px-7 pb-8 pt-6 2xl:px-9 2xl:pb-10"
@@ -51,16 +72,20 @@ export default function Dashboard() {
   useEffect(() => {
     const anterior = document.title
     document.title = 'Dashboard · KADI'
+    if (MAQUETA) {
+      document.documentElement.style.background = 'transparent'
+      document.body.style.background = 'transparent'
+    }
     return () => { document.title = anterior }
   }, [])
 
   return (
     <ProveedorTablero>
-      <div className="tablero relative isolate overflow-x-clip">
-        <Estrellas />
-        <Riel />
+      <div className="tablero relative isolate overflow-x-clip" style={MAQUETA ? { '--panel': '1150px' } as React.CSSProperties : undefined}>
+        {!MAQUETA && <Estrellas />}
+        <Riel fijo={MAQUETA} />
         <Panel />
-        <Chat />
+        {!MAQUETA && <Chat />}
       </div>
     </ProveedorTablero>
   )

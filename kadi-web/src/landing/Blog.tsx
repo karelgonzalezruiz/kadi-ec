@@ -19,8 +19,8 @@ function Entrada({ etiqueta, fecha, titulo, resumen, accion, portada }: {
   return (
     <motion.article initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.3 }}
       transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-      className="group flex flex-col rounded-[3px] border border-borde bg-superficie transition-colors duration-300 hover:border-texto-3">
-      <div className="relative aspect-[16/10] overflow-hidden border-b border-borde">{portada}</div>
+      className="tarjeta group flex flex-col">
+      <div className="relative m-2 mb-0 aspect-[16/10] overflow-hidden rounded-[0.9rem] border border-white/[0.05] bg-[radial-gradient(120%_90%_at_50%_0%,rgb(255_255_255/0.05),rgb(255_255_255/0.01)_60%)]">{portada}</div>
       <div className="flex flex-1 flex-col p-6 2xl:p-8">
         <p className="rotulo flex justify-between text-[11px] text-texto-3 2xl:text-[12px]"><span>{etiqueta}</span><span>{fecha}</span></p>
         <h3 className="titular mt-4 text-[clamp(24px,1.6vw,44px)] leading-[1.1]">{titulo}</h3>
@@ -47,7 +47,7 @@ export function Blog() {
             ? <a href="/informe.pdf" target="_blank" rel="noreferrer" className={ENLACE}>Leer el informe <span className="transition-transform group-hover:translate-x-[3px]">→</span></a>
             : <span className="rotulo text-[12px] text-texto-3">Próximamente</span>}
           portada={
-            <div className="absolute inset-0 grid place-items-center bg-[radial-gradient(60%_70%_at_50%_40%,rgb(245_243_238/0.06),transparent)]">
+            <div className="absolute inset-0 grid place-items-center bg-[radial-gradient(60%_70%_at_50%_40%,rgb(255_255_255/0.06),transparent)]">
               <div className="aspect-[3/4] w-[34%] rounded-[2px] border border-texto-3/60 bg-fondo p-[6%] shadow-[0_30px_60px_-20px_rgb(0_0_0/0.9)] transition-transform duration-500 group-hover:-translate-y-1.5 group-hover:rotate-[-1.5deg]">
                 <p className="rotulo text-[clamp(5px,0.35vw,9px)] text-texto-3">UEES · 2026</p>
                 <p className="titular mt-[18%] text-[clamp(11px,0.9vw,24px)] leading-tight">KADI</p>
@@ -99,12 +99,12 @@ export function Blog() {
           accion={<button type="button" onClick={() => setMetodo(v => !v)} aria-expanded={metodo} className={ENLACE}>{metodo ? 'Leer menos' : 'Seguir leyendo'} <span className={`transition-transform ${metodo ? 'rotate-180' : ''}`}>↓</span></button>}
           portada={
             <svg viewBox="0 0 320 200" className="absolute inset-0 h-full w-full" aria-hidden>
-              <path d="M20,150 C60,140 90,120 120,128 C150,136 170,112 200,104 C230,96 260,102 300,96 L300,180 L20,180 Z" fill="rgb(245 243 238 / 0.05)" />
-              <path d="M20,150 C60,140 90,120 120,128 C150,136 170,112 200,104 C230,96 260,102 300,96" fill="none" stroke="rgb(245 243 238 / 0.35)" strokeDasharray="3 4" />
-              <path d="M20,170 L60,166 L90,160 L120,150 L150,120 L170,70 L190,58 L210,90 L240,140 L270,158 L300,164" fill="none" stroke="#F5F3EE" strokeWidth="1.6" />
+              <path d="M20,150 C60,140 90,120 120,128 C150,136 170,112 200,104 C230,96 260,102 300,96 L300,180 L20,180 Z" fill="rgb(255 255 255 / 0.05)" />
+              <path d="M20,150 C60,140 90,120 120,128 C150,136 170,112 200,104 C230,96 260,102 300,96" fill="none" stroke="rgb(255 255 255 / 0.35)" strokeDasharray="3 4" />
+              <path d="M20,170 L60,166 L90,160 L120,150 L150,120 L170,70 L190,58 L210,90 L240,140 L270,158 L300,164" fill="none" stroke="#FFFFFF" strokeWidth="1.6" />
               <circle cx="170" cy="70" r="4" fill="var(--color-riesgo-alto)" />
               <circle cx="190" cy="58" r="4" fill="var(--color-riesgo-alto)" />
-              <text x="296" y="88" textAnchor="end" fontSize="9" fill="rgb(245 243 238 / 0.5)" style={{ fontFamily: 'var(--font-mono)', letterSpacing: '0.08em' }}>MEDIA + 2 DE</text>
+              <text x="296" y="88" textAnchor="end" fontSize="9" fill="rgb(255 255 255 / 0.5)" style={{ fontFamily: 'var(--font-mono)', letterSpacing: '0.08em' }}>MEDIA + 2 DE</text>
             </svg>
           } />
       </div>
