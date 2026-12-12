@@ -5,8 +5,8 @@ const ALTO = 300
 const PISO = 270
 const TECHO = 44
 
-/** Qué cuenta como brote, con el último año de dengue de la provincia con más riesgo: la línea se pone roja cuando
- *  los casos pasan el umbral. */
+/** Contenido de la ventana «Qué es un brote»: la regla y, como ejemplo, el último año de dengue de la provincia
+ *  con más riesgo. La línea se pone roja cuando los casos pasan el umbral. */
 export function QueEsUnBrote({ detalle }: { detalle: DetalleProvincia }) {
   const serie = detalle.serie.slice(-52)
   if (serie.length < 2) return null
@@ -19,13 +19,10 @@ export function QueEsUnBrote({ detalle }: { detalle: DetalleProvincia }) {
   const rojos = serie.slice(1).map((_, i) => i).filter(i => enBrote(i) && enBrote(i + 1))
 
   return (
-    <div className="tarjeta mt-5 grid grid-cols-1 items-center gap-x-[clamp(32px,5vw,110px)] gap-y-8 p-7 lg:grid-cols-[1fr_1.25fr] 2xl:mt-6 2xl:p-10">
-      <div>
-        <h3 className="titular text-[clamp(26px,2vw,54px)] leading-[1.08]">Qué cuenta como brote</h3>
-        <div className="mt-4 max-w-[38em] space-y-3 text-[15px] leading-relaxed text-texto-2 2xl:text-[17px]">
-          <p>Hay brote cuando los casos de la semana superan el umbral de la provincia: lo normal para esa época entre 2020 y 2024, más dos desviaciones estándar. Además tiene que haber al menos 2 casos.</p>
-          <p>Avisamos desde el 15 % de probabilidad para que se escapen pocos: una alerta de más cuesta una visita; un brote sin aviso cuesta semanas de contagios.</p>
-        </div>
+    <div className="mt-6 grid grid-cols-1 items-start gap-x-[clamp(32px,4vw,90px)] gap-y-8 lg:grid-cols-[1fr_1.25fr]">
+      <div className="max-w-[38em] space-y-3 text-[15px] leading-relaxed text-texto-2 2xl:text-[17px]">
+        <p>Hay brote cuando los casos de la semana superan el umbral de la provincia: lo normal para esa época entre 2020 y 2024, más dos desviaciones estándar. Además tiene que haber al menos 2 casos.</p>
+        <p>Avisamos desde el 15 % de probabilidad para que se escapen pocos: una alerta de más cuesta una visita; un brote sin aviso cuesta semanas de contagios.</p>
       </div>
       <figure>
         <figcaption className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-[14px] text-texto-2 2xl:text-[16px]">
