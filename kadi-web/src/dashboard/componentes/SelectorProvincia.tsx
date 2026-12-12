@@ -59,8 +59,8 @@ export function SelectorProvincia({ valor, alCambiar, excluir = [], color, taman
       <AnimatePresence>
         {abierto && (
           <motion.div initial={{ opacity: 0, y: arriba ? 6 : -6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: arriba ? 6 : -6, scale: 0.98 }}
-            transition={{ duration: 0.16 }} style={{ originY: arriba ? 1 : 0, background: '#131313' }}
-            className={`vidrio-denso absolute left-0 z-40 w-[19rem] overflow-hidden rounded-[1rem] ${arriba ? `bottom-full mb-2` : tamano === 'chico' ? 'top-10' : 'top-12'}`}>
+            transition={{ duration: 0.16 }} style={{ originY: arriba ? 1 : 0 }}
+            className={`panel-solido absolute left-0 z-40 w-[19rem] overflow-hidden rounded-[1rem] ${arriba ? `bottom-full mb-2` : tamano === 'chico' ? 'top-10' : 'top-12'}`}>
             <input autoFocus value={filtro} onChange={e => setFiltro(e.target.value)} placeholder="Buscar provincia…" aria-label="Buscar provincia"
               onKeyDown={e => { if (e.key === 'Enter' && visibles[0]) elegir(visibles[0].cod_provincia) }}
               className="w-full border-b border-white/[0.08] bg-transparent px-4 py-3 text-[0.84rem] outline-none placeholder:text-tinta-3" />

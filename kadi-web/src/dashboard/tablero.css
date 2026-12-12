@@ -34,6 +34,9 @@ html:has(.tablero) {
 }
 
 
+/* Con una lista de provincias abierta, su tarjeta pasa delante de las vecinas: si no, estas se dibujan encima */
+.tablero .tarjeta:has([role="listbox"]) { z-index: 10; }
+
 /* Barra de desplazamiento discreta */
 .tablero ::-webkit-scrollbar { width: 10px; height: 10px; }
 .tablero ::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 0.12); border-radius: 9999px; border: 3px solid transparent; background-clip: content-box; }
