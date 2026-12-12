@@ -80,9 +80,11 @@ CREATE TABLE IF NOT EXISTS metrica (
     detectados            INTEGER,
     anticipacion_semanas  DOUBLE PRECISION,
     configuracion         TEXT,
+    precision_alto        DOUBLE PRECISION,
     PRIMARY KEY (enfermedad, horizonte, modelo, conjunto)
 );
 ALTER TABLE metrica ADD COLUMN IF NOT EXISTS configuracion TEXT;
+ALTER TABLE metrica ADD COLUMN IF NOT EXISTS precision_alto DOUBLE PRECISION;
 
 CREATE TABLE IF NOT EXISTS modelo_elegido (
     enfermedad    TEXT NOT NULL,
