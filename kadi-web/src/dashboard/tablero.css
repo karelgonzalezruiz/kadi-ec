@@ -57,12 +57,6 @@ html:has(.tablero) {
   to { offset-distance: 100%; }
 }
 
-/* El orbe del chat respira */
-@keyframes respira-orbe {
-  0%, 100% { transform: scale(1); opacity: 0.55; }
-  50% { transform: scale(1.18); opacity: 0; }
-}
-
 /* Deslizadores del simulador */
 .deslizador {
   -webkit-appearance: none;

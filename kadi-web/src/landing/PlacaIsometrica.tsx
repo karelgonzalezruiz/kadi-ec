@@ -14,11 +14,11 @@ export function aPantalla(u: number, v: number): [number, number] {
 }
 
 /** Lado de cada logo impreso y dónde va su centro, en el plano de la placa: el primero a la izquierda, el segundo a la derecha. */
-const LOGO = 84
-const SITIOS: [number, number][] = [[78, 172], [172, 78]]
+const LOGO = 72
+const SITIOS: [number, number][] = [[84, 170], [170, 84]]
 
 /** Punto de cada logo donde termina la línea de su etiqueta: algo por encima de su centro, en el plano de la placa. */
-export const ANCLAS: [number, number][] = SITIOS.map(([u, v]) => [u - LOGO * 0.18, v - LOGO * 0.18])
+export const ANCLAS: [number, number][] = SITIOS.map(([u, v]) => [u - LOGO * 0.2, v - LOGO * 0.2])
 
 /** Una capa del sistema en perspectiva isométrica, con los logos de sus dos tecnologías impresos en la cara superior. */
 export function PlacaIsometrica({ indice, activa, children }: { indice: number; activa: boolean; children?: ReactNode }) {
@@ -38,7 +38,8 @@ export function PlacaIsometrica({ indice, activa, children }: { indice: number; 
       <g transform={`matrix(${C} ${S} ${-C} ${S} 0 ${-LADO * S})`}>
         <rect x="16" y="16" width={LADO - 32} height={LADO - 32} rx="6" fill="none" stroke="currentColor" strokeOpacity=".3" vectorEffect="non-scaling-stroke" />
         {FASES[indice].tecnologias.map((t, k) => (
-          <g key={t.nombre} transform={`translate(${SITIOS[k][0] - LOGO / 2},${SITIOS[k][1] - LOGO / 2}) scale(${LOGO / 24})`}>
+          // Girado -45° en el plano: en pantalla el logo queda derecho, de frente a quien mira, como apoyado en una mesa.
+          <g key={t.nombre} transform={`translate(${SITIOS[k][0]},${SITIOS[k][1]}) rotate(-45) scale(${LOGO / 24}) translate(-12,-12)`}>
             <path d={LOGOS[t.logo]} fill="currentColor" fillOpacity=".92" />
           </g>
         ))}

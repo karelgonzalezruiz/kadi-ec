@@ -39,9 +39,9 @@ export function Riel({ fijo = false }: { fijo?: boolean }) {
         className="vidrio fixed top-1/2 z-40 hidden -translate-y-1/2 flex-col gap-1 overflow-hidden rounded-[1.6rem] py-2 lg:flex"
         style={{ left: fijo ? '1rem' : 'max(0.75rem, calc(var(--margen) / 2 - 1.8rem))' }}>
         <Link to="/" aria-label="Volver al inicio de KADI"
-          className="flex h-11 items-center gap-3 rounded-full px-[0.95rem] text-tinta">
-          <span className="grid size-[1.7rem] shrink-0 place-items-center rounded-full border border-white/12 bg-white/[0.06]">
-            <IsotipoPlano className="w-[0.95rem]" />
+          className="group flex h-11 items-center gap-3 rounded-full px-[0.95rem] text-tinta">
+          <span className="grid size-[1.7rem] shrink-0 place-items-center text-tinta-3 transition-colors duration-200 group-hover:text-tinta group-focus-visible:text-tinta">
+            <IsotipoPlano className="w-[1.2rem]" />
           </span>
           <Etiqueta visible={abierto}>Volver al inicio</Etiqueta>
         </Link>

@@ -231,7 +231,7 @@ function PoblacionExpuesta() {
                 </Fragment>
               ))}
             </div>
-            <p className="min-h-[2.6em] text-[0.78rem] leading-relaxed text-tinta-3">
+            <p className="h-[3.25em] overflow-hidden text-[0.78rem] leading-relaxed text-tinta-3" aria-live="polite">
               {detalle ?? 'Cada barra es el 100 % de la población de la fila, repartida por el nivel de riesgo de su provincia. Pasa el mouse por un tramo para ver cuántas personas son.'}
             </p>
           </div>
