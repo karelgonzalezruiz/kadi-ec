@@ -3,7 +3,8 @@ import { useRef, useState } from 'react'
 import { irA } from '../componentes/desplazamiento'
 import { Encabezado } from '../componentes/Seccion'
 import { FASES } from './contenidoFases'
-import { aPantalla, LADO, PlacaIsometrica } from './PlacaIsometrica'
+import { LOGOS } from './logos'
+import { ANCLAS, aPantalla, LADO, PlacaIsometrica } from './PlacaIsometrica'
 
 const CENTRO_X = 300
 const CENTRO_Y = 390
@@ -12,8 +13,6 @@ const APERTURA = 150
 const ETIQUETA_X = 640
 const SALIDA = [0.22, 1, 0.36, 1] as const
 
-/** Puntos de la cara superior de donde salen las líneas guía de cada tecnología (en el plano de la placa). */
-const ANCLAS: [number, number][] = [[230, 40], [215, 130], [150, 225], [120, 60]]
 
 function Capa({ indice, separacion, activa, abierta }: { indice: number; separacion: MotionValue<number>; activa: boolean; abierta: boolean }) {
   // La fase 01 queda abajo y la 05 arriba: el dato sube de la gaceta al dashboard.
@@ -27,24 +26,31 @@ function Capa({ indice, separacion, activa, abierta }: { indice: number; separac
   )
 }
 
+/** Las dos tecnologías de la capa activa: cada línea sale de la pieza que la representa sobre la placa. */
 function Etiquetas({ indice, separacion }: { indice: number; separacion: number }) {
   const fase = FASES[indice]
   const yPlaca = CENTRO_Y + APERTURA / 2 + (2 - indice) * separacion - 16
+  // La etiqueta de arriba va con la pieza que queda más arriba en pantalla, para que las líneas no se crucen.
+  const filas = fase.tecnologias
+    .map((t, k) => { const [ax, ay] = aPantalla(...ANCLAS[indice][k]); return { t, x0: CENTRO_X + ax, y0: yPlaca + ay } })
+    .sort((a, b) => a.y0 - b.y0)
   return (
     <motion.g key={indice} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }}>
-      {fase.tecnologias.map((t, k) => {
-        const [ax, ay] = aPantalla(...ANCLAS[k % ANCLAS.length])
-        const x0 = CENTRO_X + ax
-        const y0 = yPlaca + ay
-        const y1 = yPlaca - 70 + k * 46
+      {filas.map(({ t, x0, y0 }, k) => {
+        const y1 = yPlaca - 56 + k * 64
         return (
-          <g key={t}>
-            <circle cx={x0} cy={y0} r="3" fill="#FFFFFF" />
+          <g key={t.nombre}>
+            <circle cx={x0} cy={y0} r="9" fill="none" stroke={fase.color} strokeOpacity=".45" />
+            <circle cx={x0} cy={y0} r="4" fill={fase.color} />
             <motion.path d={`M${x0},${y0} L${ETIQUETA_X - 40},${y1} H${ETIQUETA_X - 8}`} fill="none" stroke="#FFFFFF" strokeOpacity=".45"
               initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ delay: 0.1 + k * 0.08, duration: 0.5, ease: SALIDA }} />
             <motion.g initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3 + k * 0.08, duration: 0.4 }}>
-              <rect x={ETIQUETA_X} y={y1 - 16} width={t.length * 8.6 + 32} height="32" rx="16" fill="#141414" stroke="#FFFFFF" strokeOpacity=".3" />
-              <text x={ETIQUETA_X + 16} y={y1 + 5.5} fontSize="15" fill="#FFFFFF" style={{ fontFamily: 'var(--font-texto)' }}>{t}</text>
+              <g transform={`translate(${ETIQUETA_X},${y1 - 9}) scale(${18 / 24})`}>
+                {t.logo === 'pdf'
+                  ? <path d={LOGOS.pdf} fill="none" stroke="#FFFFFF" strokeWidth="1.8" strokeLinejoin="round" />
+                  : <path d={LOGOS[t.logo]} fill="#FFFFFF" />}
+              </g>
+              <text x={ETIQUETA_X + 28} y={y1 + 5.5} fontSize="16" fill="#FFFFFF" style={{ fontFamily: 'var(--font-texto)' }}>{t.nombre}</text>
             </motion.g>
           </g>
         )
@@ -80,7 +86,8 @@ export function Fases() {
                 const es = i === activa
                 return (
                   <li key={f.numero} className="relative pl-10">
-                    <span aria-hidden className={`absolute left-0 top-[14px] size-[11px] rounded-full border transition-all duration-500 ${es ? 'border-texto bg-texto shadow-[0_0_0_6px_rgb(255_255_255/0.08),0_0_22px_rgb(255_255_255/0.45)]' : 'border-texto-3 bg-fondo'}`} />
+                    <span aria-hidden className={`absolute left-0 top-[14px] size-[11px] rounded-full border transition-all duration-500 ${es ? '' : 'border-texto-3 bg-fondo'}`}
+                      style={es ? { background: f.color, borderColor: f.color, boxShadow: `0 0 0 4px #000, 0 0 0 5px ${f.color}99, 0 0 22px ${f.color}66` } : undefined} />
                     <button type="button" onClick={() => irA(`fase-${f.numero}`)}
                       className={`flex items-baseline gap-3 py-2 text-left text-[16px] transition-colors duration-300 2xl:text-[18px] ${es ? 'text-texto' : 'text-texto-3 hover:text-texto-2'}`}>
                       <span className="tabular-nums">{f.numero}</span><span>{f.nombre}</span>
