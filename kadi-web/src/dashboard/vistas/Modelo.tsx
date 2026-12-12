@@ -142,7 +142,7 @@ function Tabla({ filas }: { filas: MetricaModelo[] }) {
         <table className="w-full min-w-[38rem] text-left text-[0.8rem]">
           <thead>
             <tr className="mono border-b border-white/[0.07] text-[0.66rem] uppercase tracking-[0.06em] text-tinta-3">
-              {['Modelo', 'Recall', 'Precisión', 'F2', 'AUC ROC', 'AUC PR', 'Brotes', 'Aviso previo'].map((t, i) => (
+              {['Modelo', 'Recall', 'Precisión', 'F1', 'F2', 'AUC ROC', 'AUC PR', 'Brotes', 'Aviso previo'].map((t, i) => (
                 <th key={t} className={`py-2.5 pr-3 font-normal ${i > 0 ? 'text-right' : ''}`}>{t}</th>
               ))}
             </tr>
@@ -158,7 +158,7 @@ function Tabla({ filas }: { filas: MetricaModelo[] }) {
                     {f.modelo === 'persistencia' && <span className="mono rounded-full border border-white/[0.1] px-2 py-0.5 text-[0.62rem] text-tinta-3">línea base</span>}
                   </span>
                 </td>
-                {[f.recall, f.precision, f.f2, f.auc_roc, f.auc_pr].map((v, i) => (
+                {[f.recall, f.precision, f.f1, f.f2, f.auc_roc, f.auc_pr].map((v, i) => (
                   <td key={i} className={`cifra py-3 pr-3 text-right ${f.ganador ? 'text-tinta' : 'text-tinta-2'}`}>{pct(v)}</td>
                 ))}
                 <td className="cifra py-3 pr-3 text-right text-tinta-2">{f.detectados}/{f.episodios}</td>
