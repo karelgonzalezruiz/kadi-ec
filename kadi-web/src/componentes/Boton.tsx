@@ -4,8 +4,8 @@ import { irA } from './desplazamiento'
 
 interface Props {
   children: ReactNode
-  /** principal: píldora marfil; cristal: píldora translúcida */
-  variante?: 'principal' | 'cristal'
+  /** principal: píldora blanca; cristal: píldora translúcida; contorno: transparente con borde blanco (la barra) */
+  variante?: 'principal' | 'cristal' | 'contorno'
   tamano?: 'normal' | 'chico'
   /** "/ruta" (app), "#seccion" (misma página) o URL externa */
   href?: string
@@ -20,8 +20,9 @@ const BASE = 'group font-medium tracking-[-0.01em] inline-flex select-none items
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-texto'
 
 const VARIANTES = {
-  principal: 'bg-white text-black shadow-[0_0_0_1px_rgb(255_255_255/0.2),0_8px_30px_-8px_rgb(255_255_255/0.35)] hover:bg-white/90',
+  principal: 'bg-white text-black hover:bg-white/90',
   cristal: 'cristal text-texto hover:bg-white/10 hover:border-white/25',
+  contorno: 'border border-white/80 text-white hover:bg-white/10',
 }
 
 const TAMANOS = {
@@ -40,6 +41,7 @@ const CON_FLECHA = {
 const CIRCULO = {
   principal: 'bg-black text-white',
   cristal: 'bg-texto text-fondo',
+  contorno: 'bg-white text-black',
 }
 
 const SUAVE = 'duration-500 ease-[cubic-bezier(0.65,0,0.35,1)]'

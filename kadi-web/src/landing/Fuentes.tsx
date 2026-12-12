@@ -1,7 +1,7 @@
 import { motion, useReducedMotion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { IsotipoPlano } from '../componentes/marca/Logo'
-import { Seccion } from '../componentes/Seccion'
+import { IsotipoMetal } from '../componentes/marca/Logo'
+import { Encabezado, Seccion } from '../componentes/Seccion'
 import { useDatosLanding } from '../datos/api'
 import { porcentaje } from '../datos/formato'
 import { resumenSemana } from '../datos/resumen'
@@ -150,12 +150,7 @@ export function Fuentes() {
 
   return (
     <Seccion id="datos">
-      <div className="mt-8 flex flex-wrap items-end justify-between gap-6">
-        <h2 className="titular max-w-[12em] text-[clamp(36px,3.6vw,120px)]">Cinco fuentes entran, una prioridad sale</h2>
-        <p className="max-w-[28em] text-[clamp(15px,0.95vw,22px)] text-texto-2">
-          Casos oficiales, satélites y clima se cruzan cada semana para las 24 provincias desde 2020.
-        </p>
-      </div>
+      <Encabezado numero="03" nombre="Datos">Cinco fuentes entran, una prioridad sale</Encabezado>
 
       {/* Diagrama completo desde 1024 px */}
       <motion.div initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true, amount: 0.2 }} transition={{ duration: 1 }}
@@ -190,7 +185,7 @@ export function Fuentes() {
         ))}
 
         <div className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: pct(CENTRO.x, ANCHO), top: pct(CENTRO.y, ALTO) }}>
-          <IsotipoPlano className="w-[clamp(96px,7.4vw,230px)] text-texto drop-shadow-[0_0_28px_rgb(255_255_255/0.18)]" />
+          <IsotipoMetal className="w-[clamp(110px,8.4vw,260px)]" />
         </div>
         <p className="rotulo absolute -translate-x-1/2 text-[clamp(9px,0.6vw,14px)] text-texto-3" style={{ left: pct(CENTRO.x, ANCHO), top: pct(CENTRO.y + 120, ALTO) }}>
           Spark · MLlib
@@ -213,7 +208,7 @@ export function Fuentes() {
             </span>
           </div>
         ))}
-        <div className="flex justify-center py-6"><IsotipoPlano className="w-24 text-texto" /></div>
+        <div className="flex justify-center py-6"><IsotipoMetal className="w-24" /></div>
         {prioridad}
       </div>
     </Seccion>

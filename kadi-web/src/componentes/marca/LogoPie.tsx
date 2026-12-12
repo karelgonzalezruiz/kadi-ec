@@ -1,26 +1,19 @@
 import { useId } from 'react'
 import { idSvg, TRAZOS_LOGO } from './trazos'
 
-/** Logo gigante del pie (variante C): relleno marfil que se desvanece hacia abajo y halo difuminado que respira. */
+/** Logo gigante del pie: relleno blanco que se desvanece hacia abajo. */
 export function LogoPie({ className }: { className?: string }) {
   const id = idSvg(useId())
-  const trazos = TRAZOS_LOGO.map(d => <path key={d} d={d} />)
   return (
-    <svg viewBox="-30 -80 710 190" className={className} role="img" aria-label="KADI">
+    <svg viewBox="0 -2 582 104" className={className} role="img" aria-label="KADI">
       <defs>
-        <linearGradient id={`${id}relleno`} x1="0" y1="-60" x2="0" y2="110" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#FFFFFF" stopOpacity=".95" />
-          <stop offset=".55" stopColor="#FFFFFF" stopOpacity=".35" />
+        <linearGradient id={id} x1="0" y1="0" x2="0" y2="100" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#FFFFFF" stopOpacity=".9" />
+          <stop offset=".6" stopColor="#FFFFFF" stopOpacity=".3" />
           <stop offset="1" stopColor="#FFFFFF" stopOpacity="0" />
         </linearGradient>
-        <filter id={`${id}halo`} x="-20%" y="-60%" width="140%" height="220%">
-          <feGaussianBlur stdDeviation="16" />
-        </filter>
       </defs>
-      <g fill="#FFFFFF" filter={`url(#${id}halo)`} className="animate-[respira_6s_ease-in-out_infinite]" opacity=".22">
-        {trazos}
-      </g>
-      <g fill={`url(#${id}relleno)`}>{trazos}</g>
+      <g fill={`url(#${id})`}>{TRAZOS_LOGO.map(d => <path key={d} d={d} />)}</g>
     </svg>
   )
 }

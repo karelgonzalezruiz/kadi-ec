@@ -1,6 +1,6 @@
 import { animate, useInView, useReducedMotion } from 'motion/react'
 import { useEffect, useRef } from 'react'
-import { Seccion } from '../componentes/Seccion'
+import { Encabezado, Seccion } from '../componentes/Seccion'
 import { useDatosLanding } from '../datos/api'
 import { metricaPrincipal, registrosAnalizados } from '../datos/cifras'
 import { numero } from '../datos/formato'
@@ -28,7 +28,7 @@ function Cifra({ children, sufijo, rotulo, detalle }: { children: React.ReactNod
         {sufijo && <span className="ml-[0.08em] text-[0.55em] font-normal tracking-normal text-texto-2">{sufijo}</span>}
       </p>
       <p className="mt-6 text-[15px] font-medium text-texto 2xl:text-[17px]">{rotulo}</p>
-      <p className="mt-1.5 max-w-[24em] text-[14px] leading-relaxed text-texto-3 2xl:text-[16px]">{detalle}</p>
+      <p className="mt-1.5 max-w-[24em] text-[14px] leading-relaxed text-texto-2 2xl:text-[16px]">{detalle}</p>
     </div>
   )
 }
@@ -39,7 +39,7 @@ export function Numeros() {
   const m = datos ? metricaPrincipal(datos.metricas) : undefined
   return (
     <Seccion id="resultados">
-      <h2 className="titular max-w-[17em] text-[clamp(36px,3.6vw,120px)]">Siete años de vigilancia, medidos con datos que el modelo nunca vio</h2>
+      <Encabezado numero="05" nombre="Resultados">Siete años de vigilancia, medidos con datos que el modelo nunca vio</Encabezado>
       {datos && (
         <div className="mt-16 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:gap-6">
           <Cifra rotulo="Años de datos" detalle="Gacetas semanales del MSP desde la semana 1 de 2020.">2020–26</Cifra>

@@ -1,6 +1,6 @@
 import { motion } from 'motion/react'
 import { useState } from 'react'
-import { Seccion } from '../componentes/Seccion'
+import { Encabezado, Seccion } from '../componentes/Seccion'
 import { useDatosLanding } from '../datos/api'
 import { numero, porcentaje } from '../datos/formato'
 import { resumenSemana } from '../datos/resumen'
@@ -61,15 +61,7 @@ export function EstaSemana() {
 
   return (
     <Seccion id="esta-semana">
-      <div className="mt-8 flex flex-wrap items-end justify-between gap-6">
-        <h2 className="titular max-w-[14em] text-[clamp(36px,3.6vw,120px)]">
-          Ecuador, provincia por provincia
-        </h2>
-        <p className="max-w-[30em] text-[clamp(15px,0.95vw,22px)] text-texto-2">
-          Probabilidad de brote para la semana <span className="text-texto">{resumen.dengue.rango}</span>.
-          {datos.respaldo && <span className="text-texto-3"> Datos al {datos.fechaDatos}.</span>}
-        </p>
-      </div>
+      <Encabezado numero="01" nombre="Esta semana">Ecuador, provincia por provincia</Encabezado>
 
       <div className="mt-14 grid grid-cols-1 gap-5 lg:grid-cols-12 2xl:gap-6">
         <div className="tarjeta p-6 lg:col-span-7 2xl:p-8">

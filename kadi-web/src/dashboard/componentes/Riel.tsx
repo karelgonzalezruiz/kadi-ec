@@ -41,7 +41,7 @@ export function Riel({ fijo = false }: { fijo?: boolean }) {
         <Link to="/" aria-label="Volver al inicio de KADI"
           className="flex h-11 items-center gap-3 rounded-full px-[0.95rem] text-tinta">
           <span className="grid size-[1.7rem] shrink-0 place-items-center rounded-full border border-white/12 bg-white/[0.06]">
-            <IsotipoPlano className="h-[0.62rem] translate-x-[1px]" />
+            <IsotipoPlano className="w-[0.95rem]" />
           </span>
           <Etiqueta visible={abierto}>Volver al inicio</Etiqueta>
         </Link>

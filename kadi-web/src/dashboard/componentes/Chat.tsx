@@ -173,7 +173,7 @@ export function Chat() {
             style={{ right: 'max(1rem, calc(var(--margen) / 2 - 1.8rem))' }}>
             {!sinOllama && <span aria-hidden className="absolute inset-0 rounded-full border border-white/40 motion-safe:animate-[respira-orbe_3.2s_ease-in-out_infinite]" />}
             <span aria-hidden className={`absolute inset-[3px] rounded-full ${sinOllama ? 'bg-white/[0.03]' : 'bg-[radial-gradient(circle_at_30%_25%,rgb(255_255_255/0.22),rgb(255_255_255/0.04)_60%)]'}`} />
-            <IsotipoPlano className={`relative h-[0.9rem] translate-x-[1.5px] ${sinOllama ? 'opacity-40' : ''}`} />
+            <IsotipoPlano className={`relative w-[1.35rem] ${sinOllama ? 'opacity-40' : ''}`} />
             <span className="vidrio-denso pointer-events-none absolute right-full mr-3 flex items-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5 text-[0.76rem] text-tinta opacity-0 transition-opacity duration-200 group-hover:opacity-100">
               {sinOllama ? 'Chat no disponible' : 'Pregúntale a KADI'}
               <kbd className="mono rounded border border-white/15 px-1.5 text-[0.68rem] text-tinta-2">/</kbd>
@@ -190,7 +190,7 @@ export function Chat() {
             <motion.div className="flex min-h-0 flex-1 flex-col" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.18 } }} exit={{ opacity: 0, transition: { duration: 0.1 } }}>
               <header className="flex items-center gap-3 border-b border-white/[0.07] px-5 py-4">
                 <span className="grid size-9 place-items-center rounded-full border border-white/12 bg-white/[0.06]">
-                  <IsotipoPlano className="h-[0.7rem] translate-x-[1px]" />
+                  <IsotipoPlano className="w-[1.05rem]" />
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-[0.92rem] font-medium">Pregúntale a KADI</p>

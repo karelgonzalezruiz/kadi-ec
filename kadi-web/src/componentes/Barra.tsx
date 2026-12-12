@@ -1,11 +1,11 @@
 import * as Menu from '@radix-ui/react-navigation-menu'
-import { AnimatePresence, LayoutGroup, motion, useMotionValueEvent, useScroll } from 'motion/react'
+import { AnimatePresence, motion, useMotionValueEvent, useScroll } from 'motion/react'
 import { useRef, useState } from 'react'
 import { FASES } from '../landing/contenidoFases'
 import { Boton } from './Boton'
 import { irA } from './desplazamiento'
 import { direccionScroll } from './direccionScroll'
-import { IsotipoPlano, LogoPlano } from './marca/Logo'
+import { LogoPlano } from './marca/Logo'
 import { useSeccionActiva } from './useSeccionActiva'
 
 export const INDICES = [
@@ -16,26 +16,21 @@ export const INDICES = [
   { id: 'blog', texto: 'Blog' },
 ]
 
-const RESORTE = { type: 'spring', duration: 0.55, bounce: 0.18 } as const
+const ENLACE = 'flex h-10 items-center gap-1.5 text-[15px] transition-colors duration-200 hover:text-white ' +
+  'focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white 2xl:text-[16.5px]'
 
-const ITEM = 'relative flex h-8 items-center gap-1 rounded-full px-3.5 text-[14px] text-texto-2 transition-colors ' +
-  'duration-200 hover:text-texto focus-visible:outline-2 focus-visible:outline-texto 2xl:h-10 2xl:px-4 2xl:text-[15px]'
+const ANCHO = 'mx-auto max-w-[max(1680px,80vw)] px-[clamp(20px,5vw,96px)]'
 
-function Resaltado() {
-  return <motion.span layoutId="resaltado" transition={RESORTE} className="absolute inset-0 -z-10 rounded-full bg-white/[0.09]" />
-}
-
-/** Barra a lo ancho, estilo Autonomix: marca a la izquierda, índices al centro y el dashboard a la derecha.
- *  Arriba del todo es transparente; al bajar se vuelve cristal oscuro. */
+/** Barra a lo ancho, estilo Autonomix: el logo a la izquierda y, a la derecha, los índices y el dashboard.
+ *  No tiene fondo: se funde con «difference», así el logo, los índices y el botón se invierten solos
+ *  sobre lo que pasa por debajo. Los menús desplegables viven fuera de esa capa para no invertirse. */
 export function Barra() {
   const activa = useSeccionActiva(INDICES.map(i => i.id))
-  const [conFondo, setConFondo] = useState(false)
   const [menuMovil, setMenuMovil] = useState(false)
   const anterior = useRef(0)
   const { scrollY } = useScroll()
 
   useMotionValueEvent(scrollY, 'change', y => {
-    setConFondo(y > 24)
     const direccion = direccionScroll(anterior.current, y)
     if (direccion === null) return
     anterior.current = y
@@ -43,71 +38,70 @@ export function Barra() {
   })
 
   const ir = (id: string) => { irA(id); setMenuMovil(false) }
+  const tono = (id: string) => activa === id ? 'text-white' : 'text-white/60'
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50">
-      <div aria-hidden className={`absolute inset-0 -z-10 border-b transition-[background-color,border-color,backdrop-filter] duration-500 ${conFondo
-        ? 'border-white/[0.07] bg-black/55 backdrop-blur-xl backdrop-saturate-150'
-        : 'border-transparent bg-transparent'}`} />
-      <Menu.Root delayDuration={80} aria-label="Secciones"
-        className="relative mx-auto grid h-16 max-w-[max(1680px,80vw)] grid-cols-[1fr_auto_1fr] items-center px-[clamp(20px,5vw,96px)] 2xl:h-20">
-        <a href="#inicio" aria-label="KADI, ir al inicio" onClick={e => { e.preventDefault(); ir('inicio') }}
-          className="flex items-center gap-3 justify-self-start text-texto">
-          <span className="grid size-9 place-items-center rounded-full border border-white/10 bg-white/[0.06] shadow-[inset_0_1px_0_rgb(255_255_255/0.1)] 2xl:size-10">
-            <IsotipoPlano className="h-[13px] translate-x-[1.5px] 2xl:h-[15px]" />
-          </span>
-          <LogoPlano className="h-[13px] 2xl:h-[15px]" />
-        </a>
+    <Menu.Root delayDuration={80} aria-label="Secciones">
+      {/* Velo: lo que sube por debajo se apaga antes de cruzarse con el logo y los índices. */}
+      <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-40 h-28 bg-[linear-gradient(to_bottom,#000_0%,rgb(0_0_0/0.85)_45%,transparent_100%)] 2xl:h-32" />
+      <header className="pointer-events-none fixed inset-x-0 top-0 z-50 text-white mix-blend-difference">
+        <div className={`${ANCHO} flex h-20 items-center justify-between 2xl:h-24`}>
+          <a href="#inicio" aria-label="KADI, ir al inicio" onClick={e => { e.preventDefault(); ir('inicio') }}
+            className="pointer-events-auto">
+            <LogoPlano className="h-[19px] 2xl:h-[23px]" />
+          </a>
 
-        <LayoutGroup id="barra">
-          <Menu.List className="isolate hidden items-center gap-0.5 rounded-full border border-white/[0.07] bg-white/[0.03] p-1 md:flex">
-            {INDICES.map(({ id, texto }) => id === 'fases' ? (
-              <Menu.Item key={id}>
-                <Menu.Trigger className={`${ITEM} ${activa === id ? 'text-texto' : ''} group data-[state=open]:text-texto`}
-                  onClick={e => { if (e.detail > 0) ir(id) }}>
-                  {activa === id && <Resaltado />}
-                  {texto}
-                  <svg viewBox="0 0 10 6" aria-hidden className="mt-px h-[6px] w-[10px] transition-transform duration-200 group-data-[state=open]:rotate-180">
-                    <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-                  </svg>
-                </Menu.Trigger>
-                <Menu.Content className="w-[440px] 2xl:w-[500px]">
-                  <MenuFases alElegir={n => ir(`fase-${n}`)} />
-                </Menu.Content>
-              </Menu.Item>
-            ) : (
-              <Menu.Item key={id}>
-                <Menu.Link href={`#${id}`} className={`${ITEM} ${activa === id ? 'text-texto' : ''}`}
-                  onClick={e => { e.preventDefault(); ir(id) }}>
-                  {activa === id && <Resaltado />}
-                  {texto}
-                </Menu.Link>
-              </Menu.Item>
-            ))}
-          </Menu.List>
-        </LayoutGroup>
+          <div className="pointer-events-auto flex items-center gap-[clamp(20px,2.4vw,44px)]">
+            <Menu.List className="hidden items-center gap-[clamp(20px,2.2vw,40px)] md:flex">
+              {INDICES.map(({ id, texto }) => id === 'fases' ? (
+                <Menu.Item key={id}>
+                  <Menu.Trigger className={`${ENLACE} ${tono(id)} group data-[state=open]:text-white`}
+                    onClick={e => { if (e.detail > 0) ir(id) }}>
+                    {texto}
+                    <svg viewBox="0 0 10 6" aria-hidden className="mt-px h-[6px] w-[10px] transition-transform duration-200 group-data-[state=open]:rotate-180">
+                      <path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+                    </svg>
+                  </Menu.Trigger>
+                  <Menu.Content className="w-[440px] 2xl:w-[500px]">
+                    <MenuFases alElegir={n => ir(`fase-${n}`)} />
+                  </Menu.Content>
+                </Menu.Item>
+              ) : (
+                <Menu.Item key={id}>
+                  <Menu.Link href={`#${id}`} className={`${ENLACE} ${tono(id)}`} aria-current={activa === id ? 'location' : undefined}
+                    onClick={e => { e.preventDefault(); ir(id) }}>
+                    {texto}
+                  </Menu.Link>
+                </Menu.Item>
+              ))}
+            </Menu.List>
 
-        <div className="flex items-center gap-1 justify-self-end">
-          <Boton tamano="chico" href="/dashboard" flecha className="2xl:h-10 2xl:text-[14px] 2xl:[--c:32px]">Ver dashboard</Boton>
-          <button type="button" aria-label={menuMovil ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={menuMovil}
-            onClick={() => setMenuMovil(m => !m)}
-            className="grid size-9 place-items-center rounded-full text-texto md:hidden">
-            <svg viewBox="0 0 16 10" className="w-4" aria-hidden>
-              <path d={menuMovil ? 'M3 1l10 8M13 1L3 9' : 'M1 1h14M1 9h14'} stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-            </svg>
-          </button>
+            <Boton variante="contorno" tamano="chico" href="/dashboard" flecha className="2xl:h-11 2xl:text-[15px] 2xl:[--c:35px]">
+              Ver dashboard
+            </Boton>
+            <button type="button" aria-label={menuMovil ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={menuMovil}
+              onClick={() => setMenuMovil(m => !m)}
+              className="-mr-2 grid size-10 place-items-center md:hidden">
+              <svg viewBox="0 0 16 10" className="w-4" aria-hidden>
+                <path d={menuMovil ? 'M3 1l10 8M13 1L3 9' : 'M1 1h14M1 9h14'} stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+              </svg>
+            </button>
+          </div>
         </div>
+      </header>
 
-        {/* Fuera de la lista, para que el menú de fases no se corte. */}
-        <div className="absolute left-1/2 top-full -translate-x-1/2 pt-2">
-          <Menu.Viewport />
+      {/* Fuera de la capa que se invierte: el menú de Fases y el menú del teléfono. */}
+      <div className="fixed inset-x-0 top-20 z-50 2xl:top-24">
+        <div className={`${ANCHO} relative flex justify-end`}>
+          <div className="absolute right-[clamp(150px,14vw,300px)] top-0">
+            <Menu.Viewport />
+          </div>
         </div>
-
         <AnimatePresence>
           {menuMovil && (
             <motion.ul initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.2 }}
-              className="cristal-denso absolute inset-x-4 top-full mt-2 rounded-2xl p-2 md:hidden">
+              className="cristal-denso absolute inset-x-4 top-0 rounded-2xl p-2 md:hidden">
               {INDICES.map(({ id, texto }) => (
                 <li key={id}>
                   <a href={`#${id}`} onClick={e => { e.preventDefault(); ir(id) }}
@@ -119,8 +113,8 @@ export function Barra() {
             </motion.ul>
           )}
         </AnimatePresence>
-      </Menu.Root>
-    </header>
+      </div>
+    </Menu.Root>
   )
 }
 

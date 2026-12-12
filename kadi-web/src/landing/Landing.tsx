@@ -1,7 +1,6 @@
 import 'lenis/dist/lenis.css'
 import Lenis from 'lenis'
 import { useEffect, useRef, useState } from 'react'
-import { Estrellas } from '../dashboard/componentes/Estrellas'
 import { useLuzTarjetas } from '../dashboard/componentes/Tarjeta'
 import { Barra } from '../componentes/Barra'
 import { registrarLenis } from '../componentes/desplazamiento'
@@ -34,7 +33,6 @@ export default function Landing() {
     <div className="relative isolate">
       {cargando && <Carga alTerminar={() => setCargando(false)} />}
       <Barra />
-      <Estrellas />
       <main ref={raiz} className="relative">
         <Hero retraso={conCarga ? 1.25 : 0.1} />
         <EstaSemana />

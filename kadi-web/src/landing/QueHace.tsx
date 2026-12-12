@@ -1,6 +1,6 @@
 import { motion } from 'motion/react'
 import type { ReactNode } from 'react'
-import { Seccion } from '../componentes/Seccion'
+import { Encabezado, Seccion } from '../componentes/Seccion'
 import { useDatosLanding } from '../datos/api'
 import { porcentaje } from '../datos/formato'
 import type { RiesgoProvincia } from '../datos/tipos'
@@ -18,7 +18,7 @@ function Tarjeta({ titulo, texto, ancha = false, indice, children }: {
     <motion.article initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.25 }} transition={{ delay: (indice % 4) * 0.08, duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
       className={`tarjeta group flex flex-col ${ancha ? 'sm:col-span-2' : ''}`}>
-      <div className="relative m-2 mb-0 h-[clamp(190px,13vw,340px)] overflow-hidden rounded-[0.9rem] border border-white/[0.05] bg-[radial-gradient(120%_90%_at_50%_0%,rgb(255_255_255/0.05),rgb(255_255_255/0.01)_60%)]">
+      <div className="relative m-2 mb-0 h-[clamp(190px,13vw,340px)] overflow-hidden rounded-[1rem] bg-[radial-gradient(120%_90%_at_50%_0%,rgb(255_255_255/0.05),rgb(255_255_255/0.01)_60%)]">
         {children}
       </div>
       <div className="p-6 pt-5 2xl:p-8 2xl:pt-6">
@@ -200,12 +200,7 @@ export function QueHace() {
   ]
   return (
     <Seccion id="que-hace">
-      <div className="mt-8 flex flex-wrap items-end justify-between gap-6">
-        <h2 className="titular max-w-[13em] text-[clamp(36px,3.6vw,120px)]">Todo lo que necesita una brigada para llegar antes</h2>
-        <p className="max-w-[28em] text-[clamp(15px,0.95vw,22px)] text-texto-2">
-          KADI convierte las gacetas del Ministerio de Salud, el clima y el radar satelital en decisiones para la semana que viene.
-        </p>
-      </div>
+      <Encabezado numero="02" nombre="Qué hace">Todo lo que necesita una brigada para llegar antes</Encabezado>
       <div className="mt-16 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 2xl:gap-5">
         {tarjetas.map((t, i) => (
           <Tarjeta key={t.titulo} titulo={t.titulo} texto={t.texto} ancha={t.ancha} indice={i}>{t.maqueta}</Tarjeta>

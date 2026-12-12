@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { Seccion } from '../componentes/Seccion'
+import { Encabezado, Seccion } from '../componentes/Seccion'
 
 /** ¿Ya está el informe en public/informe.pdf? (Si no, el servidor responde con la página, no con un PDF.) */
 function useInformeDisponible() {
@@ -20,7 +20,7 @@ function Entrada({ etiqueta, fecha, titulo, resumen, accion, portada }: {
     <motion.article initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.3 }}
       transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
       className="tarjeta group flex flex-col">
-      <div className="relative m-2 mb-0 aspect-[16/10] overflow-hidden rounded-[0.9rem] border border-white/[0.05] bg-[radial-gradient(120%_90%_at_50%_0%,rgb(255_255_255/0.05),rgb(255_255_255/0.01)_60%)]">{portada}</div>
+      <div className="relative m-2 mb-0 aspect-[16/10] overflow-hidden rounded-[1rem] bg-[radial-gradient(120%_90%_at_50%_0%,rgb(255_255_255/0.05),rgb(255_255_255/0.01)_60%)]">{portada}</div>
       <div className="flex flex-1 flex-col p-6 2xl:p-8">
         <p className="rotulo flex justify-between text-[11px] text-texto-3 2xl:text-[12px]"><span>{etiqueta}</span><span>{fecha}</span></p>
         <h3 className="titular mt-4 text-[clamp(24px,1.6vw,44px)] leading-[1.1]">{titulo}</h3>
@@ -39,7 +39,7 @@ export function Blog() {
   const [metodo, setMetodo] = useState(false)
   return (
     <Seccion id="blog">
-      <h2 className="titular max-w-[12em] text-[clamp(36px,3.6vw,120px)]">Para leer con calma</h2>
+      <Encabezado numero="06" nombre="Blog">Para leer con calma</Encabezado>
       <div className="mt-16 grid grid-cols-1 gap-5 md:grid-cols-3">
         <Entrada etiqueta="Informe" fecha="Diciembre 2026" titulo="Informe final del proyecto"
           resumen="Arquitectura, datos, modelos y resultados de KADI, con la evaluación en 2025 y 2026."

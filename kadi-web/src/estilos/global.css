@@ -58,19 +58,15 @@
 }
 
 @layer components {
-  /* Tarjeta de cristal: el borde se enciende cerca del cursor y un foco suave la recorre por dentro (useLuzTarjetas) */
+  /* Tarjeta: superficie casi negra con un leve degradado, como Sypnase. Sobre negro puro el desenfoque y la
+     sombra no se ven, así que no los lleva. El borde se enciende cerca del cursor (useLuzTarjetas). */
   .tarjeta {
     position: relative;
     isolation: isolate;
-    border-radius: 1.25rem;
-    background: linear-gradient(180deg, rgb(255 255 255 / 0.05), rgb(255 255 255 / 0.018));
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    border-radius: 1.5rem;
+    background: linear-gradient(160deg, rgb(255 255 255 / 0.055), rgb(255 255 255 / 0.02) 55%, rgb(255 255 255 / 0.015));
     border: 1px solid rgb(255 255 255 / 0.07);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.06),
-      0 24px 60px -28px rgb(0 0 0 / 0.95),
-      0 2px 6px -2px rgb(0 0 0 / 0.6);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
   }
   .tarjeta::before {
     content: "";
@@ -133,11 +129,6 @@
   }
 }
 
-/* Halo del logo del pie */
-@keyframes respira {
-  0%, 100% { opacity: 0.18; }
-  50% { opacity: 0.26; }
-}
 /* Franja que enciende el logo de puntos */
 @keyframes barrido {
   from { mask-position: 100% 0; }

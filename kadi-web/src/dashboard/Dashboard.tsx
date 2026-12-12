@@ -3,7 +3,6 @@ import { AnimatePresence, motion } from 'motion/react'
 import { type ComponentType, useEffect, useRef } from 'react'
 import { Cabecera } from './componentes/Cabecera'
 import { Chat } from './componentes/Chat'
-import { Estrellas } from './componentes/Estrellas'
 import { Riel } from './componentes/Riel'
 import { useLuzTarjetas } from './componentes/Tarjeta'
 import { ProveedorTablero, useTablero } from './estado'
@@ -81,8 +80,7 @@ export default function Dashboard() {
 
   return (
     <ProveedorTablero>
-      <div className="tablero relative isolate overflow-x-clip" style={MAQUETA ? { '--panel': '1150px' } as React.CSSProperties : undefined}>
-        {!MAQUETA && <Estrellas />}
+      <div className="tablero relative isolate overflow-x-clip" style={MAQUETA ? { '--panel': '1150px', background: 'transparent' } as React.CSSProperties : undefined}>
         <Riel fijo={MAQUETA} />
         <Panel />
         {!MAQUETA && <Chat />}

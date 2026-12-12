@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { IsotipoPlano } from '../componentes/marca/Logo'
+import { IsotipoMetal } from '../componentes/marca/Logo'
 import { LogoPie } from '../componentes/marca/LogoPie'
 
 const ENLACE = 'text-texto-2 transition-colors duration-200 hover:text-texto'
@@ -20,7 +20,7 @@ export function Pie() {
     <footer className="relative overflow-hidden border-t border-white/[0.07] px-[clamp(20px,5vw,96px)] pt-20">
       <div className="mx-auto grid max-w-[max(1680px,80vw)] grid-cols-2 gap-10 md:grid-cols-5">
         <div className="col-span-2">
-          <IsotipoPlano className="h-7 text-texto" />
+          <IsotipoMetal className="h-9" />
           <p className="mt-6 max-w-[22em] text-[15px] leading-relaxed text-texto-2 2xl:text-[17px]">
             Sistema de alerta temprana de brotes de dengue y leptospirosis para las 24 provincias del Ecuador.
           </p>

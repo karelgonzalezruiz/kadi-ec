@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, type MotionValue, useMotionValueEvent, useScroll, useTransform } from 'motion/react'
 import { useRef, useState } from 'react'
 import { irA } from '../componentes/desplazamiento'
+import { Encabezado } from '../componentes/Seccion'
 import { FASES } from './contenidoFases'
 import { aPantalla, LADO, PlacaIsometrica } from './PlacaIsometrica'
 
@@ -71,7 +72,7 @@ export function Fases() {
       <div className="px-[clamp(20px,5vw,96px)] lg:sticky lg:top-0 lg:flex lg:h-dvh lg:items-center">
         <div className="mx-auto grid w-full max-w-[max(1680px,80vw)] grid-cols-1 items-center gap-12 py-24 lg:grid-cols-12 lg:py-0">
           <div className="lg:col-span-5">
-            <h2 className="titular max-w-[11em] text-[clamp(34px,3.2vw,104px)]">De la gaceta a la alerta, en cinco capas</h2>
+            <Encabezado numero="04" nombre="Fases" alinear="izquierda">De la gaceta a la alerta, en cinco capas</Encabezado>
 
             <ol className="relative mt-12 hidden lg:block">
               <span aria-hidden className="absolute bottom-3 left-[5px] top-3 w-px bg-white/10" />

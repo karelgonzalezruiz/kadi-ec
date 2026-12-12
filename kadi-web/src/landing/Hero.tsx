@@ -36,13 +36,10 @@ export function Hero({ retraso = 0 }: { retraso?: number }) {
   return (
     <section id="inicio" onPointerMove={mover} onPointerLeave={() => { px.set(0); py.set(0) }}
       className="relative flex min-h-dvh flex-col overflow-hidden">
-      {/* Luz detrás de la maqueta */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(40%_50%_at_78%_50%,rgb(255_255_255/0.09),transparent_70%)]" />
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[60%] bg-[radial-gradient(50%_60%_at_50%_0%,rgb(255_255_255/0.05),transparent_70%)]" />
 
       <div className="relative mx-auto grid w-full max-w-[max(1680px,80vw)] flex-1 grid-cols-1 items-center gap-14 px-[clamp(20px,5vw,96px)] pb-16 pt-32 lg:grid-cols-12 lg:pt-28">
-        <div className="relative z-10 lg:col-span-6">
-          <h1 className="titular whitespace-nowrap text-[clamp(30px,3.4vw,132px)]">
+        <div className="relative z-10 lg:col-span-7">
+          <h1 className="titular whitespace-nowrap text-[clamp(34px,4.5vw,176px)]">
             {LINEAS.map((linea, i) => (
               <span key={linea} className="block overflow-hidden pb-[0.08em]">
                 <motion.span className="block" initial={{ y: '105%' }} animate={{ y: 0 }}
@@ -73,15 +70,13 @@ export function Hero({ retraso = 0 }: { retraso?: number }) {
         </div>
 
         {/* La maqueta sale por el borde derecho, como una pantalla que sigue más allá */}
-        <div className="relative lg:col-span-6 lg:h-full">
+        <div className="relative lg:col-span-5 lg:h-full">
           <div className="lg:absolute lg:left-[2%] lg:top-1/2 lg:w-[min(64vw,1500px)] lg:-translate-y-1/2" style={{ perspective: 2400 }}>
             <motion.div style={reducido ? { rotateY: GIRO_Y, rotateX: GIRO_X } : { rotateY: giroY, rotateX: giroX }}
               className="relative origin-left"
               initial={reducido ? false : { opacity: 0, y: 60 }} animate={{ opacity: 1, y: 0 }}
               transition={{ delay: retraso + 0.25, duration: 1.4, ease: SALIDA }}>
               <MaquetaDashboard />
-              {/* Reflejo suave bajo la pantalla */}
-              <div aria-hidden className="pointer-events-none absolute -bottom-[8%] left-[6%] right-[6%] h-[16%] rounded-full bg-[rgb(255_255_255/0.08)] blur-[60px]" />
             </motion.div>
           </div>
         </div>
