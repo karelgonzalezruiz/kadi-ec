@@ -28,7 +28,7 @@ cd kadi-ec
 | Apagar | `.\kadi apagar` | `bash kadi.sh apagar` |
 | Ver cómo va | `.\kadi estado` | `bash kadi.sh estado` |
 
-En Windows también sirve el doble clic en `kadi.cmd`, que abre un menú.
+Los comandos se corren en la carpeta del proyecto (`kadi-ec`). En Windows también sirve el doble clic en `kadi.cmd`, que abre un menú para encender, apagar y ver el estado.
 
 Encender abre Docker si está cerrado, crea el `.env` la primera vez y levanta todo, incluido el streaming. La web queda en http://localhost:8082 en unos 15 segundos y el streaming, en menos de un minuto. Al apagar no se borra nada.
 
@@ -58,6 +58,26 @@ Los datos ocupan unos 800 MB. Si tu PC tiene poca memoria, al final de `.env.exa
 | `kadi reproducir 2026-30 2026-48 5` | Envía esas semanas por Kafka, una cada 5 segundos, para ver el streaming en vivo |
 | `kadi registro` | Muestra lo que va haciendo el motor |
 | `kadi construir` | Reconstruye las imágenes después de cambiar el código |
+
+En esta tabla y en el resto del documento, `kadi` es `.\kadi` en Windows y `bash kadi.sh` en macOS y Linux.
+
+### Si cambias el código
+
+Docker usa una copia ya construida del código, así que un cambio no se ve hasta reconstruirla:
+
+| Qué cambias | Qué corres |
+|---|---|
+| La web, la API o el streaming | `kadi construir` |
+| El modelo, las variables o el batch | `kadi construir` y después `kadi actualizar`, para volver a entrenar |
+| La memoria, las claves u otro valor de `.env` | `kadi encender` |
+
+Si el cambio no compila, `kadi construir` se detiene y muestra el error; lo que estaba funcionando sigue igual. `kadi actualizar` también baja los datos nuevos del MSP, así que puede mover la fecha de corte y las métricas.
+
+Los comandos dependen de `kadi.cmd`, `kadi.sh`, `scripts/`, `infra/`, `docker-compose.yml` y de los nombres de los servicios: si mueves o renombras algo de eso, hay que ajustarlos.
+
+### Cómo funciona el encendido
+
+`kadi` le da las órdenes a Docker Compose. Entre los contenedores hay uno, `motor`, que al arrancar revisa qué falta (datos, variables, modelos, resultados publicados), hace solo eso y deja el streaming encendido. Su código está en `infra/motor/motor.py`.
 
 ### Direcciones
 
@@ -133,8 +153,6 @@ El modelo que hace los pronósticos se entrena al final con todas las semanas. L
 Se enciende con todo lo demás y queda escuchando `casos-reportados`, `clima` y `satelite-agua`. Spark aplica los modelos y manda a `alertas-riesgo` el riesgo de cada provincia. Los mensajes con errores, o de una semana que aún no pasó por el batch, van a `ingesta-errores` con el motivo.
 
 Guarda hasta dónde leyó: lo que llegue con KADI apagado se procesa al encenderlo. Si hay semanas publicadas que todavía no pasaron por el streaming, las envía al arrancar.
-
-El programa que encadena todo es `infra/motor/motor.py`.
 
 ## API
 
