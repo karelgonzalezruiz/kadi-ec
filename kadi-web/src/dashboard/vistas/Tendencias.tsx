@@ -8,7 +8,6 @@ import type { Enfermedad, PuntoSerieCompleto, ResumenAnual } from '../datos/tipo
 import { useTablero } from '../estado'
 import { Leyenda } from '../graficos/base'
 import { BarrasSemanales } from '../graficos/BarrasSemanales'
-import { DosSeries } from '../graficos/DosSeries'
 import { Estacionalidad } from '../graficos/Estacionalidad'
 import { type FilaCalor, MapaCalor } from '../graficos/MapaCalor'
 import { COLOR } from '../graficos/util'
@@ -84,29 +83,6 @@ function CasosSemanales({ serie }: { serie: PuntoSerieCompleto[] | undefined }) 
   )
 }
 
-function DengueYLepto() {
-  const dengue = useConsulta<PuntoSerieCompleto[]>('/api/series?enfermedad=dengue')
-  const lepto = useConsulta<PuntoSerieCompleto[]>('/api/series?enfermedad=leptospirosis')
-  // Se alinean por semana: la leptospirosis puede ir una semana atrás
-  const d = (dengue.datos ?? []).slice(-52)
-  const mapaL = new Map((lepto.datos ?? []).map(p => [`${p.anio}-${p.semana}`, p.casos]))
-  const filas = d.filter(p => mapaL.has(`${p.anio}-${p.semana}`))
-  return (
-    <Tarjeta className="col-span-12 xl:col-span-6" titulo="Dengue frente a leptospirosis"
-      subtitulo="Casos por semana, cada una con su escala."
-      accion={<Leyenda items={[{ color: '#fff', nombre: 'Dengue', trazo: 'linea' }, { color: COLOR.azul, nombre: 'Leptospirosis', trazo: 'linea' }]} />}>
-      {dengue.error || lepto.error ? <ErrorCarga error={(dengue.error ?? lepto.error)!} reintentar={() => { dengue.reintentar(); lepto.reintentar() }} />
-        : !dengue.datos || !lepto.datos ? <Esqueleto className="h-72" /> : (
-          <div className="h-[18rem]">
-            <DosSeries etiquetas={filas.map((p, i) => ({ texto: `Semana ${p.semana} · ${p.anio}`, eje: p.semana === 1 ? String(p.anio) : p.semana % 13 === 0 && i > 2 ? `S${p.semana}` : undefined }))}
-              a={{ nombre: 'Dengue', color: '#fff', valores: filas.map(p => p.casos) }}
-              b={{ nombre: 'Leptospirosis', color: COLOR.azul, valores: filas.map(p => mapaL.get(`${p.anio}-${p.semana}`) ?? 0) }} />
-          </div>
-        )}
-    </Tarjeta>
-  )
-}
-
 const SEMANAS_CALOR = 26
 
 function CalorProvincias() {
@@ -143,12 +119,11 @@ export default function Tendencias() {
   return (
     <div className="grid grid-cols-12 gap-4 2xl:gap-5">
       <CasosSemanales serie={serie.datos} />
-      <Tarjeta className="col-span-12 xl:col-span-6" titulo="La época del año"
+      <Tarjeta className="col-span-12" titulo="La época del año"
         subtitulo="Casos por semana epidemiológica, un año por línea.">
         {serie.error ? <ErrorCarga error={serie.error} reintentar={serie.reintentar} />
           : serie.datos ? <div className="h-[18rem]"><Estacionalidad serie={serie.datos} /></div> : <Esqueleto className="h-72" />}
       </Tarjeta>
-      <DengueYLepto />
       <CalorProvincias />
     </div>
   )

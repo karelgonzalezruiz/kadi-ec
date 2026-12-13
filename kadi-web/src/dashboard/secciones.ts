@@ -30,14 +30,14 @@ export const SECCIONES: Seccion[] = [
   {
     id: 'escenarios',
     nombre: 'Escenarios',
-    descripcion: 'Qué pasaría con el riesgo si cambian el clima o los casos.',
+    descripcion: 'Qué pasaría con el riesgo si cambia el clima.',
     icono: 'M2 4.5h7.5m3 0H14M2 11.5h2m3 0h7M11 2.5v4M5.5 9.5v4',
     preguntas: ['¿Qué pasaría si llueve el doble en {provincia}?', '¿Qué variable pesa más en el riesgo de {provincia}?'],
   },
   {
     id: 'tendencias',
     nombre: 'Tendencias',
-    descripcion: 'Casos semanales del país desde 2020, la época del año y las dos enfermedades juntas.',
+    descripcion: 'Casos semanales del país desde 2020, la época del año y los brotes por provincia.',
     icono: 'M2 12.5l4-4.5 3 3 5-6M10.5 5H14v3.5',
     preguntas: ['¿Cómo va este año frente al anterior?', '¿En qué época del año hay más dengue?'],
   },
