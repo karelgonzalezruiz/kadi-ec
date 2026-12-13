@@ -157,9 +157,23 @@ public final class BoletinPdf implements GeneradorPdf {
         l.texto(x, ALTO - 704, media, tam, gris, "semanal");
         l.cs.setCharacterSpacing(0);
 
-        l.texto(margen, ALTO - 772, normal, 14, Color.WHITE,
-                "Semana " + b.semana() + ", " + TextoExplicacion.rango(b.inicio()));
-        l.texto(margen, ALTO - 792, normal, 14, gris, "Dengue y leptospirosis en las 24 provincias del Ecuador");
+        // si una enfermedad va atrasada se agrega una línea, y las de arriba suben para conservar el margen
+        String aviso = avisoAtraso(b);
+        float y = ALTO - (aviso.isEmpty() ? 772 : 752);
+        l.texto(margen, y, normal, 14, Color.WHITE, "Semana " + b.semana() + ", " + TextoExplicacion.rango(b.inicio()));
+        l.texto(margen, y - 20, normal, 14, gris, "Dengue y leptospirosis en las 24 provincias del Ecuador");
+        if (!aviso.isEmpty()) {
+            l.texto(margen, y - 40, normal, 14, gris, aviso);
+        }
+    }
+
+    /** "Leptospirosis: datos hasta el 28 de noviembre" si su gaceta va atrás de la semana del boletín; si no, vacío. */
+    static String avisoAtraso(Boletin b) {
+        return b.secciones().stream()
+                .filter(s -> s.inicio().isBefore(b.inicio()))
+                .map(s -> s.enfermedad().substring(0, 1).toUpperCase(Locale.ROOT) + s.enfermedad().substring(1)
+                        + ": datos hasta el " + TextoExplicacion.diaYMes(s.fin()))
+                .findFirst().orElse("");
     }
 
     // ---------------------------------------------------------------- encabezado y pie

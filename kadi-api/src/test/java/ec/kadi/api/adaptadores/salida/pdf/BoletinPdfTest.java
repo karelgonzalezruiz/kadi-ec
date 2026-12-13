@@ -106,6 +106,7 @@ class BoletinPdfTest {
     void lasNotasAclaranElHorizonteDeLaEnfermedadAtrasada() {
         Boletin parejo = boletin(null);
         assertEquals("", BoletinPdf.desfase(parejo));
+        assertEquals("", BoletinPdf.avisoAtraso(parejo));
         Boletin.Seccion d = seccion("dengue", null);
         Boletin.Seccion l = seccion("leptospirosis", null);
         Boletin.Seccion atrasada = new Boletin.Seccion(l.enfermedad(), 2026, 44, 4, null, null, null, l.provincias(), l.serie(),
@@ -114,6 +115,7 @@ class BoletinPdfTest {
         assertEquals(d.inicioPronostico(), atrasada.inicioPronostico());
         assertEquals(" (4 en leptospirosis, que va una semana atrasada, para que las dos enfermedades pronostiquen la misma semana)",
                 BoletinPdf.desfase(b));
+        assertEquals("Leptospirosis: datos hasta el 7 de noviembre", BoletinPdf.avisoAtraso(b));
     }
 
     @Test

@@ -1,4 +1,4 @@
-import { rangoSemana, semanaPronostico } from './semanas'
+import { diaYMes, rangoSemana, semanaPronostico } from './semanas'
 import type { DetalleProvincia, Enfermedad, PesoVariable, RiesgoProvincia } from './tipos'
 
 export interface ResumenSemana {
@@ -15,6 +15,16 @@ export interface ResumenSemana {
 export function ultimaSemana(riesgo: Record<Enfermedad, RiesgoProvincia[]>): { anio: number; semana: number } | null {
   return [riesgo.dengue[0], riesgo.leptospirosis[0]].filter(r => r !== undefined)
     .reduce<RiesgoProvincia | null>((m, r) => m && m.anio * 100 + m.semana >= r.anio * 100 + r.semana ? m : r, null)
+}
+
+/** «Leptospirosis: datos hasta el 28 de noviembre» si su gaceta va atrás de la otra (como BoletinPdf.avisoAtraso en la API). */
+export function avisoAtraso(riesgo: Record<Enfermedad, RiesgoProvincia[]>): string | undefined {
+  const ultima = ultimaSemana(riesgo)
+  for (const [enfermedad, [r]] of Object.entries(riesgo)) {
+    if (r && ultima && r.anio * 100 + r.semana < ultima.anio * 100 + ultima.semana) {
+      return `${enfermedad[0].toUpperCase()}${enfermedad.slice(1)}: datos hasta el ${diaYMes(semanaPronostico(r.anio, r.semana, 0).fin)}`
+    }
+  }
 }
 
 export function resumenSemana(riesgos: RiesgoProvincia[]): ResumenSemana {

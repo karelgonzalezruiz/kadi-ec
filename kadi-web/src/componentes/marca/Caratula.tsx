@@ -17,13 +17,15 @@ interface Props {
   dato?: string
   /** Última línea, en gris */
   detalle: string
+  /** Si hay algo que aclarar, otra línea gris; las de arriba suben para conservar el margen */
+  aviso?: string
   /** Solo el contorno de la K, para distinguir un documento de otro */
   contorno?: boolean
   className?: string
 }
 
 /** Carátula de los documentos de KADI: hoja negra, la K a todo el ancho y el título. */
-export function Caratula({ titulo, numero, dato, detalle, contorno = false, className = '' }: Props) {
+export function Caratula({ titulo, numero, dato, detalle, aviso, contorno = false, className = '' }: Props) {
   const id = idSvg(useId())
   const pintura = contorno ? { fill: 'none', stroke: `url(#${id})`, strokeWidth: 0.35, strokeLinejoin: 'round' as const } : { fill: `url(#${id})` }
   return (
@@ -48,8 +50,9 @@ export function Caratula({ titulo, numero, dato, detalle, contorno = false, clas
           <text key={linea} x={MARGEN - 4} y={572 + i * 66} fill={i === 2 ? '#A1A1A1' : '#FFFFFF'}>{linea}</text>
         ))}
       </g>
-      {dato && <text x={MARGEN} y="772" fontSize="14" fill="#FFFFFF">{dato}</text>}
-      <text x={MARGEN} y="792" fontSize="14" fill="#A1A1A1">{detalle}</text>
+      {dato && <text x={MARGEN} y={aviso ? 752 : 772} fontSize="14" fill="#FFFFFF">{dato}</text>}
+      <text x={MARGEN} y={aviso ? 772 : 792} fontSize="14" fill="#A1A1A1">{detalle}</text>
+      {aviso && <text x={MARGEN} y="792" fontSize="14" fill="#A1A1A1">{aviso}</text>}
     </svg>
   )
 }

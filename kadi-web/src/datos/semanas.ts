@@ -19,9 +19,14 @@ export function semanaPronostico(anio: number, semana: number, horizonte: number
   return { inicio, fin: new Date(inicio.getTime() + 6 * DIA_MS) }
 }
 
+/** "28 de noviembre". */
+export function diaYMes(d: Date): string {
+  return `${d.getUTCDate()} de ${MESES[d.getUTCMonth()]}`
+}
+
 /** "28 de noviembre de 2026". */
 export function fecha(d: Date): string {
-  return `${d.getUTCDate()} de ${MESES[d.getUTCMonth()]} de ${d.getUTCFullYear()}`
+  return `${diaYMes(d)} de ${d.getUTCFullYear()}`
 }
 
 /** "del 20 al 26 de diciembre de 2026" o "del 27 de diciembre de 2026 al 2 de enero de 2027". */
