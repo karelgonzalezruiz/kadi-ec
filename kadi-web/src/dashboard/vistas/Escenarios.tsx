@@ -6,8 +6,7 @@ import { SelectorProvincia } from '../componentes/SelectorProvincia'
 import { Detalle, ErrorCarga, Esqueleto, Tarjeta } from '../componentes/Tarjeta'
 import { TextoRico } from '../componentes/texto'
 import { pedirJson, useConsulta } from '../datos/consulta'
-import { casosReales, type EscenarioCasos, simularCasos } from '../datos/simularCasos'
-import type { Explicacion, Nivel, Simulacion, TextoExplicacion } from '../datos/tipos'
+import type { Enfermedad, Nivel, Simulacion, TextoExplicacion } from '../datos/tipos'
 import { useTablero } from '../estado'
 import { COLOR_NIVEL } from '../graficos/util'
 
@@ -71,7 +70,7 @@ interface Preset<E> { valor: string; texto: string; esc: E; detalle: string }
 interface Control { etiqueta: string; valor: number; min: number; max: number; paso: number; formato: (v: number) => string; alCambiar: (v: number) => void }
 
 /**
- * Cuerpo común de los dos simuladores: escenarios listos, el riesgo resultante y los controles. «A mano» no es un
+ * Cuerpo del simulador: escenarios listos, el riesgo resultante y los controles. «A mano» no es un
  * escenario: al tocarla marca los controles para que se muevan, y queda elegida sola cuando alguno cambia.
  */
 function Panel<E>({ presets, preset, alElegir, real, simulado, calculando, error, nombre, controles, pregunta, respuesta }: {
@@ -121,78 +120,47 @@ function Panel<E>({ presets, preset, alElegir, real, simulado, calculando, error
           <Detalle resumen={pregunta}>{respuesta}</Detalle>
         </div>
       )}
-      <div className={`mt-auto grid gap-x-8 gap-y-5 border-t border-white/[0.06] pt-5 sm:grid-cols-2 ${controles.length === 3 ? 'xl:grid-cols-3' : 'xl:grid-cols-4'} ${guiar ? 'guiando' : ''}`}>
+      <div className={`mt-auto grid gap-x-8 gap-y-5 border-t border-white/[0.06] pt-5 sm:grid-cols-2 xl:grid-cols-4 ${guiar ? 'guiando' : ''}`}>
         {controles.map(c => <Deslizador key={c.etiqueta} {...c} alCambiar={v => { setGuiar(false); c.alCambiar(v) }} />)}
       </div>
     </div>
   )
 }
 
-/** Dengue: cambia el clima y la API recalcula el riesgo. */
-function SimuladorClima({ cod, nombre, aguaObservada }: { cod: string; nombre: string; aguaObservada: number | null }) {
+/** Lo que el modelo de cada enfermedad hace con el clima, medido con el simulador de la API. */
+const RESPUESTA: Record<Enfermedad, string> = {
+  dengue: 'El pronóstico se apoya sobre todo en los casos y brotes recientes; el clima solo empuja un poco hacia arriba o hacia abajo.',
+  leptospirosis: 'El pronóstico se apoya sobre todo en los casos y brotes recientes. Del clima, más lluvia y más calor suben un poco el riesgo, y más agua estancada lo baja: así lo aprendió el modelo de los datos. Por eso «Inundación» puede dar menos riesgo que «Lluvias fuertes».',
+}
+
+/** Cambia el clima de la provincia y la API recalcula el riesgo con el modelo de la enfermedad elegida. */
+function SimuladorClima({ enfermedad, cod, nombre, aguaObservada }: { enfermedad: Enfermedad; cod: string; nombre: string; aguaObservada: number | null }) {
   const [esc, setEsc] = useState<Escenario>(PRESETS[0].esc)
   const [resultado, setResultado] = useState<{ clave: string; sim?: Simulacion; error?: Error } | null>(null)
-  const clave = `${cod}|${esc.lluvia}|${esc.agua}|${esc.temperatura}|${esc.humedad}`
+  const clave = `${enfermedad}|${cod}|${esc.lluvia}|${esc.agua}|${esc.temperatura}|${esc.humedad}`
 
   useEffect(() => {
     let vigente = true
     const reloj = setTimeout(() => {
-      const q = new URLSearchParams({ enfermedad: 'dengue', provincia: cod, factor_lluvia: String(esc.lluvia), delta_temperatura: String(esc.temperatura), delta_humedad: String(esc.humedad) })
+      const q = new URLSearchParams({ enfermedad, provincia: cod, factor_lluvia: String(esc.lluvia), delta_temperatura: String(esc.temperatura), delta_humedad: String(esc.humedad) })
       if (esc.agua != null) q.set('agua_pct', String(esc.agua))
       pedirJson<Simulacion>(`/api/simulador?${q}`).then(
         sim => { if (vigente) setResultado({ clave, sim }) },
         error => { if (vigente) setResultado({ clave, error }) })
     }, 250)
     return () => { vigente = false; clearTimeout(reloj) }
-  }, [clave, cod, esc])
+  }, [clave, cod, enfermedad, esc])
 
   const signo = (v: number, unidad: string, decimales = 0) => v === 0 ? 'Real' : `${v > 0 ? '+' : '−'}${numero(Math.abs(v), decimales)} ${unidad}`
   return (
     <Panel presets={PRESETS} preset={PRESETS.find(p => igual(p.esc, esc))} alElegir={setEsc} nombre={nombre}
       real={resultado?.sim?.observado} simulado={resultado?.sim?.simulado} calculando={resultado?.clave !== clave} error={resultado?.error}
-      pregunta="¿Por qué el clima mueve pocos puntos?"
-      respuesta="El pronóstico se apoya sobre todo en los casos y brotes recientes; el clima solo empuja un poco hacia arriba o hacia abajo."
+      pregunta="¿Por qué el clima mueve pocos puntos?" respuesta={RESPUESTA[enfermedad]}
       controles={[
         { etiqueta: 'Lluvia (últimas 5 semanas)', valor: esc.lluvia, min: 0, max: 5, paso: 0.1, formato: v => v === 1 ? 'Real' : `× ${numero(v, 1)}`, alCambiar: v => setEsc(e => ({ ...e, lluvia: v })) },
         { etiqueta: 'Agua estancada', valor: esc.agua ?? aguaObservada ?? 0, min: 0, max: 30, paso: 0.5, formato: v => esc.agua == null ? `${numero(v, 1)} % · Real` : `${numero(v, 1)} %`, alCambiar: v => setEsc(e => ({ ...e, agua: v })) },
         { etiqueta: 'Temperatura', valor: esc.temperatura, min: -5, max: 5, paso: 0.5, formato: v => signo(v, '°C', 1), alCambiar: v => setEsc(e => ({ ...e, temperatura: v })) },
         { etiqueta: 'Humedad', valor: esc.humedad, min: -25, max: 25, paso: 1, formato: v => signo(v, 'puntos'), alCambiar: v => setEsc(e => ({ ...e, humedad: v })) },
-      ]} />
-  )
-}
-
-/** Leptospirosis: su modelo no usa el clima, así que lo que cambia son los casos y el tiempo desde el último brote. */
-function SimuladorCasos({ cod, nombre }: { cod: string; nombre: string }) {
-  const explicacion = useConsulta<Explicacion>(`/api/explicacion?enfermedad=leptospirosis&provincia=${cod}`)
-  const e = explicacion.datos
-  const reales = e ? casosReales(e) : { casos: 0, casosAntes: 0, semanasSinBrote: 52 }
-  const [cambios, setCambios] = useState<Partial<EscenarioCasos>>({})
-  const esc = { ...reales, ...cambios }
-  const presets: Preset<Partial<EscenarioCasos>>[] = [
-    { valor: 'real', texto: 'Casos reales', esc: {}, detalle: 'Los casos que notificó el MSP' },
-    { valor: 'mas', texto: 'Más casos', esc: { casos: 20, casosAntes: 20 }, detalle: '20 casos esta semana y 20 la semana pasada' },
-    { valor: 'sin', texto: 'Sin casos', esc: { casos: 0, casosAntes: 0 }, detalle: 'Dos semanas seguidas sin ningún caso' },
-    { valor: 'brote', texto: 'Brote reciente', esc: { semanasSinBrote: 1 }, detalle: 'Un brote la semana pasada, con los mismos casos' },
-    { valor: 'calma', texto: 'Un año sin brotes', esc: { semanasSinBrote: 52 }, detalle: 'Un año o más sin ningún brote, con los mismos casos' },
-  ]
-  const mismo = (a: EscenarioCasos, b: EscenarioCasos) => a.casos === b.casos && a.casosAntes === b.casosAntes && a.semanasSinBrote === b.semanasSinBrote
-  // Dos escenarios pueden dar los mismos valores (una provincia que ya tiene 0 casos): manda el que se tocó
-  const [tocado, setTocado] = useState('real')
-  const coinciden = presets.filter(p => mismo({ ...reales, ...p.esc }, esc))
-  const preset = coinciden.find(p => p.valor === tocado) ?? coinciden[0]
-  const mover = (campo: keyof EscenarioCasos) => (v: number) => setCambios(c => ({ ...c, [campo]: v }))
-  const casos = (real: number) => (v: number) => v === real ? `${numero(v)} · Real` : numero(v)
-
-  return (
-    <Panel presets={presets} preset={preset} nombre={nombre}
-      alElegir={x => { setCambios(x); setTocado(presets.find(p => p.esc === x)?.valor ?? 'real') }}
-      real={e} simulado={e && simularCasos(e, esc)} error={explicacion.error}
-      pregunta="¿Por qué aquí no se mueve el clima?"
-      respuesta="El modelo de leptospirosis se guía solo por los casos recientes y por el tiempo desde el último brote; la lluvia y la temperatura no cambian su pronóstico."
-      controles={[
-        { etiqueta: 'Casos de la semana', valor: esc.casos, min: 0, max: Math.max(40, reales.casos), paso: 1, formato: casos(reales.casos), alCambiar: mover('casos') },
-        { etiqueta: 'Casos de la semana pasada', valor: esc.casosAntes, min: 0, max: Math.max(40, reales.casosAntes), paso: 1, formato: casos(reales.casosAntes), alCambiar: mover('casosAntes') },
-        { etiqueta: 'Semanas desde el último brote', valor: esc.semanasSinBrote, min: 1, max: 52, paso: 1, formato: v => `${v === 52 ? '52 o más' : v}${v === reales.semanasSinBrote ? ' · Real' : ''}`, alCambiar: mover('semanasSinBrote') },
       ]} />
   )
 }
@@ -241,11 +209,8 @@ export default function Escenarios() {
     <div className="grid grid-cols-12 gap-4 2xl:gap-5">
       <div className="col-span-12"><SelectorProvincia /></div>
       {provincia && (
-        <Tarjeta className="col-span-12" titulo={enfermedad === 'dengue' ? '¿Y si cambia el clima?' : '¿Y si cambian los casos?'}
-          subtitulo="Elige un escenario o mueve cada variable.">
-          {enfermedad === 'dengue'
-            ? <SimuladorClima key={provincia} cod={provincia} nombre={nombre} aguaObservada={r?.agua_estancada_pct ?? null} />
-            : <SimuladorCasos key={provincia} cod={provincia} nombre={nombre} />}
+        <Tarjeta className="col-span-12" titulo="¿Y si cambia el clima?" subtitulo="Elige un escenario o mueve cada variable.">
+          <SimuladorClima key={`${enfermedad}-${provincia}`} enfermedad={enfermedad} cod={provincia} nombre={nombre} aguaObservada={r?.agua_estancada_pct ?? null} />
         </Tarjeta>
       )}
       {provincia && <Redaccion cod={provincia} className="col-span-12" />}

@@ -232,7 +232,7 @@ function Fuentes({ cod, serie }: { cod: string; serie: PuntoSerieCompleto[] | un
         )}
         {propia && (
           <Detalle resumen="¿Cuánto pesa cada fuente?">
-            El modelo pesa sobre todo los casos y brotes recientes; el clima mueve poco el dengue y nada la leptospirosis.
+            El modelo pesa sobre todo los casos y brotes recientes; el clima mueve unos pocos puntos el riesgo de las dos enfermedades.
           </Detalle>
         )}
       </Tarjeta>

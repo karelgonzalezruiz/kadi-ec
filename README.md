@@ -169,7 +169,7 @@ Guarda hasta dónde leyó: lo que llegue con KADI apagado se procesa al encender
 | `GET /api/metricas/curvas?enfermedad=&horizonte=` | Curvas ROC y precisión-recall |
 | `GET /api/explicacion?provincia=` | Cuánto pesa cada variable en el riesgo |
 | `GET /api/explicacion/texto?provincia=` | Lo mismo, redactado |
-| `GET /api/simulador?provincia=&factor_lluvia=&agua_pct=&delta_temperatura=&delta_humedad=` | Riesgo con otro clima |
+| `GET /api/simulador?enfermedad=&provincia=&factor_lluvia=&agua_pct=&delta_temperatura=&delta_humedad=` | Riesgo con otro clima |
 | `GET /api/boletin?anio=&semana=` | Boletín semanal en PDF |
 | `POST /api/chat` | Chat: `{"mensajes":[{"rol":"usuario","texto":"¿Qué provincia tiene más riesgo?"}],"contexto":{"enfermedad":"leptospirosis","provincia":"13"}}`. El `contexto` es opcional: si la pregunta no dice la enfermedad, se usa la de las preguntas anteriores, la del contexto o, si no hay ninguna, las dos |
 | `GET /api/alertas` | Historial de alertas |
