@@ -62,3 +62,16 @@ export function casosPorAnio(serie: DetalleProvincia['serie']): { anio: number; 
   }
   return [...anios].map(([anio, casos]) => ({ anio, casos: Math.round(casos) }))
 }
+
+/**
+ * La curva del pronóstico, con cada probabilidad en la semana de la que habla: `pasado` es lo que KADI había dicho con
+ * `horizonte` semanas de anticipación para cada una de las últimas semanas, hasta la última con datos; `futuro`, lo que
+ * dice hoy a 2, 3 y 4 semanas.
+ */
+export function curvaPronostico({ serie, probabilidades }: DetalleProvincia, horizonte: number, semanas = 20) {
+  const dichas = serie.map(p => p.probabilidad).filter(p => p !== null)
+  return {
+    pasado: dichas.slice(0, dichas.length - horizonte).slice(-semanas),
+    futuro: probabilidades.flatMap(p => p.probabilidad === null ? [] : [{ horizonte: p.horizonte, probabilidad: p.probabilidad }]),
+  }
+}

@@ -23,7 +23,7 @@ const [dengue, leptospirosis, provincias, estado, metricas, pesos] = await Promi
 // Igual que deLaApi en src/datos/api.ts: la provincia con más riesgo de dengue, que la landing usa de ejemplo.
 const top = dengue[0]
 const serie = (await pedir(`/api/series?enfermedad=dengue&horizonte=${top.horizonte}&provincia=${top.cod_provincia}&desde=2020-01`))
-  .map(({ inicio, casos, umbral }) => ({ inicio, casos, umbral }))
+  .map(({ inicio, casos, umbral, probabilidad }) => ({ inicio, casos, umbral, probabilidad }))
 const probabilidades = []
 for (const horizonte of [2, 3, 4]) {
   const lista = await pedir(`/api/riesgo?enfermedad=dengue&horizonte=${horizonte}`)

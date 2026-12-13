@@ -42,7 +42,7 @@ async function deLaApi(pedir: typeof fetch, senal: AbortSignal): Promise<Copia> 
   const detalle: DetalleProvincia = {
     cod_provincia: top.cod_provincia,
     provincia: top.provincia,
-    serie: serie.map(({ inicio, casos, umbral }) => ({ inicio, casos, umbral })),
+    serie: serie.map(({ inicio, casos, umbral, probabilidad }) => ({ inicio, casos, umbral, probabilidad })),
     probabilidades: HORIZONTES.map((horizonte, i) => ({
       horizonte,
       probabilidad: porHorizonte[i].find(f => f.cod_provincia === top.cod_provincia)?.probabilidad ?? null,

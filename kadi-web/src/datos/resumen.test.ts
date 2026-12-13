@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { avisoAtraso, casosPorAnio, resumenSemana, temasDelModelo, ultimaSemana } from './resumen'
+import { avisoAtraso, casosPorAnio, curvaPronostico, resumenSemana, temasDelModelo, ultimaSemana } from './resumen'
 import type { Nivel, RiesgoProvincia } from './tipos'
 
 function fila(ranking: number, nivel: Nivel, anio = 2026, semana = 48, horizonte = 3): RiesgoProvincia {
@@ -61,8 +61,18 @@ describe('qué pesa en el pronóstico', () => {
 
 describe('historial por año', () => {
   it('cada semana cuenta en su año epidemiológico, aunque empiece en el anterior', () => {
-    const semana = (inicio: string, casos: number) => ({ inicio, casos, umbral: 5 })
+    const semana = (inicio: string, casos: number) => ({ inicio, casos, umbral: 5, probabilidad: null })
     expect(casosPorAnio([semana('2019-12-29', 10), semana('2020-12-27', 30.4), semana('2021-01-03', 7)]))
       .toEqual([{ anio: 2020, casos: 40 }, { anio: 2021, casos: 7 }])
+  })
+})
+
+describe('curva del pronóstico', () => {
+  it('pone cada probabilidad en la semana de la que habla: las últimas tres ya son futuro', () => {
+    const serie = [null, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6].map(probabilidad => ({ inicio: '2026-01-04', casos: 1, umbral: 5, probabilidad }))
+    const c = curvaPronostico({ cod_provincia: '09', provincia: 'Guayas', serie,
+      probabilidades: [{ horizonte: 2, probabilidad: 0.7 }, { horizonte: 3, probabilidad: 0.6 }, { horizonte: 4, probabilidad: null }] }, 3, 2)
+    expect(c.pasado).toEqual([0.2, 0.3])
+    expect(c.futuro).toEqual([{ horizonte: 2, probabilidad: 0.7 }, { horizonte: 3, probabilidad: 0.6 }])
   })
 })

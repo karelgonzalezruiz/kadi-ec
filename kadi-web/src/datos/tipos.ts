@@ -56,7 +56,7 @@ export interface DetalleProvincia {
   cod_provincia: string
   provincia: string
   /** Todas las semanas desde 2020 */
-  serie: Pick<PuntoSerie, 'inicio' | 'casos' | 'umbral'>[]
+  serie: Pick<PuntoSerie, 'inicio' | 'casos' | 'umbral' | 'probabilidad'>[]
   probabilidades: { horizonte: number; probabilidad: number | null }[]
 }
 
