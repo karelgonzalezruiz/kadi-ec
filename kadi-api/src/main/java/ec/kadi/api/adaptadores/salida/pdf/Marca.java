@@ -6,7 +6,17 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBoolean;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSFloat;
+import org.apache.pdfbox.cos.COSInteger;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.common.function.PDFunctionType3;
+import org.apache.pdfbox.pdmodel.graphics.color.PDDeviceRGB;
+import org.apache.pdfbox.pdmodel.graphics.shading.PDShading;
+import org.apache.pdfbox.pdmodel.graphics.shading.PDShadingType2;
 
 /**
  * Logotipo e isotipo de KADI en vectores, con los trazos de {@code docs/brand/kadi-logo-*.svg}.
@@ -29,6 +39,9 @@ final class Marca {
             "M464,0 H488 C515.61,0 538,22.39 538,50 C538,77.61 515.61,100 488,100 H464 V84 H488 "
                     + "C506.78,84 522,68.78 522,50 C522,31.22 506.78,16 488,16 H464 Z",
             "M566,0 H582 V100 H566 Z");
+
+    /** Solo la palabra KADI, para donde la K ya aparece cerca. */
+    static final Marca LETRAS = new Marca(LOGO.trazos.subList(3, LOGO.trazos.size()).toArray(String[]::new));
 
     /** Isotipo: la K tumbada. */
     static final Marca ISOTIPO = new Marca(
@@ -66,32 +79,94 @@ final class Marca {
 
     /** Dibuja la marca con su esquina inferior izquierda en (x, y) y la altura indicada. */
     void dibujar(PDPageContentStream cs, float x, float y, float alto, Color color) throws IOException {
-        double escala = alto / (yMax - yMin);
         cs.setNonStrokingColor(color);
         for (String d : trazos) {
-            List<IOException> errores = new ArrayList<>();
-            recorrer(d, null, (comando, puntos) -> {
-                try {
-                    float[] p = new float[puntos.length];
-                    for (int i = 0; i < puntos.length; i += 2) {
-                        p[i] = (float) (x + (puntos[i] - xMin) * escala);
-                        // en SVG el eje y crece hacia abajo
-                        p[i + 1] = (float) (y + (yMax - puntos[i + 1]) * escala);
-                    }
-                    switch (comando) {
-                        case 'M' -> cs.moveTo(p[0], p[1]);
-                        case 'L' -> cs.lineTo(p[0], p[1]);
-                        case 'C' -> cs.curveTo(p[0], p[1], p[2], p[3], p[4], p[5]);
-                        default -> cs.closePath();
-                    }
-                } catch (IOException e) {
-                    errores.add(e);
-                }
-            });
-            if (!errores.isEmpty()) {
-                throw errores.get(0);
-            }
+            trazar(cs, d, x, y, alto / (yMax - yMin));
             cs.fillEvenOdd();
+        }
+    }
+
+    /**
+     * Igual que {@link #dibujar}, con el brillo metálico de la web: blanco arriba a la izquierda y gris abajo a la
+     * derecha (el mismo degradado de {@code IsotipoMetal} en kadi-web).
+     */
+    void dibujarMetal(PDPageContentStream cs, float x, float y, float alto) throws IOException {
+        double escala = alto / (yMax - yMin);
+        cs.saveGraphicsState();
+        for (String d : trazos) {
+            trazar(cs, d, x, y, escala);
+        }
+        cs.clip();
+        cs.shadingFill(metal((float) (x - xMin * escala), (float) (y + yMax * escala),
+                (float) (x + (120 - xMin) * escala), (float) (y + (yMax - 80) * escala)));
+        cs.restoreGraphicsState();
+    }
+
+    private static PDShading metal(float x0, float y0, float x1, float y1) {
+        COSArray tramos = new COSArray();
+        tramos.add(tramo(1f, 0xDA / 255f));
+        tramos.add(tramo(0xDA / 255f, 0x6E / 255f));
+        COSDictionary f = new COSDictionary();
+        f.setInt(COSName.FUNCTION_TYPE, 3);
+        f.setItem(COSName.DOMAIN, numeros(0, 1));
+        f.setItem(COSName.FUNCTIONS, tramos);
+        f.setItem(COSName.BOUNDS, numeros(0.5f));
+        f.setItem(COSName.ENCODE, numeros(0, 1, 0, 1));
+
+        PDShadingType2 s = new PDShadingType2(new COSDictionary());
+        s.setShadingType(PDShading.SHADING_TYPE2);
+        s.setColorSpace(PDDeviceRGB.INSTANCE);
+        s.setCoords(numeros(x0, y0, x1, y1));
+        s.setFunction(new PDFunctionType3(f));
+        COSArray extender = new COSArray();
+        extender.add(COSBoolean.TRUE);
+        extender.add(COSBoolean.TRUE);
+        s.setExtend(extender);
+        return s;
+    }
+
+    /** Paso lineal de un gris a otro. */
+    private static COSDictionary tramo(float desde, float hasta) {
+        COSDictionary f = new COSDictionary();
+        f.setInt(COSName.FUNCTION_TYPE, 2);
+        f.setItem(COSName.DOMAIN, numeros(0, 1));
+        f.setItem(COSName.C0, numeros(desde, desde, desde));
+        f.setItem(COSName.C1, numeros(hasta, hasta, hasta));
+        f.setItem(COSName.N, COSInteger.ONE);
+        return f;
+    }
+
+    private static COSArray numeros(float... valores) {
+        COSArray a = new COSArray();
+        for (float v : valores) {
+            a.add(new COSFloat(v));
+        }
+        return a;
+    }
+
+    /** Agrega un trazo al camino actual, sin pintarlo. */
+    private void trazar(PDPageContentStream cs, String d, float x, float y, double escala) throws IOException {
+        List<IOException> errores = new ArrayList<>();
+        recorrer(d, null, (comando, puntos) -> {
+            try {
+                float[] p = new float[puntos.length];
+                for (int i = 0; i < puntos.length; i += 2) {
+                    p[i] = (float) (x + (puntos[i] - xMin) * escala);
+                    // en SVG el eje y crece hacia abajo
+                    p[i + 1] = (float) (y + (yMax - puntos[i + 1]) * escala);
+                }
+                switch (comando) {
+                    case 'M' -> cs.moveTo(p[0], p[1]);
+                    case 'L' -> cs.lineTo(p[0], p[1]);
+                    case 'C' -> cs.curveTo(p[0], p[1], p[2], p[3], p[4], p[5]);
+                    default -> cs.closePath();
+                }
+            } catch (IOException e) {
+                errores.add(e);
+            }
+        });
+        if (!errores.isEmpty()) {
+            throw errores.get(0);
         }
     }
 

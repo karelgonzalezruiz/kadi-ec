@@ -1,9 +1,11 @@
 import { motion } from 'motion/react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useId } from 'react'
+import { IconoPdf } from '../componentes/marca/IconoPdf'
 import { Encabezado, Seccion } from '../componentes/Seccion'
 import { useDatosLanding } from '../datos/api'
-import { porcentaje } from '../datos/formato'
-import type { RiesgoProvincia } from '../datos/tipos'
+import { numero, porcentaje } from '../datos/formato'
+import { casosPorAnio, curvaPronostico, temasDelModelo } from '../datos/resumen'
+import type { DetalleProvincia, PesoVariable, RiesgoProvincia } from '../datos/tipos'
 import { COLOR_NIVEL } from '../dashboard/graficos/util'
 
 const TEXTO = '#FFFFFF'
@@ -34,28 +36,52 @@ function Lienzo({ children, vista = '0 0 400 200' }: { children: ReactNode; vist
   return <svg viewBox={vista} className="absolute inset-0 h-full w-full" aria-hidden>{children}</svg>
 }
 
-function Pronostico({ top }: { top?: RiesgoProvincia }) {
-  // Forma ilustrativa: semanas pasadas (línea continua) y pronóstico (punteada, en la zona sombreada).
-  const pasado = 'M40,152 C120,150 160,118 220,128 C280,138 320,108 380,112 C440,116 490,98 560,92'
-  const futuro = 'M560,92 C620,88 670,70 720,46'
+/**
+ * Pronóstico de la provincia con más riesgo: la línea continua es lo que KADI había dicho para cada semana pasada y la
+ * punteada, en la zona sombreada, lo que dice hoy a 2, 3 y 4 semanas.
+ */
+function Pronostico({ top, detalle }: { top?: RiesgoProvincia; detalle?: DetalleProvincia }) {
+  if (!top || !detalle) return null
+  const { pasado, futuro } = curvaPronostico(detalle, top.horizonte)
+  const color = COLOR_NIVEL[top.nivel]
+  const [IZQ, DER] = [72, 776]
+  const paso = (DER - IZQ) / (pasado.length - 1 + Math.max(...futuro.map(f => f.horizonte)))
+  const hoy = IZQ + (pasado.length - 1) * paso
+  const y = (p: number) => 160 - p * 108
+  const linea = pasado.map((p, i) => `${IZQ + i * paso},${y(p)}`)
+  const puntos = futuro.map(f => ({ ...f, x: hoy + f.horizonte * paso, y: y(f.probabilidad) }))
+  const principal = puntos.find(f => f.horizonte === top.horizonte)
+  const ancho = top.provincia.length * 8.4 + 70
   return (
     <Lienzo vista="0 0 820 200">
-      <rect x="560" y="20" width="220" height="160" fill="rgb(255 255 255 / 0.035)" />
-      <line x1="560" y1="20" x2="560" y2="180" stroke={TENUE} strokeDasharray="2 4" />
-      {[60, 100, 140].map(y => <line key={y} x1="40" x2="780" y1={y} y2={y} stroke={MUY_TENUE} />)}
-      <path d={pasado} fill="none" stroke={TEXTO} strokeWidth="1.6" />
-      <path d={futuro} fill="none" stroke={top ? COLOR_NIVEL[top.nivel] : TEXTO} strokeWidth="1.6" strokeDasharray="4 4"
-        className="transition-[stroke-dashoffset] duration-[1.2s] group-hover:[stroke-dashoffset:-24]" />
-      <circle cx="720" cy="46" r="4.5" fill={top ? COLOR_NIVEL[top.nivel] : TEXTO} />
-      <circle cx="720" cy="46" r="9" fill="none" stroke={top ? COLOR_NIVEL[top.nivel] : TEXTO} opacity=".35"
-        className="animate-[late_2.6s_ease-in-out_infinite]" />
-      {top && (
-        <g transform={`translate(${704 - (top.provincia.length * 8.4 + 70)},6)`}>
-          <rect width={top.provincia.length * 8.4 + 70} height="30" rx="15" fill={TEXTO} />
-          <text x={(top.provincia.length * 8.4 + 70) / 2} y="20" textAnchor="middle" fontSize="15" fontWeight="500" fill="#000000" style={SANS}>
-            {top.provincia} {porcentaje(top.probabilidad)}
-          </text>
+      <rect x={hoy} y="20" width={DER - hoy + 14} height="140" fill="rgb(255 255 255 / 0.035)" />
+      <line x1={hoy} y1="20" x2={hoy} y2="160" stroke={TENUE} strokeDasharray="2 4" />
+      {[0, 0.5, 1].map(p => (
+        <g key={p}>
+          <line x1={IZQ} x2={DER + 14} y1={y(p)} y2={y(p)} stroke={MUY_TENUE} />
+          <text x={IZQ - 12} y={y(p) + 4.5} textAnchor="end" fontSize="13" fill={MEDIO} style={SANS} className="max-sm:hidden">{p * 100} %</text>
         </g>
+      ))}
+      <polyline points={linea.join(' ')} fill="none" stroke={TEXTO} strokeWidth="1.8" strokeLinejoin="round" />
+      <polyline points={[linea.at(-1), ...puntos.map(p => `${p.x},${p.y}`)].join(' ')} fill="none" stroke={color} strokeWidth="1.8" strokeDasharray="4 4"
+        className="transition-[stroke-dashoffset] duration-[1.2s] group-hover:[stroke-dashoffset:-24]" />
+      {puntos.map(p => (
+        <g key={p.horizonte}>
+          <circle cx={p.x} cy={p.y} r={p === principal ? 4.5 : 3} fill={color} />
+          <text x={p.x} y="180" textAnchor="middle" fontSize="13" fill={MEDIO} style={SANS} className="max-sm:hidden">{p.horizonte}</text>
+        </g>
+      ))}
+      <text x={hoy - 4} y="180" textAnchor="middle" fontSize="13" fill={MEDIO} style={SANS} className="max-sm:hidden">Semanas</text>
+      {principal && (
+        <>
+          <circle cx={principal.x} cy={principal.y} r="9" fill="none" stroke={color} opacity=".35" className="animate-[late_2.6s_ease-in-out_infinite]" />
+          <g transform={`translate(${Math.min(principal.x - ancho / 2, 812 - ancho)},${Math.max(6, principal.y - 48)})`}>
+            <rect width={ancho} height="30" rx="15" fill={TEXTO} />
+            <text x={ancho / 2} y="20" textAnchor="middle" fontSize="15" fontWeight="500" fill="#000000" style={SANS}>
+              {top.provincia} {porcentaje(top.probabilidad)}
+            </text>
+          </g>
+        </>
       )}
     </Lienzo>
   )
@@ -77,20 +103,21 @@ function Ranking({ filas }: { filas: RiesgoProvincia[] }) {
   )
 }
 
-function PorQue() {
-  const aportes = [['Casos recientes', 0.42], ['Semanas desde el brote', 0.28], ['Provincias vecinas', 0.18], ['Lluvia acumulada', 0.12], ['Humedad', -0.08]] as const
+/** Qué parte del pronóstico de dengue depende de cada tema, según los coeficientes del modelo. */
+function PorQue({ pesos }: { pesos?: PesoVariable[] }) {
+  if (!pesos) return null
+  const temas = temasDelModelo(pesos)
   return (
     <Lienzo>
-      <line x1="200" x2="200" y1="24" y2="184" stroke={TENUE} />
-      {aportes.map(([nombre, peso], i) => {
-        const largo = Math.abs(peso) * 300
+      {temas.map(({ nombre, peso }, i) => {
+        const largo = (peso / temas[0].peso) * 150
         return (
-          <g key={nombre} transform={`translate(0,${38 + i * 30})`}>
-            <text x={peso > 0 ? 192 : 208} y="15" textAnchor={peso > 0 ? 'end' : 'start'} fontSize="13" fill={MEDIO} style={SANS}>
-              {nombre}
-            </text>
-            <rect x={peso > 0 ? 200 : 200 - largo} y="8" width={largo} height="6" fill={peso > 0 ? TEXTO : TENUE}
-              className="origin-[200px_11px] scale-x-[0.65] transition-transform duration-700 group-hover:scale-x-100" />
+          <g key={nombre} transform={`translate(0,${28 + i * 31})`}>
+            <text x="40" y="14" fontSize="14" fill={TEXTO} style={SANS}>{nombre}</text>
+            <rect x="172" y="6" width="150" height="7" rx="1" fill="rgb(255 255 255 / 0.06)" />
+            <rect x="172" y="6" width={largo} height="7" rx="1" fill={`rgb(255 255 255 / ${1 - i * 0.16})`}
+              className="origin-[172px_0] group-hover:animate-[crece-x_0.8s_var(--ease-salida)_both]" style={{ animationDelay: `${i * 80}ms` }} />
+            <text x="366" y="14" textAnchor="end" fontSize="14" fill={TEXTO} style={SANS}>{Math.round(peso * 100)} %</text>
           </g>
         )
       })}
@@ -145,24 +172,47 @@ function Alertas({ top }: { top: RiesgoProvincia[] }) {
   )
 }
 
-function Boletin() {
+/** Casos de dengue de la provincia con más riesgo, año por año; en rojo, el año en curso. */
+function Historial({ detalle, semana }: { detalle?: DetalleProvincia; semana?: number }) {
+  const id = useId()
+  const anios = detalle ? casosPorAnio(detalle.serie) : []
+  if (!detalle || anios.length < 2) return null
+  const [PISO, ALTO, HUECO] = [168, 92, 8]
+  const ancho = (320 - HUECO * (anios.length - 1)) / anios.length
+  const max = Math.max(1, ...anios.map(a => a.casos))
   return (
     <Lienzo>
-      <g className="transition-transform duration-500 group-hover:-translate-y-1.5">
-        <rect x="140" y="22" width="120" height="160" rx="2" fill="#1C1C1C" stroke={TENUE} />
-        <rect x="152" y="34" width="56" height="6" fill={TEXTO} />
-        <rect x="152" y="46" width="84" height="3" fill={TENUE} />
-        {Array.from({ length: 42 }, (_, i) => (
-          <circle key={i} cx={160 + (i % 7) * 12} cy={66 + Math.floor(i / 7) * 10} r="2.6"
-            fill={[10, 11, 17, 18, 24].includes(i) ? 'var(--color-riesgo-alto)' : [3, 4, 9, 16, 23, 25, 31].includes(i) ? 'var(--color-riesgo-medio)' : 'var(--color-riesgo-bajo)'} />
-        ))}
-        {[136, 146, 156, 166].map(y => <rect key={y} x="152" y={y} width={y === 166 ? 60 : 96} height="3" fill={MUY_TENUE} />)}
-      </g>
-      <g transform="translate(236,150)">
-        <rect width="40" height="18" rx="2" fill={TEXTO} />
-        <text x="20" y="13" textAnchor="middle" fontSize="10" fontWeight="600" fill="#000000" style={SANS}>PDF</text>
-      </g>
+      <defs>
+        <linearGradient id={id} x1="0" x2="0" y1={PISO - ALTO} y2={PISO} gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#FFFFFF" /><stop offset="1" stopColor="#6E6E6E" />
+        </linearGradient>
+      </defs>
+      <text x="40" y="34" fontSize="15" fill={TEXTO} style={SANS}>Dengue en {detalle.provincia}</text>
+      {semana && <text x="360" y="34" textAnchor="end" fontSize="12.5" fill={MEDIO} style={SANS}>Hasta la semana {semana}</text>}
+      {anios.map((a, i) => {
+        const x = 40 + i * (ancho + HUECO)
+        const alto = (a.casos / max) * ALTO
+        const actual = i === anios.length - 1
+        const retraso = { animationDelay: `${i * 70}ms` }
+        return (
+          <g key={a.anio}>
+            <rect x={x} y={PISO - alto} width={ancho} height={alto} rx="1.5" fill={actual ? 'var(--color-riesgo-alto)' : `url(#${id})`}
+              className="origin-[0_168px] group-hover:animate-[crece-y_0.8s_var(--ease-salida)_both]" style={retraso} />
+            <text x={x + ancho / 2} y={PISO - alto - 6} textAnchor="middle" fontSize="11.5" fill={actual ? TEXTO : MEDIO}
+              className="group-hover:animate-[aparece-cifra_0.8s_ease-out_both]" style={{ ...SANS, ...retraso }}>{numero(a.casos)}</text>
+            <text x={x + ancho / 2} y={PISO + 17} textAnchor="middle" fontSize="11.5" fill={actual ? TEXTO : MEDIO} style={SANS}>{a.anio}</text>
+          </g>
+        )
+      })}
     </Lienzo>
+  )
+}
+
+function Boletin() {
+  return (
+    <div className="absolute inset-0 grid place-items-center">
+      <IconoPdf className="h-[78%] transition-transform duration-500 ease-salida group-hover:-translate-y-1.5" />
+    </div>
   )
 }
 
@@ -183,24 +233,25 @@ export function Telegram({ top }: { top?: RiesgoProvincia }) {
   )
 }
 
-/** Las ocho capacidades del sistema, cada una con una maqueta pequeña que se mueve al pasar el mouse. */
+/** Las nueve capacidades del sistema, cada una con una maqueta pequeña que se mueve al pasar el mouse. */
 export function QueHace() {
   const datos = useDatosLanding()
   const top = datos ? [...datos.riesgo.dengue].sort((a, b) => a.ranking - b.ranking) : []
   const tarjetas = [
-    { titulo: 'Pronóstico a 2, 3 y 4 semanas', texto: 'Probabilidad de brote para cada provincia, con tiempo para fumigar, abastecer y avisar.', ancha: true, maqueta: <Pronostico top={top[0]} /> },
+    { titulo: 'Pronóstico a 2, 3 y 4 semanas', texto: 'Probabilidad de brote para cada provincia, con tiempo para fumigar, abastecer y avisar.', ancha: true, maqueta: <Pronostico top={top[0]} detalle={datos?.detalle} /> },
     { titulo: 'Ranking de intervención', texto: 'Las 24 provincias ordenadas por riesgo, para decidir dónde ir primero.', maqueta: <Ranking filas={top.slice(0, 3)} /> },
-    { titulo: 'Por qué ese riesgo', texto: 'Qué variables empujan cada pronóstico hacia arriba o hacia abajo.', maqueta: <PorQue /> },
+    { titulo: 'Por qué ese riesgo', texto: 'Cuánto pesa cada dato en el pronóstico, y la explicación de cada provincia en el dashboard.', maqueta: <PorQue pesos={datos?.pesos} /> },
     { titulo: 'Simulador «¿y si llueve?»', texto: 'Cambia la lluvia o los casos y mira cómo se mueve la probabilidad.', maqueta: <Simulador /> },
     { titulo: 'Chat con IA local', texto: 'Pregunta en español por el riesgo, los casos o las alertas. Responde con los datos, sin salir del equipo.', ancha: true, maqueta: <Chat top={top} /> },
     { titulo: 'Alertas en vivo', texto: 'Cada semana nueva entra por Kafka y las alertas llegan en segundos.', maqueta: <Alertas top={top} /> },
-    { titulo: 'Boletín semanal en PDF', texto: 'Mapa, ranking y recomendaciones en un documento listo para imprimir o enviar.', ancha: true, maqueta: <Boletin /> },
+    { titulo: 'Boletín semanal en PDF', texto: 'Mapa, ranking y recomendaciones en un documento listo para imprimir o enviar.', maqueta: <Boletin /> },
+    { titulo: 'Historial desde 2020', texto: 'Los casos de cada provincia, año por año, para saber si este va peor que los anteriores.', maqueta: <Historial detalle={datos?.detalle} semana={datos?.riesgo.dengue[0]?.semana} /> },
     { titulo: 'Avisos por Telegram', texto: 'Suscríbete al bot y recibe en el teléfono las alertas de tu provincia.', ancha: true, maqueta: <Telegram top={top[0]} /> },
   ]
   return (
     <Seccion id="que-hace">
       <Encabezado numero="02" nombre="Qué hace">Todo lo que necesita una brigada para llegar antes</Encabezado>
-      <div className="mt-16 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 2xl:gap-5">
+      <div className="mt-16 grid grid-flow-dense grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 2xl:gap-5">
         {tarjetas.map((t, i) => (
           <Tarjeta key={t.titulo} titulo={t.titulo} texto={t.texto} ancha={t.ancha} indice={i}>{t.maqueta}</Tarjeta>
         ))}

@@ -10,6 +10,7 @@ function apiFalsa(cambio: (datos: typeof respaldo) => void = () => {}) {
     const u = new URL(url, 'http://kadi')
     const h = u.searchParams.get('horizonte')
     const cuerpo = u.pathname === '/api/series' ? datos.detalle.serie
+      : u.pathname === '/api/modelos/pesos' ? datos.pesos
       : u.pathname === '/api/riesgo' && h && h !== '3'
       ? datos.riesgo.dengue.map(f => f.cod_provincia === datos.detalle.cod_provincia ? { ...f, probabilidad: Number(h) / 10 } : f)
       : u.pathname === '/api/riesgo'
@@ -38,6 +39,7 @@ describe('datos de la landing', () => {
     expect(d.detalle.probabilidades.map(p => p.horizonte)).toEqual([2, 3, 4])
     expect(d.detalle.probabilidades[0].probabilidad).toBe(0.2)
     expect(d.detalle.probabilidades[2].probabilidad).toBe(0.4)
+    expect(d.pesos.reduce((s, p) => s + p.peso, 0)).toBeCloseTo(1, 5)
   })
 
   it('usa el respaldo si la API tarda más de 3 s', async () => {

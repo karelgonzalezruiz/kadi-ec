@@ -7,6 +7,20 @@ export function registrarLenis(instancia: Lenis | null) {
   lenis = instancia
 }
 
+/** Deja quieta la página (hay una ventana abierta) y devuelve la función que la suelta. El espacio de la barra de
+ *  desplazamiento se conserva para que nada se corra. */
+export function detenerScroll(): () => void {
+  const { style } = document.documentElement
+  style.scrollbarGutter = 'stable'
+  style.overflow = 'hidden'
+  lenis?.stop()
+  return () => {
+    style.overflow = ''
+    style.scrollbarGutter = ''
+    lenis?.start()
+  }
+}
+
 /** El elemento con ese id o, si está oculto (anclas de fases en pantallas medianas), el primer ancestro visible con id. */
 function visibleCon(id: string): HTMLElement | null {
   let el = document.getElementById(id)

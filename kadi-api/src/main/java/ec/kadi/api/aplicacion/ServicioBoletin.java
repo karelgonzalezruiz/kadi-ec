@@ -6,6 +6,7 @@ import ec.kadi.api.dominio.DocumentoPdf;
 import ec.kadi.api.dominio.Enfermedades;
 import ec.kadi.api.dominio.Metrica;
 import ec.kadi.api.dominio.PuntoSerie;
+import ec.kadi.api.dominio.Redaccion;
 import ec.kadi.api.dominio.RiesgoProvincia;
 import ec.kadi.api.dominio.Semana;
 import ec.kadi.api.dominio.TextoBoletin;
@@ -13,9 +14,11 @@ import ec.kadi.api.dominio.puertos.entrada.ConsultarVigilancia;
 import ec.kadi.api.dominio.puertos.entrada.GenerarBoletin;
 import ec.kadi.api.dominio.puertos.salida.GeneradorPdf;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
@@ -25,16 +28,25 @@ import reactor.core.scheduler.Schedulers;
  * provincias, la serie nacional (para el gráfico y las comparaciones con la semana anterior y
  * con el año pasado), la confiabilidad del pronóstico y un análisis redactado y verificado por el
  * modelo de lenguaje.
+ *
+ * <p>Redactar es lo único que tarda (varios segundos por enfermedad), así que cada análisis se guarda
+ * en memoria con sus hechos como clave: si los datos no cambian, el boletín sale al instante; si
+ * cambian (semana nueva, gaceta corregida, modelo reentrenado), cambian los hechos y se redacta otra vez.
  */
 public final class ServicioBoletin implements GenerarBoletin {
 
     static final int SEMANAS_EN_GRAFICO = 12;
+    private static final int MAXIMO_EN_MEMORIA = 200;
+    private static final Duration SIEMPRE = Duration.ofDays(365);
+    /** La plantilla se usa si el modelo falla: se vuelve a intentar pasado este tiempo. */
+    private static final Duration REINTENTO = Duration.ofMinutes(10);
 
     private final ConsultarVigilancia consultas;
     private final Redactor redactor;
     private final GeneradorPdf pdf;
     private final Clock reloj;
     private final int horizonte;
+    private final Map<String, Mono<Redactor.Texto>> analisis = new ConcurrentHashMap<>();
 
     public ServicioBoletin(ConsultarVigilancia consultas, Redactor redactor, GeneradorPdf pdf, Clock reloj, int horizonte) {
         this.consultas = consultas;
@@ -104,11 +116,20 @@ public final class ServicioBoletin implements GenerarBoletin {
                 Boletin.Seccion borrador = new Boletin.Seccion(enfermedad, anio, semana, h, null, null, null, provincias,
                         puntos.subList(Math.max(0, puntos.size() - SEMANAS_EN_GRAFICO), puntos.size()),
                         Comparacion.de(puntos, anio, semana), t.getT2().orElse(null));
-                return redactor.redactar(TextoBoletin.SISTEMA, TextoBoletin.hechos(borrador),
-                                TextoBoletin.plantilla(borrador), TextoBoletin::comparaBien)
+                return analisis(borrador)
                         .map(texto -> borrador.conResumen(texto.texto(), texto.fuente(), texto.modelo()));
             });
         });
+    }
+
+    /** El análisis ya redactado para esos hechos; si dos personas lo piden a la vez, se redacta una sola vez. */
+    private Mono<Redactor.Texto> analisis(Boletin.Seccion borrador) {
+        if (analisis.size() >= MAXIMO_EN_MEMORIA) {
+            analisis.clear();
+        }
+        return analisis.computeIfAbsent(TextoBoletin.hechos(borrador), hechos -> redactor
+                .redactar(TextoBoletin.SISTEMA, hechos, TextoBoletin.plantilla(borrador), TextoBoletin::comparaBien)
+                .cache(t -> Redaccion.OLLAMA.equals(t.fuente()) ? SIEMPRE : REINTENTO, e -> Duration.ZERO, () -> Duration.ZERO));
     }
 
     static String nombre(Boletin b) {

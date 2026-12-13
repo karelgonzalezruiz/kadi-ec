@@ -38,7 +38,7 @@ interface Props {
   hover: string | null
   setHover: (cod: string | null) => void
   seleccion: string | null
-  /** Clic en una provincia (null: volver al país completo) */
+  /** Clic en una provincia (null: quitar la selección) */
   alElegir: (cod: string | null) => void
   alAbrir: (cod: string) => void
   resaltadas: string[]
@@ -48,7 +48,7 @@ interface Props {
 
 /**
  * Mapa real de las 24 provincias: el color dice el nivel y la intensidad la probabilidad. Al pasar el mouse muestra
- * un tooltip de cristal; al hacer clic se acerca a la provincia. Galápagos va en un recuadro arriba a la izquierda.
+ * un tooltip de cristal; al hacer clic la marca y abre su ficha, y un clic fuera la quita. Galápagos va en un recuadro arriba a la izquierda.
  */
 export function MapaEcuador({ geo, riesgo, hover, setHover, seleccion, alElegir, alAbrir, resaltadas, rotuloIslas = true }: Props) {
   const caja = useRef<HTMLDivElement>(null)
@@ -79,19 +79,10 @@ export function MapaEcuador({ geo, riesgo, hover, setHover, seleccion, alElegir,
       const esIsla = f.properties.cod_provincia === GALAPAGOS
       const c = esIsla ? caminoIslas : camino
       const g = f as unknown as GeoPermissibleObjects
-      return { f, esIsla, d: c?.(g) ?? '', limites: c?.bounds(g) ?? [[0, 0], [0, 0]] }
+      return { f, esIsla, d: c?.(g) ?? '', centro: c?.centroid(g) ?? [0, 0] }
     })
     return { formas, recuadro }
   }, [rasgos, ancho, alto])
-
-  // Acercamiento a la provincia elegida (Galápagos ya está ampliada en su recuadro)
-  const zoom = useMemo(() => {
-    const forma = dibujo?.formas.find(x => x.f.properties.cod_provincia === seleccion)
-    if (!forma || forma.esIsla) return { x: 0, y: 0, scale: 1 }
-    const [[x0, y0], [x1, y1]] = forma.limites
-    const k = Math.min(5, 0.55 / Math.max((x1 - x0) / ancho, (y1 - y0) / alto))
-    return { x: ancho / 2 - k * (x0 + x1) / 2, y: alto / 2 - k * (y0 + y1) / 2, scale: k }
-  }, [dibujo, seleccion, ancho, alto])
 
   const mover = (e: PointerEvent) => {
     const r = caja.current?.getBoundingClientRect()
@@ -100,6 +91,11 @@ export function MapaEcuador({ geo, riesgo, hover, setHover, seleccion, alElegir,
 
   const enfocada = hover ? porCod.get(hover) : undefined
   const elegida = seleccion ? porCod.get(seleccion) : undefined
+  // La ficha va abajo, en el lado contrario a la provincia elegida, para no taparla. En un teléfono ocupa todo el
+  // ancho: ahí va arriba o abajo, también al contrario, y sin el detalle de casos.
+  const angosto = ancho < 520
+  const [cx, cy] = dibujo?.formas.find(x => x.f.properties.cod_provincia === seleccion)?.centro ?? [0, 0]
+  const lugarFicha = `${cx > ancho / 2 ? 'left-3' : 'right-3'} ${angosto && cy > alto / 2 ? 'top-3' : 'bottom-3'}`
 
   const pintar = (esIsla: boolean) => dibujo?.formas.filter(x => x.esIsla === esIsla).map(({ f, d }, i) => {
     const cod = f.properties.cod_provincia
@@ -142,11 +138,12 @@ export function MapaEcuador({ geo, riesgo, hover, setHover, seleccion, alElegir,
       {/* Retícula muy tenue, como un mapa náutico */}
       <div aria-hidden className="absolute inset-0 bg-[linear-gradient(rgb(255_255_255/0.035)_1px,transparent_1px),linear-gradient(90deg,rgb(255_255_255/0.035)_1px,transparent_1px)] bg-[size:3rem_3rem] [mask-image:radial-gradient(ellipse_at_60%_50%,#000_30%,transparent_75%)]" />
       {dibujo && (
-        <svg width={ancho} height={alto} className="relative block" role="group" aria-label="Mapa de riesgo por provincia">
-          <motion.g style={{ originX: 0, originY: 0 }} animate={zoom} transition={reducido ? { duration: 0 } : { type: 'spring', duration: 0.9, bounce: 0.1 }}>
+        <svg width={ancho} height={alto} className="relative block" role="group" aria-label="Mapa de riesgo por provincia"
+          onClick={e => { if (seleccion && !(e.target as Element).closest('[role=button]')) alElegir(null) }}>
+          <g>
             {pintar(false)}
             {contorno(false)}
-          </motion.g>
+          </g>
           <g>
             <rect x={dibujo.recuadro.x} y={dibujo.recuadro.y} width={dibujo.recuadro.ancho} height={dibujo.recuadro.alto} rx={12}
               fill="rgb(255 255 255 / 0.025)" stroke="rgb(255 255 255 / 0.1)" />
@@ -163,21 +160,11 @@ export function MapaEcuador({ geo, riesgo, hover, setHover, seleccion, alElegir,
         </svg>
       )}
 
-      {/* Volver al país completo */}
-      <AnimatePresence>
-        {elegida && zoom.scale > 1 && (
-          <motion.button type="button" onClick={() => alElegir(null)} initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }}
-            className="vidrio absolute right-3 top-3 rounded-full px-3.5 py-1.5 text-[0.74rem] text-tinta">
-            Ver todo el país
-          </motion.button>
-        )}
-      </AnimatePresence>
-
       {/* Ficha corta de la provincia elegida */}
       <AnimatePresence>
         {elegida && (
           <motion.div key={elegida.cod_provincia} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }}
-            transition={{ duration: 0.25 }} className="vidrio-denso absolute bottom-3 left-3 w-[18rem] rounded-[1rem] p-4">
+            transition={{ duration: 0.25 }} className={`vidrio-denso absolute w-[18rem] max-w-[calc(100%-1.5rem)] rounded-[1rem] ${angosto ? 'p-3' : 'p-4'} ${lugarFicha}`}>
             <div className="flex items-center justify-between gap-2">
               <p className="truncate text-[0.95rem] font-medium">{elegida.provincia}</p>
               <span className="rounded-full px-2.5 py-0.5 text-[0.74rem]" style={{ color: COLOR_NIVEL[elegida.nivel], background: `${COLOR_NIVEL[elegida.nivel]}1f` }}>
@@ -186,10 +173,10 @@ export function MapaEcuador({ geo, riesgo, hover, setHover, seleccion, alElegir,
             </div>
             <p className="cifra mt-2 text-[1.8rem] leading-none tracking-[-0.04em]">{porcentaje(elegida.probabilidad)}</p>
             <p className="mt-1 text-[0.72rem] text-tinta-3">Probabilidad de brote a {elegida.horizonte} semanas</p>
-            <div className="mt-3 flex gap-4 text-[0.72rem] text-tinta-2">
+            {!angosto && <div className="mt-3 flex gap-4 text-[0.72rem] text-tinta-2">
               <span><span className="cifra text-tinta">{numero(elegida.casos)}</span> casos esta semana</span>
               <span><span className="cifra text-tinta">{numero(elegida.tasa100k, 1)}</span> por 100 mil</span>
-            </div>
+            </div>}
             <button type="button" onClick={() => alAbrir(elegida.cod_provincia)}
               className="mt-3.5 flex w-full items-center justify-center gap-1.5 rounded-full bg-tinta py-2 text-[0.76rem] font-medium text-negro transition-transform hover:-translate-y-px">
               Abrir la ficha de la provincia ↗

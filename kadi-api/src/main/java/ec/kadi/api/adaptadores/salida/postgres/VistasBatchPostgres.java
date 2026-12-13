@@ -319,6 +319,32 @@ public class VistasBatchPostgres implements VistasBatch {
                 .all();
     }
 
+    /** La misma medida que guarda kadi-ml en modelo_elegido, pero con todas las variables y no solo las 10 primeras. */
+    @Override
+    public Flux<ModeloElegido.Importancia> pesos(String enfermedad, int horizonte) {
+        return db.sql("""
+                        WITH desviacion AS (
+                            SELECT x.key AS variable, stddev_samp(x.value::float8) AS sd
+                            FROM variables_semana v, json_each_text(v.valores::json) x
+                            WHERE v.enfermedad = :e
+                            GROUP BY x.key
+                        ), efecto AS (
+                            SELECT c ->> 'nombre' AS variable, abs((c ->> 'coeficiente')::float8) * coalesce(sd, 0) AS valor
+                            FROM modelo_lineal m, json_array_elements(m.definicion::json -> 'variables') c
+                            JOIN desviacion d ON d.variable = c ->> 'nombre'
+                            WHERE m.enfermedad = :e AND m.horizonte = :h
+                        )
+                        SELECT variable, valor / nullif(sum(valor) OVER (), 0) AS peso FROM efecto ORDER BY peso DESC
+                        """)
+                .bind("e", enfermedad)
+                .bind("h", horizonte)
+                .map((row, meta) -> {
+                    Double peso = row.get("peso", Double.class);
+                    return new ModeloElegido.Importancia(row.get("variable", String.class), peso == null ? 0 : peso);
+                })
+                .all();
+    }
+
     @Override
     public Flux<Curvas.Observacion> observaciones(String enfermedad, int horizonte) {
         return db.sql("""

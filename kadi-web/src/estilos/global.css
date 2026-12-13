@@ -109,6 +109,19 @@
     border: 1px solid rgb(255 255 255 / 0.12);
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 24px 60px -20px rgb(0 0 0 / 0.8);
   }
+  /* Cristal líquido de la ventana emergente: deja pasar los colores de atrás, ya difuminados, con luz en los bordes */
+  .cristal-liquido {
+    background:
+      radial-gradient(80% 60% at 12% 0%, rgb(255 255 255 / 0.1), transparent 70%),
+      linear-gradient(160deg, rgb(38 38 38 / 0.62), rgb(14 14 14 / 0.66));
+    backdrop-filter: blur(28px) saturate(170%);
+    -webkit-backdrop-filter: blur(28px) saturate(170%);
+    border: 1px solid rgb(255 255 255 / 0.14);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.28),
+      inset 0 0 40px rgb(255 255 255 / 0.03),
+      0 50px 120px -30px rgb(0 0 0 / 0.9);
+  }
   /* Encendido de izquierda a derecha del logo de puntos */
   .barrido {
     mask-image: linear-gradient(90deg, #000 40%, transparent 60%);
@@ -148,6 +161,14 @@ section[tabindex='-1']:focus { outline: none; }
   to { transform: translateX(60px); opacity: 0; }
 }
 /* Latido de las provincias en riesgo alto */
+/* Gráficos de «Qué hace»: se vuelven a dibujar al pasar el mouse */
+@keyframes crece-x { from { transform: scaleX(0); } }
+@keyframes crece-y { from { transform: scaleY(0); } }
+@keyframes aparece-cifra { 0%, 45% { opacity: 0; } }
+/* Mensajes que corren por las particiones de la placa de streaming: avanza un ciclo del trazo (68) */
+@keyframes mensajes {
+  to { stroke-dashoffset: -68; }
+}
 @keyframes late {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.45; }
@@ -175,6 +196,12 @@ section[tabindex='-1']:focus { outline: none; }
   background: rgb(14 14 14 / 0.94);
   backdrop-filter: blur(28px) saturate(140%);
   -webkit-backdrop-filter: blur(28px) saturate(140%);
+  border: 1px solid rgb(255 255 255 / 0.1);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 30px 80px -20px rgb(0 0 0 / 0.95);
+}
+/* Paneles con texto sobre gráficos (listas de provincias y chat): el mismo borde, sin nada de transparencia */
+.panel-solido {
+  background: #131313;
   border: 1px solid rgb(255 255 255 / 0.1);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 30px 80px -20px rgb(0 0 0 / 0.95);
 }

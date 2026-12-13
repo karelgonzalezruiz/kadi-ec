@@ -85,6 +85,13 @@ public final class ServicioConsultas implements ConsultarVigilancia {
     }
 
     @Override
+    public Flux<ModeloElegido.Importancia> pesos(String enfermedad, int horizonte) {
+        exigirEnfermedad(enfermedad);
+        exigirHorizonte(horizonte);
+        return vistas.pesos(enfermedad, horizonte);
+    }
+
+    @Override
     public Mono<Estado> estado() {
         return Mono.zip(
                         vistas.ultimaSemanaDatos().map(Optional::of).defaultIfEmpty(Optional.empty()),

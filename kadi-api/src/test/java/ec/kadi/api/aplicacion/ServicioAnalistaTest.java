@@ -55,7 +55,7 @@ class ServicioAnalistaTest {
     static final ConsultarVigilancia CONSULTAS = new ConsultarVigilancia() {
         @Override
         public Mono<String> provinciasGeoJson() {
-            return Mono.empty();
+            return Mono.just("{}");
         }
 
         @Override
@@ -88,6 +88,11 @@ class ServicioAnalistaTest {
 
         @Override
         public Flux<ModeloElegido> modelos() {
+            return Flux.empty();
+        }
+
+        @Override
+        public Flux<ModeloElegido.Importancia> pesos(String enfermedad, int horizonte) {
             return Flux.empty();
         }
 

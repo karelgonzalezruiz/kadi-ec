@@ -1,9 +1,11 @@
 import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from 'motion/react'
-import type { PointerEvent } from 'react'
+import { type PointerEvent, useState } from 'react'
 import { Boton } from '../componentes/Boton'
+import { Ventana } from '../componentes/Ventana'
 import { useDatosLanding } from '../datos/api'
 import { resumenSemana } from '../datos/resumen'
 import { MaquetaDashboard } from './MaquetaDashboard'
+import { QueEsUnBrote } from './QueEsUnBrote'
 
 const LINEAS = ['Anticipa los brotes de', 'dengue y leptospirosis', 'en Ecuador']
 const SALIDA = [0.22, 1, 0.36, 1] as const
@@ -15,6 +17,7 @@ const GIRO_X = 5
 /** Primera pantalla: titular, la cifra real de la semana, los dos botones y la maqueta del dashboard. */
 export function Hero({ retraso = 0 }: { retraso?: number }) {
   const datos = useDatosLanding()
+  const [brote, setBrote] = useState(false)
   const reducido = useReducedMotion()
   const dengue = datos ? resumenSemana(datos.riesgo.dengue) : null
 
@@ -65,7 +68,7 @@ export function Hero({ retraso = 0 }: { retraso?: number }) {
             transition={{ delay: retraso + 0.7, duration: 0.7, ease: SALIDA }}
             className="mt-10 flex flex-wrap gap-3">
             <Boton href="/dashboard" flecha>Ver dashboard</Boton>
-            <Boton variante="cristal" href="#fases">Cómo funciona</Boton>
+            <Boton variante="cristal" onClick={() => setBrote(true)}>Qué es un brote</Boton>
           </motion.div>
         </div>
 
@@ -81,6 +84,10 @@ export function Hero({ retraso = 0 }: { retraso?: number }) {
           </div>
         </div>
       </div>
+
+      <Ventana abierta={brote} alCerrar={() => setBrote(false)} titulo="Qué es un brote">
+        {datos && <QueEsUnBrote detalle={datos.detalle} />}
+      </Ventana>
     </section>
   )
 }

@@ -11,18 +11,19 @@ async function pedir(ruta) {
   return r.json()
 }
 
-const [dengue, leptospirosis, provincias, estado, metricas] = await Promise.all([
+const [dengue, leptospirosis, provincias, estado, metricas, pesos] = await Promise.all([
   pedir('/api/riesgo?enfermedad=dengue'),
   pedir('/api/riesgo?enfermedad=leptospirosis'),
   pedir('/api/provincias'),
   pedir('/api/estado'),
   pedir('/api/metricas'),
+  pedir('/api/modelos/pesos?enfermedad=dengue'),
 ])
 
-// Igual que deLaApi en src/datos/api.ts: la provincia con más riesgo de dengue, para la maqueta del dashboard.
+// Igual que deLaApi en src/datos/api.ts: la provincia con más riesgo de dengue, que la landing usa de ejemplo.
 const top = dengue[0]
-const desde = `${top.anio - 1}-${String(Math.min(top.semana, 52)).padStart(2, '0')}`
-const serie = await pedir(`/api/series?enfermedad=dengue&horizonte=${top.horizonte}&provincia=${top.cod_provincia}&desde=${desde}`)
+const serie = (await pedir(`/api/series?enfermedad=dengue&horizonte=${top.horizonte}&provincia=${top.cod_provincia}&desde=2020-01`))
+  .map(({ inicio, casos, umbral, probabilidad }) => ({ inicio, casos, umbral, probabilidad }))
 const probabilidades = []
 for (const horizonte of [2, 3, 4]) {
   const lista = await pedir(`/api/riesgo?enfermedad=dengue&horizonte=${horizonte}`)
@@ -31,6 +32,6 @@ for (const horizonte of [2, 3, 4]) {
 const detalle = { cod_provincia: top.cod_provincia, provincia: top.provincia, serie, probabilidades }
 
 const salida = fileURLToPath(new URL('../src/datos/respaldo.json', import.meta.url))
-writeFileSync(salida, JSON.stringify({ riesgo: { dengue, leptospirosis }, provincias, estado, metricas, detalle }) + '\n')
+writeFileSync(salida, JSON.stringify({ riesgo: { dengue, leptospirosis }, provincias, estado, metricas, pesos, detalle }) + '\n')
 console.log(`respaldo.json: ${dengue.length} + ${leptospirosis.length} riesgos, ${provincias.features.length} provincias, ` +
   `${metricas.length} métricas, datos hasta ${estado.ultima_semana_datos.fin}`)

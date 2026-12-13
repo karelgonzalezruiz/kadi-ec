@@ -184,7 +184,7 @@ export function Chat() {
       <AnimatePresence>
         {chat.abierto && (
           <motion.aside key="panel" layoutId="chat" transition={RESORTE} role="dialog" aria-label="Chat de KADI"
-            className="vidrio-denso fixed bottom-3 right-3 top-3 z-50 flex w-[min(30rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[1.6rem]"
+            className="panel-solido fixed bottom-3 right-3 top-3 z-50 flex w-[min(30rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[1.6rem]"
             style={{ borderRadius: 26 }}>
             <motion.div className="flex min-h-0 flex-1 flex-col" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.18 } }} exit={{ opacity: 0, transition: { duration: 0.1 } }}>
               <header className="flex items-center gap-3 border-b border-white/[0.07] px-5 py-4">

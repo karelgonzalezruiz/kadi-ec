@@ -18,6 +18,7 @@ import org.springframework.context.ApplicationContext;
         "spring.sql.init.mode=never",
         "spring.kafka.listener.auto-startup=false",
         "kadi.telegram.token=",
+        "kadi.boletin.revisar-minutos=0",
         "management.health.r2dbc.enabled=false"})
 class ArranqueTest {
 

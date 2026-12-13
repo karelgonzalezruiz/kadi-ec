@@ -266,7 +266,11 @@ public final class TextoExplicacion {
 
     /** "28 de noviembre de 2026". */
     public static String fecha(LocalDate d) {
-        return d.getDayOfMonth() + " de " + MESES[d.getMonthValue() - 1] + " de " + d.getYear();
+        return diaYMes(d) + " de " + d.getYear();
+    }
+
+    public static String diaYMes(LocalDate d) {
+        return d.getDayOfMonth() + " de " + MESES[d.getMonthValue() - 1];
     }
 
     /** Semana de domingo a sábado: "del 13 al 19 de diciembre de 2026" o "del 27 de diciembre al 2 de enero de 2027". */
