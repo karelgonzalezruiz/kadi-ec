@@ -111,12 +111,12 @@ Usamos el proyecto `kadi-sentinel`; para usar otro, cambia `GEE_PROJECT` en `.en
 
 ### Fecha de corte
 
-Descargamos las gacetas del MSP el 9 de diciembre de 2026. Son datos preliminares y el MSP los corrige con el tiempo, de modo que una descarga posterior puede dar números distintos.
+Descargamos las gacetas del MSP el 9 de diciembre de 2026, y la de leptospirosis de la semana 48, el 12 de diciembre. Son datos preliminares y el MSP los corrige con el tiempo, de modo que una descarga posterior puede dar números distintos.
 
 | Datos | Hasta |
 |---|---|
 | Dengue | 5 de diciembre de 2026 (semana 48) |
-| Leptospirosis | 28 de noviembre de 2026 (semana 47) |
+| Leptospirosis | 5 de diciembre de 2026 (semana 48) |
 | Agua estancada (Sentinel-1) | 5 de diciembre de 2026 (semana 48) |
 | Temperatura y humedad (Open-Meteo) | 2 de diciembre de 2026 |
 | Lluvia (CHIRPS) | 5 de diciembre de 2026 (semana 48) |
@@ -165,6 +165,7 @@ Guarda hasta dónde leyó: lo que llegue con KADI apagado se procesa al encender
 | `GET /api/series?enfermedad=&provincia=&desde=&hasta=` | Casos, umbral, lluvia y agua por semana |
 | `GET /api/resumen?enfermedad=` | Totales por año |
 | `GET /api/metricas` y `GET /api/modelos` | Métricas y modelos ganadores |
+| `GET /api/modelos/pesos?enfermedad=&horizonte=` | Cuánto pesa cada variable en el pronóstico |
 | `GET /api/metricas/curvas?enfermedad=&horizonte=` | Curvas ROC y precisión-recall |
 | `GET /api/explicacion?provincia=` | Cuánto pesa cada variable en el riesgo |
 | `GET /api/explicacion/texto?provincia=` | Lo mismo, redactado |
