@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { fecha } from './semanas'
-import type { DatosLanding, DetalleProvincia, Estado, Metrica, ProvinciasGeo, PuntoSerie, RiesgoProvincia } from './tipos'
+import type { DatosLanding, DetalleProvincia, Estado, Metrica, PesoVariable, ProvinciasGeo, PuntoSerie, RiesgoProvincia } from './tipos'
 
 type Copia = Omit<DatosLanding, 'respaldo' | 'fechaDatos'>
 
@@ -23,19 +23,19 @@ async function deLaApi(pedir: typeof fetch, senal: AbortSignal): Promise<Copia> 
     if (!r.ok) throw new Error(`${ruta} respondió ${r.status}`)
     return r.json() as Promise<T>
   }
-  const [dengue, leptospirosis, provincias, estado, metricas] = await Promise.all([
+  const [dengue, leptospirosis, provincias, estado, metricas, pesos] = await Promise.all([
     json<RiesgoProvincia[]>('/api/riesgo?enfermedad=dengue'),
     json<RiesgoProvincia[]>('/api/riesgo?enfermedad=leptospirosis'),
     json<ProvinciasGeo>('/api/provincias'),
     json<Estado>('/api/estado'),
     json<Metrica[]>('/api/metricas'),
+    json<PesoVariable[]>('/api/modelos/pesos?enfermedad=dengue'),
   ])
   if (dengue.length === 0 || leptospirosis.length === 0) throw new Error('la API no tiene predicciones')
 
-  // La provincia con más riesgo de dengue: sus casos desde 2020, su riesgo a 2, 3 y 4 semanas y por qué lo tiene.
+  // La provincia con más riesgo de dengue: sus casos desde 2020 y su riesgo a 2, 3 y 4 semanas.
   const top = dengue[0]
-  const [explicacion, serie, ...porHorizonte] = await Promise.all([
-    json<Pick<DetalleProvincia, 'aportes'>>(`/api/explicacion?enfermedad=dengue&horizonte=${top.horizonte}&provincia=${top.cod_provincia}`),
+  const [serie, ...porHorizonte] = await Promise.all([
     json<PuntoSerie[]>(`/api/series?enfermedad=dengue&horizonte=${top.horizonte}&provincia=${top.cod_provincia}&desde=2020-01`),
     ...HORIZONTES.map(h => json<RiesgoProvincia[]>(`/api/riesgo?enfermedad=dengue&horizonte=${h}`)),
   ])
@@ -47,9 +47,8 @@ async function deLaApi(pedir: typeof fetch, senal: AbortSignal): Promise<Copia> 
       horizonte,
       probabilidad: porHorizonte[i].find(f => f.cod_provincia === top.cod_provincia)?.probabilidad ?? null,
     })),
-    aportes: explicacion.aportes.map(({ variable, aporte }) => ({ variable, aporte })),
   }
-  return { riesgo: { dengue, leptospirosis }, provincias, estado, metricas, detalle }
+  return { riesgo: { dengue, leptospirosis }, provincias, estado, metricas, pesos, detalle }
 }
 
 async function respaldo(): Promise<DatosLanding> {

@@ -3,9 +3,9 @@ import { type ReactNode, useId } from 'react'
 import { IconoPdf } from '../componentes/marca/IconoPdf'
 import { Encabezado, Seccion } from '../componentes/Seccion'
 import { useDatosLanding } from '../datos/api'
-import { porcentaje } from '../datos/formato'
-import { casosPorMes, temasDelRiesgo } from '../datos/resumen'
-import type { DetalleProvincia, RiesgoProvincia } from '../datos/tipos'
+import { numero, porcentaje } from '../datos/formato'
+import { casosPorAnio, temasDelModelo } from '../datos/resumen'
+import type { DetalleProvincia, PesoVariable, RiesgoProvincia } from '../datos/tipos'
 import { COLOR_NIVEL } from '../dashboard/graficos/util'
 
 const TEXTO = '#FFFFFF'
@@ -79,26 +79,21 @@ function Ranking({ filas }: { filas: RiesgoProvincia[] }) {
   )
 }
 
-/** Lo que empuja el riesgo de la provincia con más riesgo, según el modelo: a la derecha sube, a la izquierda baja. */
-function PorQue({ detalle }: { detalle?: DetalleProvincia }) {
-  if (!detalle) return null
-  const temas = temasDelRiesgo(detalle.aportes)
-  const max = Math.max(...temas.map(t => Math.abs(t.aporte)), 0.01)
+/** Qué parte del pronóstico de dengue depende de cada tema, según los coeficientes del modelo. */
+function PorQue({ pesos }: { pesos?: PesoVariable[] }) {
+  if (!pesos) return null
+  const temas = temasDelModelo(pesos)
   return (
     <Lienzo>
-      <text x="40" y="34" fontSize="15" fill={TEXTO} style={SANS}>{detalle.provincia}</text>
-      <text x="360" y="34" textAnchor="end" fontSize="13" fill={MEDIO} style={SANS}>Sube el riesgo</text>
-      <line x1="180" x2="180" y1="50" y2="186" stroke={TENUE} />
-      {temas.map(({ nombre, aporte }, i) => {
-        // Mínimo visible: un tema que casi no pesa se ve como una marca, no desaparece
-        const largo = Math.max(2, (Math.abs(aporte) / max) * (aporte < 0 ? 140 : 180))
+      {temas.map(({ nombre, peso }, i) => {
+        const largo = (peso / temas[0].peso) * 150
         return (
-          <g key={nombre} transform={`translate(0,${54 + i * 26})`}>
-            <text x={aporte < 0 ? 188 : 172} y="13" textAnchor={aporte < 0 ? 'start' : 'end'} fontSize="13" fill={MEDIO} style={SANS}>
-              {nombre}{aporte < 0 && ' (baja)'}
-            </text>
-            <rect x={aporte < 0 ? 180 - largo : 180} y="6" width={largo} height="6" fill={aporte < 0 ? TENUE : TEXTO}
-              className="origin-[180px_9px] scale-x-[0.65] transition-transform duration-700 group-hover:scale-x-100" />
+          <g key={nombre} transform={`translate(0,${28 + i * 31})`}>
+            <text x="40" y="14" fontSize="14" fill={TEXTO} style={SANS}>{nombre}</text>
+            <rect x="172" y="6" width="150" height="7" rx="1" fill="rgb(255 255 255 / 0.06)" />
+            <rect x="172" y="6" width={largo} height="7" rx="1" fill={`rgb(255 255 255 / ${1 - i * 0.16})`}
+              className="origin-[172px_0] group-hover:animate-[crece-x_0.8s_var(--ease-salida)_both]" style={{ animationDelay: `${i * 80}ms` }} />
+            <text x="366" y="14" textAnchor="end" fontSize="14" fill={TEXTO} style={SANS}>{Math.round(peso * 100)} %</text>
           </g>
         )
       })}
@@ -153,18 +148,14 @@ function Alertas({ top }: { top: RiesgoProvincia[] }) {
   )
 }
 
-/** Casos de dengue de la provincia con más riesgo desde 2020: cada barra es un mes y las rojas, los meses en brote. */
-function Historial({ detalle }: { detalle?: DetalleProvincia }) {
+/** Casos de dengue de la provincia con más riesgo, año por año; en rojo, el año en curso. */
+function Historial({ detalle, semana }: { detalle?: DetalleProvincia; semana?: number }) {
   const id = useId()
-  const meses = detalle ? casosPorMes(detalle.serie) : []
-  if (!detalle || meses.length < 2) return null
-  const [PISO, ALTO] = [166, 96]
-  const paso = 320 / meses.length
-  const max = Math.max(1, ...meses.map(m => m.porSemana))
-  // Una sola marca redonda en el eje: basta para leer el tamaño de las barras
-  const orden = 10 ** Math.floor(Math.log10(max))
-  const marca = Math.floor(max / orden) * orden
-  const y = (v: number) => PISO - (v / max) * ALTO
+  const anios = detalle ? casosPorAnio(detalle.serie) : []
+  if (!detalle || anios.length < 2) return null
+  const [PISO, ALTO, HUECO] = [168, 92, 8]
+  const ancho = (320 - HUECO * (anios.length - 1)) / anios.length
+  const max = Math.max(1, ...anios.map(a => a.casos))
   return (
     <Lienzo>
       <defs>
@@ -172,20 +163,23 @@ function Historial({ detalle }: { detalle?: DetalleProvincia }) {
           <stop offset="0" stopColor="#FFFFFF" /><stop offset="1" stopColor="#6E6E6E" />
         </linearGradient>
       </defs>
-      <text x="40" y="32" fontSize="15" fill={TEXTO} style={SANS}>Dengue en {detalle.provincia}</text>
-      <text x="40" y="51" fontSize="12.5" fill={MEDIO} style={SANS}>Casos por semana</text>
-      <text x="360" y="51" textAnchor="end" fontSize="12.5" fill="var(--color-riesgo-alto)" style={SANS}>En brote</text>
-      <line x1="40" x2="360" y1={y(marca)} y2={y(marca)} stroke={MUY_TENUE} strokeDasharray="2 4" />
-      <text x="34" y={y(marca) + 4} textAnchor="end" fontSize="11" fill={MEDIO} style={SANS}>{marca}</text>
-      {meses.map((m, i) => (
-        <rect key={m.mes} x={40 + i * paso + paso * 0.16} y={y(m.porSemana)} width={paso * 0.68} height={PISO - y(m.porSemana)}
-          fill={m.enBrote ? 'var(--color-riesgo-alto)' : `url(#${id})`}
-          className="transition-opacity duration-500 group-hover:opacity-100" opacity={m.enBrote ? 1 : 0.82} />
-      ))}
-      <line x1="40" x2="360" y1={PISO} y2={PISO} stroke={TENUE} />
-      {meses.map((m, i) => m.mes.endsWith('-01') && (
-        <text key={m.mes} x={40 + i * paso} y={PISO + 16} fontSize="11" fill={MEDIO} style={SANS}>{m.mes.slice(0, 4)}</text>
-      ))}
+      <text x="40" y="34" fontSize="15" fill={TEXTO} style={SANS}>Dengue en {detalle.provincia}</text>
+      {semana && <text x="360" y="34" textAnchor="end" fontSize="12.5" fill={MEDIO} style={SANS}>Hasta la semana {semana}</text>}
+      {anios.map((a, i) => {
+        const x = 40 + i * (ancho + HUECO)
+        const alto = (a.casos / max) * ALTO
+        const actual = i === anios.length - 1
+        const retraso = { animationDelay: `${i * 70}ms` }
+        return (
+          <g key={a.anio}>
+            <rect x={x} y={PISO - alto} width={ancho} height={alto} rx="1.5" fill={actual ? 'var(--color-riesgo-alto)' : `url(#${id})`}
+              className="origin-[0_168px] group-hover:animate-[crece-y_0.8s_var(--ease-salida)_both]" style={retraso} />
+            <text x={x + ancho / 2} y={PISO - alto - 6} textAnchor="middle" fontSize="11.5" fill={actual ? TEXTO : MEDIO}
+              className="group-hover:animate-[aparece-cifra_0.8s_ease-out_both]" style={{ ...SANS, ...retraso }}>{numero(a.casos)}</text>
+            <text x={x + ancho / 2} y={PISO + 17} textAnchor="middle" fontSize="11.5" fill={actual ? TEXTO : MEDIO} style={SANS}>{a.anio}</text>
+          </g>
+        )
+      })}
     </Lienzo>
   )
 }
@@ -222,12 +216,12 @@ export function QueHace() {
   const tarjetas = [
     { titulo: 'Pronóstico a 2, 3 y 4 semanas', texto: 'Probabilidad de brote para cada provincia, con tiempo para fumigar, abastecer y avisar.', ancha: true, maqueta: <Pronostico top={top[0]} /> },
     { titulo: 'Ranking de intervención', texto: 'Las 24 provincias ordenadas por riesgo, para decidir dónde ir primero.', maqueta: <Ranking filas={top.slice(0, 3)} /> },
-    { titulo: 'Por qué ese riesgo', texto: 'Qué variables empujan cada pronóstico hacia arriba o hacia abajo.', maqueta: <PorQue detalle={datos?.detalle} /> },
+    { titulo: 'Por qué ese riesgo', texto: 'Cuánto pesa cada dato en el pronóstico, y la explicación de cada provincia en el dashboard.', maqueta: <PorQue pesos={datos?.pesos} /> },
     { titulo: 'Simulador «¿y si llueve?»', texto: 'Cambia la lluvia o los casos y mira cómo se mueve la probabilidad.', maqueta: <Simulador /> },
     { titulo: 'Chat con IA local', texto: 'Pregunta en español por el riesgo, los casos o las alertas. Responde con los datos, sin salir del equipo.', ancha: true, maqueta: <Chat top={top} /> },
     { titulo: 'Alertas en vivo', texto: 'Cada semana nueva entra por Kafka y las alertas llegan en segundos.', maqueta: <Alertas top={top} /> },
     { titulo: 'Boletín semanal en PDF', texto: 'Mapa, ranking y recomendaciones en un documento listo para imprimir o enviar.', maqueta: <Boletin /> },
-    { titulo: 'Historial desde 2020', texto: 'Los casos de cada provincia desde el primer año de las gacetas, con los brotes en rojo.', maqueta: <Historial detalle={datos?.detalle} /> },
+    { titulo: 'Historial desde 2020', texto: 'Los casos de cada provincia, año por año, para saber si este va peor que los anteriores.', maqueta: <Historial detalle={datos?.detalle} semana={datos?.riesgo.dengue[0]?.semana} /> },
     { titulo: 'Avisos por Telegram', texto: 'Suscríbete al bot y recibe en el teléfono las alertas de tu provincia.', ancha: true, maqueta: <Telegram top={top[0]} /> },
   ]
   return (

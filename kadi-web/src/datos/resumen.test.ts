@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { casosPorMes, resumenSemana, temasDelRiesgo, ultimaSemana } from './resumen'
+import { casosPorAnio, resumenSemana, temasDelModelo, ultimaSemana } from './resumen'
 import type { Nivel, RiesgoProvincia } from './tipos'
 
 function fila(ranking: number, nivel: Nivel, anio = 2026, semana = 48, horizonte = 3): RiesgoProvincia {
@@ -41,30 +41,23 @@ describe('resumen de la semana', () => {
   })
 })
 
-describe('por qué ese riesgo', () => {
-  it('suma las variables por tema, ordena por lo que más empuja y deja fuera la densidad', () => {
-    const temas = temasDelRiesgo([
-      { variable: 'razon_umbral', aporte: 1.2 }, { variable: 'log_casos_lag1', aporte: 0.3 }, { variable: 'brote_lag1', aporte: -0.5 },
-      { variable: 'humedad_media_pct', aporte: -0.02 }, { variable: 'lluvia_mm', aporte: 0.05 }, { variable: 'cos_semana', aporte: 0 },
-      { variable: 'vecinos_tasa_lag1', aporte: 0.1 }, { variable: 'densidad_hab_km2', aporte: 9 },
+describe('qué pesa en el pronóstico', () => {
+  it('suma las variables por tema, de mayor a menor, sin perder ninguna', () => {
+    const temas = temasDelModelo([
+      { variable: 'semanas_desde_brote', peso: 0.2 }, { variable: 'brote_lag1', peso: 0.15 }, { variable: 'razon_umbral', peso: 0.3 },
+      { variable: 'humedad_media_pct', peso: 0.05 }, { variable: 'lluvia_mm', peso: 0.15 }, { variable: 'vecinos_tasa_lag1', peso: 0.1 },
+      { variable: 'cos_semana', peso: 0.02 }, { variable: 'densidad_hab_km2', peso: 0.03 },
     ])
-    expect(temas.map(t => t.nombre)).toEqual(['Casos recientes', 'Brotes recientes', 'Provincias vecinas', 'Lluvia y clima', 'Época del año'])
-    expect(temas[0].aporte).toBeCloseTo(1.5)
-    expect(temas[1].aporte).toBe(-0.5)
-    expect(temas[3].aporte).toBeCloseTo(0.03)
+    expect(temas.map(t => t.nombre)).toEqual(['Brotes recientes', 'Casos recientes', 'Lluvia y clima', 'Provincias vecinas', 'Época y población'])
+    expect(temas[0].peso).toBeCloseTo(0.35)
+    expect(temas.reduce((s, t) => s + t.peso, 0)).toBeCloseTo(1)
   })
 })
 
-describe('historial por mes', () => {
-  it('promedia las semanas de cada mes y marca brote si lo hubo en la mitad o más', () => {
-    const semana = (inicio: string, casos: number, umbral: number) => ({ inicio, casos, umbral })
-    expect(casosPorMes([
-      semana('2019-12-29', 10, 50), semana('2020-01-05', 30, 50),
-      semana('2020-02-02', 60, 50), semana('2020-02-09', 20, 50), semana('2020-03-01', 1, 0),
-    ])).toEqual([
-      { mes: '2020-01', porSemana: 20, enBrote: false },
-      { mes: '2020-02', porSemana: 40, enBrote: true },
-      { mes: '2020-03', porSemana: 1, enBrote: false },
-    ])
+describe('historial por año', () => {
+  it('cada semana cuenta en su año epidemiológico, aunque empiece en el anterior', () => {
+    const semana = (inicio: string, casos: number) => ({ inicio, casos, umbral: 5 })
+    expect(casosPorAnio([semana('2019-12-29', 10), semana('2020-12-27', 30.4), semana('2021-01-03', 7)]))
+      .toEqual([{ anio: 2020, casos: 40 }, { anio: 2021, casos: 7 }])
   })
 })

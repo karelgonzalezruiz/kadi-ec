@@ -1,5 +1,5 @@
 import { rangoSemana, semanaPronostico } from './semanas'
-import type { DetalleProvincia, Enfermedad, RiesgoProvincia } from './tipos'
+import type { DetalleProvincia, Enfermedad, PesoVariable, RiesgoProvincia } from './tipos'
 
 export interface ResumenSemana {
   altos: RiesgoProvincia[]
@@ -29,42 +29,26 @@ export function resumenSemana(riesgos: RiesgoProvincia[]): ResumenSemana {
 }
 
 const TEMAS: [nombre: string, variables: RegExp][] = [
-  ['Época del año', /_semana$/],
+  ['Época y población', /(_semana|^densidad.*)$/],
   ['Brotes recientes', /^(brote|semanas_desde_brote)/],
   ['Provincias vecinas', /^vecinos/],
   ['Casos recientes', /^(casos|log_casos|tasa|razon|tendencia)/],
   ['Lluvia y clima', /^(lluvia|agua|temp_|humedad)/],
 ]
 
-/**
- * Cuánto empuja el riesgo cada tema, de mayor a menor. Suma las variables del modelo por tema igual que Razones en la
- * API: por separado, las del clima aportan casi cero y su signo confunde. La densidad no cuenta: no cambia por semana.
- */
-export function temasDelRiesgo(aportes: DetalleProvincia['aportes']): { nombre: string; aporte: number }[] {
-  const suma = new Map(TEMAS.map(([nombre]) => [nombre, 0]))
-  for (const { variable, aporte } of aportes) {
-    const tema = TEMAS.find(([, variables]) => variables.test(variable))?.[0]
-    if (tema) suma.set(tema, suma.get(tema)! + aporte)
-  }
-  return [...suma].map(([nombre, aporte]) => ({ nombre, aporte })).sort((a, b) => Math.abs(b.aporte) - Math.abs(a.aporte))
+/** Cuánto pesa cada tema en el pronóstico, de mayor a menor: suma las variables del modelo con los temas de Razones (API). */
+export function temasDelModelo(pesos: PesoVariable[]): { nombre: string; peso: number }[] {
+  return TEMAS.map(([nombre, variables]) => ({ nombre, peso: pesos.reduce((s, p) => s + (variables.test(p.variable) ? p.peso : 0), 0) }))
+    .sort((a, b) => b.peso - a.peso)
 }
 
-/**
- * Promedio de casos por semana en cada mes («2026-11»). Es promedio y no suma porque hay meses de 4 y de 5 semanas y el
- * último suele ir incompleto. Cada semana cuenta en el mes de su miércoles; el mes está en brote si lo estuvo al menos
- * la mitad de sus semanas.
- */
-export function casosPorMes(serie: DetalleProvincia['serie']): { mes: string; porSemana: number; enBrote: boolean }[] {
-  const meses = new Map<string, DetalleProvincia['serie']>()
+/** Casos de cada año epidemiológico: la semana cuenta en el año de su miércoles, como en las gacetas. */
+export function casosPorAnio(serie: DetalleProvincia['serie']): { anio: number; casos: number }[] {
+  const anios = new Map<number, number>()
   for (const p of serie) {
     const dia = new Date(p.inicio + 'T00:00:00Z')
     dia.setUTCDate(dia.getUTCDate() + 3)
-    const mes = dia.toISOString().slice(0, 7)
-    meses.set(mes, [...(meses.get(mes) ?? []), p])
+    anios.set(dia.getUTCFullYear(), (anios.get(dia.getUTCFullYear()) ?? 0) + p.casos)
   }
-  return [...meses].map(([mes, semanas]) => ({
-    mes,
-    porSemana: semanas.reduce((s, p) => s + p.casos, 0) / semanas.length,
-    enBrote: semanas.filter(p => p.casos > p.umbral && p.casos >= 2).length * 2 >= semanas.length,
-  }))
+  return [...anios].map(([anio, casos]) => ({ anio, casos: Math.round(casos) }))
 }

@@ -161,6 +161,10 @@ section[tabindex='-1']:focus { outline: none; }
   to { transform: translateX(60px); opacity: 0; }
 }
 /* Latido de las provincias en riesgo alto */
+/* Gráficos de «Qué hace»: se vuelven a dibujar al pasar el mouse */
+@keyframes crece-x { from { transform: scaleX(0); } }
+@keyframes crece-y { from { transform: scaleY(0); } }
+@keyframes aparece-cifra { 0%, 45% { opacity: 0; } }
 /* Mensajes que corren por las particiones de la placa de streaming: avanza un ciclo del trazo (68) */
 @keyframes mensajes {
   to { stroke-dashoffset: -68; }

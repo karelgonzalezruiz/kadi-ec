@@ -58,8 +58,6 @@ export interface DetalleProvincia {
   /** Todas las semanas desde 2020 */
   serie: Pick<PuntoSerie, 'inicio' | 'casos' | 'umbral'>[]
   probabilidades: { horizonte: number; probabilidad: number | null }[]
-  /** Cuánto sube (+) o baja (−) el riesgo cada variable del modelo, frente a una semana típica */
-  aportes: { variable: string; aporte: number }[]
 }
 
 export interface Metrica {
@@ -102,11 +100,15 @@ export interface ProvinciasGeo {
   }[]
 }
 
+/** Parte del pronóstico que depende de una variable del modelo; todas suman 1 (/api/modelos/pesos). */
+export interface PesoVariable { variable: string; peso: number }
+
 export interface DatosLanding {
   riesgo: Record<Enfermedad, RiesgoProvincia[]>
   provincias: ProvinciasGeo
   estado: Estado
   metricas: Metrica[]
+  pesos: PesoVariable[]
   detalle: DetalleProvincia
   /** true si la API no respondió y se muestra la copia guardada */
   respaldo: boolean
