@@ -38,6 +38,9 @@ public interface ConsultarVigilancia {
     /** Modelos ganadores con su umbral e importancias. */
     Flux<ModeloElegido> modelos();
 
+    /** Cuánto pesa cada variable en la regresión logística de producción, de mayor a menor; suman 1. */
+    Flux<ModeloElegido.Importancia> pesos(String enfermedad, int horizonte);
+
     Mono<Estado> estado();
 
     /** Curvas ROC y precisión-recall del ganador en validación y prueba. */

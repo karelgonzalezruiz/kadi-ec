@@ -34,6 +34,9 @@ public interface VistasBatch {
 
     Flux<ModeloElegido> modelos();
 
+    /** Peso de cada variable en el modelo lineal: |coeficiente| × desviación estándar, normalizado para sumar 1. */
+    Flux<ModeloElegido.Importancia> pesos(String enfermedad, int horizonte);
+
     Mono<ModeloLineal> modeloLineal(String enfermedad, int horizonte);
 
     Mono<VectorSemana> variables(String enfermedad, String codProvincia, int anio, int semana);

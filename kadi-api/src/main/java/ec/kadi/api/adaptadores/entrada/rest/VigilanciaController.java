@@ -239,6 +239,13 @@ public class VigilanciaController {
         return consultas.modelos();
     }
 
+    /** Cuánto pesa cada variable en el pronóstico, con todas las del modelo. */
+    @GetMapping("/modelos/pesos")
+    public Flux<ModeloElegido.Importancia> pesos(@RequestParam(defaultValue = "dengue") String enfermedad,
+                                                 @RequestParam(defaultValue = "3") int horizonte) {
+        return consultas.pesos(enfermedad, horizonte);
+    }
+
     /** Historial de alertas recibidas por streaming, de la más reciente a la más antigua. */
     @GetMapping("/alertas")
     public Flux<Alerta> alertas(@RequestParam(required = false) String enfermedad,
