@@ -29,6 +29,7 @@ import ec.kadi.api.dominio.puertos.salida.VistasBatch;
 import java.time.Clock;
 import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.reactive.config.CorsRegistry;
@@ -36,6 +37,8 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.web.reactive.function.client.WebClient;
 import tools.jackson.databind.json.JsonMapper;
 import org.springframework.web.reactive.config.WebFluxConfigurer;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 /**
  * Ensambla el hexágono: los casos de uso no conocen Spring; aquí se conectan con los
@@ -107,6 +110,19 @@ public class Configuracion implements WebFluxConfigurer {
     ServicioBoletin servicioBoletin(ConsultarVigilancia consultas, ModeloLenguaje modelo, Clock reloj,
                                     @Value("${kadi.telegram.horizonte}") int horizonte) {
         return new ServicioBoletin(consultas, new Redactor(modelo), new BoletinPdf(), reloj, horizonte);
+    }
+
+    /** Deja listo el boletín al encender y cuando llegan datos nuevos, para que nadie espere a que se redacte. */
+    @Bean
+    ApplicationRunner boletinListo(ServicioBoletin boletines, @Value("${kadi.boletin.revisar-minutos}") long minutos) {
+        return args -> {
+            if (minutos > 0) {
+                Flux.interval(Duration.ZERO, Duration.ofMinutes(minutos))
+                        .onBackpressureDrop()
+                        .concatMap(i -> boletines.generar(null, null).onErrorResume(e -> Mono.empty()))
+                        .subscribe();
+            }
+        };
     }
 
     @Bean

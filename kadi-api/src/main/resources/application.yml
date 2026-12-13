@@ -32,6 +32,9 @@ kadi:
     modelo: ${OLLAMA_MODELO:qwen3.5:4b-q8_0}
     # la primera llamada carga el modelo en la GPU; después responde en pocos segundos
     segundos: ${OLLAMA_SEGUNDOS:90}
+  boletin:
+    # cada cuánto se revisa si hay datos nuevos que redactar; sin cambios no se llama al modelo (0 = no revisar)
+    revisar-minutos: 10
   telegram:
     # sin token el bot queda apagado; el chat es donde llegan los avisos de riesgo alto
     token: ${TELEGRAM_TOKEN:}
