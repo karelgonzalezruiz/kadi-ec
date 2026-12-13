@@ -16,6 +16,7 @@ import ec.kadi.api.dominio.ResumenAnual;
 import ec.kadi.api.dominio.Semana;
 import ec.kadi.api.dominio.Simulacion;
 import ec.kadi.api.dominio.puertos.entrada.ConsultarVigilancia;
+import ec.kadi.api.dominio.chat.ContextoChat;
 import ec.kadi.api.dominio.chat.MensajeChat;
 import ec.kadi.api.dominio.chat.RespuestaAnalista;
 import ec.kadi.api.dominio.puertos.entrada.ConversarAnalista;
@@ -75,8 +76,12 @@ public class VigilanciaController {
     public record MensajePeticion(String rol, String texto) {
     }
 
+    /** Lo que se está mirando en el dashboard: enfermedad y código INEC de la provincia (los dos opcionales). */
+    public record ContextoPeticion(String enfermedad, String provincia) {
+    }
+
     /** Conversación con el chat analista, del mensaje más viejo al más nuevo. */
-    public record PeticionChat(List<MensajePeticion> mensajes) {
+    public record PeticionChat(List<MensajePeticion> mensajes, ContextoPeticion contexto) {
     }
 
     /** Chat analista: preguntas en lenguaje natural respondidas con los datos de KADI (Ollama local). */
@@ -93,7 +98,9 @@ public class VigilanciaController {
             };
             return new MensajeChat(rol, m.texto(), List.of(), null);
         }).toList();
-        return analista.responder(historial)
+        ContextoChat contexto = peticion.contexto() == null ? ContextoChat.NINGUNO
+                : new ContextoChat(peticion.contexto().enfermedad(), peticion.contexto().provincia());
+        return analista.responder(historial, contexto)
                 .onErrorMap(e -> !(e instanceof IllegalArgumentException), ModeloNoDisponible::new);
     }
 

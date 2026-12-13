@@ -13,6 +13,7 @@ import ec.kadi.api.dominio.PuntoSerie;
 import ec.kadi.api.dominio.ResumenAnual;
 import ec.kadi.api.dominio.RiesgoProvincia;
 import ec.kadi.api.dominio.Semana;
+import ec.kadi.api.dominio.chat.ContextoChat;
 import ec.kadi.api.dominio.chat.Herramienta;
 import ec.kadi.api.dominio.chat.LlamadaHerramienta;
 import ec.kadi.api.dominio.chat.MensajeChat;
@@ -132,16 +133,18 @@ class ServicioAnalistaTest {
         MensajeChat resultado = segundo.get(segundo.size() - 1);
         assertEquals("tool", resultado.rol());
         assertTrue(resultado.contenido().startsWith("Riesgo de brote de dengue a 3 semanas, para la semana del 29 de noviembre al 5 de diciembre de 2026, con datos de la semana 45 de 2026"), resultado.contenido());
-        assertTrue(resultado.contenido().contains("1. Guayas: riesgo alto, 72,4 %, 120 casos esa semana"));
+        assertTrue(resultado.contenido().contains("1. Guayas: riesgo alto, 72,4 %, casos notificados en la semana 45: 120"));
+        // la pregunta no dice la enfermedad: también trae leptospirosis
+        assertTrue(resultado.contenido().contains("Riesgo de brote de leptospirosis a 4 semanas"), resultado.contenido());
     }
 
     @Test
     void pideReescribirSiInventaUnaCifraYMarcaSiInsiste() {
         modelo.respuestas.add(pide("riesgo_provincias", Map.of("enfermedad", "dengue")));
-        modelo.respuestas.add(MensajeChat.asistente("Guayas tendrá 900 casos."));
-        modelo.respuestas.add(MensajeChat.asistente("Guayas tendrá unos 900 casos."));
+        modelo.respuestas.add(MensajeChat.asistente("Guayas tiene 900 casos."));
+        modelo.respuestas.add(MensajeChat.asistente("Guayas tiene unos 900 casos."));
 
-        RespuestaAnalista r = analista.responder(List.of(MensajeChat.usuario("¿Cuántos casos habrá en Guayas?"))).block();
+        RespuestaAnalista r = analista.responder(List.of(MensajeChat.usuario("¿Cuántos casos hay en Guayas?"))).block();
 
         assertFalse(r.verificada());
         List<MensajeChat> tercero = modelo.recibidos.get(2);
@@ -193,6 +196,118 @@ class ServicioAnalistaTest {
         assertEquals(3, Sincronia.deConsulta(CONSULTAS, "dengue", null, null, null).block());
         assertEquals(2, Sincronia.deConsulta(CONSULTAS, "leptospirosis", 2, null, null).block());
         assertEquals(3, Sincronia.deConsulta(CONSULTAS, "leptospirosis", null, 2026, 40).block());
+    }
+
+    /** Contenido del primer resultado de herramienta que recibió el modelo en su segunda llamada. */
+    private String primerResultado() {
+        return modelo.recibidos.get(1).stream().filter(m -> "tool".equals(m.rol())).findFirst().orElseThrow().contenido();
+    }
+
+    @Test
+    void reconoceLaEnfermedadAunqueEsteMalEscrita() {
+        assertEquals(List.of("leptospirosis"), ServicioAnalista.enfermedadesEn("¿Riesgo alto de liptospirosis?"));
+        assertEquals(List.of("leptospirosis"), ServicioAnalista.enfermedadesEn("y la lepto?"));
+        assertEquals(List.of("dengue"), ServicioAnalista.enfermedadesEn("DENGUE en Guayas"));
+        assertEquals(List.of("dengue", "leptospirosis"), ServicioAnalista.enfermedadesEn("compara dengue y leptospirosis"));
+        assertEquals(List.of(), ServicioAnalista.enfermedadesEn("¿Cuál es el riesgo en Los Ríos?"));
+    }
+
+    @Test
+    void laEnfermedadDeLaPreguntaGanaALaQuePideElModelo() {
+        modelo.respuestas.add(pide("riesgo_provincias", Map.of("enfermedad", "dengue")));
+        modelo.respuestas.add(MensajeChat.asistente("Manabí tiene riesgo medio de leptospirosis."));
+
+        analista.responder(List.of(MensajeChat.usuario("¿Qué provincias tienen riesgo de liptospirosis?"))).block();
+
+        assertTrue(primerResultado().startsWith("Riesgo de brote de leptospirosis"), primerResultado());
+        assertFalse(primerResultado().contains("dengue"), primerResultado());
+    }
+
+    @Test
+    void usaLaEnfermedadDelDashboardSiLaPreguntaNoLaDice() {
+        modelo.respuestas.add(pide("riesgo_provincias", Map.of("enfermedad", "dengue")));
+        modelo.respuestas.add(MensajeChat.asistente("Manabí tiene riesgo medio de leptospirosis."));
+
+        analista.responder(List.of(MensajeChat.usuario("¿Qué provincias tienen riesgo alto?")),
+                new ContextoChat("leptospirosis", "13")).block();
+
+        assertTrue(primerResultado().startsWith("Riesgo de brote de leptospirosis"), primerResultado());
+        String sistema = modelo.recibidos.get(0).get(0).contenido();
+        assertTrue(sistema.contains("Esta pregunta es sobre leptospirosis"), sistema);
+    }
+
+    @Test
+    void laPreguntaDeSeguimientoHeredaLaEnfermedad() {
+        modelo.respuestas.add(pide("riesgo_provincias", Map.of("enfermedad", "dengue")));
+        modelo.respuestas.add(MensajeChat.asistente("Manabí tiene riesgo medio."));
+
+        analista.responder(List.of(MensajeChat.usuario("¿Cómo está la leptospirosis?"),
+                MensajeChat.asistente("Manabí tiene riesgo medio."), MensajeChat.usuario("¿Y en Guayas?"))).block();
+
+        assertTrue(primerResultado().startsWith("Riesgo de brote de leptospirosis"), primerResultado());
+    }
+
+    @Test
+    void rechazaCifrasDeLaOtraEnfermedad() {
+        modelo.respuestas.add(pide("riesgo_provincias", Map.of()));
+        modelo.respuestas.add(MensajeChat.asistente("La leptospirosis en Guayas tiene 72,4 % de probabilidad."));
+        modelo.respuestas.add(MensajeChat.asistente("La leptospirosis en Guayas tiene 72,4 % de probabilidad."));
+
+        RespuestaAnalista r = analista.responder(List.of(MensajeChat.usuario("¿Cómo está Guayas?"))).block();
+
+        assertFalse(r.verificada());
+        List<MensajeChat> tercero = modelo.recibidos.get(2);
+        assertEquals(ServicioAnalista.REESCRIBIR_ENFERMEDAD, tercero.get(tercero.size() - 1).contenido());
+    }
+
+    @Test
+    void noDejaDecirQueSeEsperanCasos() {
+        modelo.respuestas.add(pide("riesgo_provincias", Map.of("enfermedad", "dengue")));
+        modelo.respuestas.add(MensajeChat.asistente("Guayas tiene riesgo alto de dengue y se esperan 120 casos."));
+        modelo.respuestas.add(MensajeChat.asistente("Guayas tiene riesgo alto de dengue y notificó 120 casos en la semana 45."));
+
+        RespuestaAnalista r = analista.responder(List.of(MensajeChat.usuario("¿Riesgo de dengue en Guayas?"))).block();
+
+        assertTrue(r.verificada(), r.respuesta());
+        List<MensajeChat> tercero = modelo.recibidos.get(2);
+        assertEquals(ServicioAnalista.REESCRIBIR_CASOS, tercero.get(tercero.size() - 1).contenido());
+    }
+
+    @Test
+    void pideConsultarSiRespondeDeMemoria() {
+        modelo.respuestas.add(MensajeChat.asistente("Guayas tiene 87 % de riesgo de dengue."));
+        modelo.respuestas.add(pide("riesgo_provincias", Map.of("enfermedad", "dengue")));
+        modelo.respuestas.add(MensajeChat.asistente("Guayas tiene 72,4 % de riesgo de dengue."));
+
+        RespuestaAnalista r = analista.responder(List.of(MensajeChat.usuario("¿Y el dengue en Guayas?"))).block();
+
+        assertEquals(ServicioAnalista.CONSULTAR, modelo.recibidos.get(1).get(modelo.recibidos.get(1).size() - 1).contenido());
+        assertTrue(r.verificada(), r.respuesta());
+        assertEquals(List.of("riesgo_provincias"), r.herramientas());
+    }
+
+    @Test
+    void aceptaNingunaProvinciaCuandoElNivelEstaVacio() {
+        assertFalse(ServicioAnalista.generaliza("ninguna provincia tiene riesgo alto", "En riesgo alto (0): ninguna."));
+        assertTrue(ServicioAnalista.generaliza("ninguna provincia tiene riesgo alto", "En riesgo alto (1): Guayas."));
+        assertTrue(ServicioAnalista.generaliza("todas las provincias del norte", "En riesgo alto (0): ninguna."));
+    }
+
+    @Test
+    void laFichaTraeLosTresHorizontesYLosCasosNotificados() {
+        String ficha = analista.ejecutar(new LlamadaHerramienta("ficha_provincia",
+                Map.of("enfermedad", "dengue", "provincia", "guayas"))).block();
+        assertTrue(ficha.startsWith("Dengue en Guayas, con datos hasta la semana 45 de 2026"), ficha);
+        assertTrue(ficha.contains("- Casos de dengue notificados en la semana 45 de 2026: 120 (umbral de brote para esa semana: 95)."), ficha);
+        for (int h : List.of(2, 3, 4)) {
+            assertTrue(ficha.contains("- Pronóstico de dengue a " + h + " semanas"), ficha);
+        }
+        assertTrue(ficha.contains("probabilidad de brote 72,4 %, riesgo alto, puesto 1"), ficha);
+
+        // sin enfermedad pedida se consultan las dos; Manabí solo está en los datos de leptospirosis de la prueba
+        String lasDos = analista.ejecutar(new LlamadaHerramienta("ficha_provincia", Map.of("provincia", "Manabí"))).block();
+        assertTrue(lasDos.contains("Dengue: No conozco la provincia Manabí"), lasDos);
+        assertTrue(lasDos.contains("Leptospirosis en Manabí, con datos hasta la semana 44 de 2026"), lasDos);
     }
 
     @Test
