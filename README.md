@@ -90,7 +90,7 @@ Los comandos dependen de `kadi.cmd`, `kadi.sh`, `scripts/`, `infra/`, `docker-co
 | Job de streaming | http://localhost:4040 |
 | Historial de Spark | http://localhost:18080 |
 | Kafka UI | http://localhost:8090 |
-| MLflow | http://localhost:5000 |
+| MLflow | http://localhost:5000 (o el puerto de `MLFLOW_PUERTO` en `.env`) |
 | Kafka | `localhost:9094` |
 | PostgreSQL | `localhost:5432`, usuario y clave `kadi` |
 
