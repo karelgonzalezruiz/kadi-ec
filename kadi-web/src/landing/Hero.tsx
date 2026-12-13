@@ -68,7 +68,7 @@ export function Hero({ retraso = 0 }: { retraso?: number }) {
             transition={{ delay: retraso + 0.7, duration: 0.7, ease: SALIDA }}
             className="mt-10 flex flex-wrap gap-3">
             <Boton href="/dashboard" flecha>Ver dashboard</Boton>
-            <Boton variante="cristal" onClick={() => setBrote(true)}>Qué es un brote</Boton>
+            <Boton variante="cristal" onClick={() => setBrote(true)}>¿Qué es un brote?</Boton>
           </motion.div>
         </div>
 
@@ -85,7 +85,7 @@ export function Hero({ retraso = 0 }: { retraso?: number }) {
         </div>
       </div>
 
-      <Ventana abierta={brote} alCerrar={() => setBrote(false)} titulo="Qué es un brote">
+      <Ventana abierta={brote} alCerrar={() => setBrote(false)} titulo="¿Qué es un brote?">
         {datos && <QueEsUnBrote detalle={datos.detalle} />}
       </Ventana>
     </section>
