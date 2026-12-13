@@ -19,13 +19,16 @@ public record RegresionLogistica(double regularizacion, double mezclaL1) impleme
         this(0.01, 0.0);
     }
 
-    /** Configuraciones que se comparan en la validación walk-forward. */
+    /**
+     * Configuraciones que se comparan en la validación walk-forward: solo L2 (ridge), que conserva todas
+     * las variables con su peso. Con L1, leptospirosis dejaba el clima en 0 por diferencias de milésimas
+     * en la validación (AUC PR 0,113 frente a 0,111) y rendía menos en 2025–2026; así las dos enfermedades
+     * usan las mismas variables.
+     */
     public static List<Candidato> variantes() {
         List<Candidato> lista = new ArrayList<>();
         for (double reg : new double[] {0.01, 0.05, 0.1, 0.2, 0.5}) {
-            for (double l1 : new double[] {0.0, 0.5}) {
-                lista.add(new RegresionLogistica(reg, l1));
-            }
+            lista.add(new RegresionLogistica(reg, 0.0));
         }
         return lista;
     }
