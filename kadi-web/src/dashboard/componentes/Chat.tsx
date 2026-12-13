@@ -86,7 +86,11 @@ export function Chat() {
       const r = await pedirJson<RespuestaChat>('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mensajes: conversacion.slice(-12).map(m => ({ rol: m.rol, texto: m.texto.slice(0, 1000) })) }),
+        // lo que se está mirando: si la pregunta no dice la enfermedad o la provincia, la API usa estas
+        body: JSON.stringify({
+          mensajes: conversacion.slice(-12).map(m => ({ rol: m.rol, texto: m.texto.slice(0, 1000) })),
+          contexto: { enfermedad, provincia },
+        }),
         signal: control.signal,
       })
       setSinOllama(false)
@@ -106,7 +110,7 @@ export function Chat() {
       setPensando(false)
       peticion.current = null
     }
-  }, [mensajes, pensando, provincias, setResaltadas])
+  }, [mensajes, pensando, provincias, setResaltadas, enfermedad, provincia])
 
   /** Sin Ollama: la explicación de plantilla de la provincia elegida. */
   const leerPlantilla = useCallback(async () => {
