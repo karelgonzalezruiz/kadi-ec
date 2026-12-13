@@ -2,6 +2,7 @@ import { scaleLinear } from 'd3-scale'
 import { area, curveMonotoneX, line } from 'd3-shape'
 import { motion, useReducedMotion } from 'motion/react'
 import { type PointerEvent, useId, useRef, useState } from 'react'
+import { marcasAlineadas } from '../../datos/ejes'
 import { numero } from '../../datos/formato'
 import type { PuntoSerieCompleto } from '../datos/tipos'
 import { Burbuja, FilaBurbuja, indiceEn, Rejilla } from './base'
@@ -32,7 +33,9 @@ export function CasosLluvia({ serie }: { serie: PuntoSerieCompleto[] }) {
   const maxLluvia = Math.max(1, ...serie.map(p => p.lluvia_mm ?? 0))
   const marcasCasos = marcas(maxCasos)
   const y = scaleLinear().domain([0, marcasCasos.at(-1) ?? maxCasos]).range([alto - M.abajo, M.arriba])
-  const yLluvia = scaleLinear().domain([0, maxLluvia * 1.15]).range([alto - M.abajo, M.arriba + 30])
+  // La lluvia usa los mismos tramos que los casos: cada rótulo en mm cae sobre una línea de la rejilla
+  const marcasLluvia = marcasAlineadas(maxLluvia, marcasCasos.length - 1)
+  const yLluvia = scaleLinear().domain([0, marcasLluvia.at(-1) ?? maxLluvia]).range([alto - M.abajo, M.arriba])
   const xc = (i: number) => M.izquierda + paso * (i + 0.5)
   const lluvia = area<PuntoSerieCompleto>().x((_, i) => xc(i)).y0(alto - M.abajo).y1(p => yLluvia(p.lluvia_mm ?? 0)).curve(curveMonotoneX)
   const lluviaLinea = line<PuntoSerieCompleto>().x((_, i) => xc(i)).y(p => yLluvia(p.lluvia_mm ?? 0)).curve(curveMonotoneX)
@@ -46,7 +49,7 @@ export function CasosLluvia({ serie }: { serie: PuntoSerieCompleto[] }) {
   return (
     <div ref={caja} className="relative h-full min-h-[16rem] w-full" onPointerMove={mover} onPointerLeave={() => setIndice(null)}>
       {ancho > 0 && n > 0 && (
-        <svg width={ancho} height={alto} className="block overflow-visible" role="img" aria-label="Casos semanales y lluvia">
+        <svg width={ancho} height={alto} className="block" role="img" aria-label="Casos semanales y lluvia">
           <defs>
             <linearGradient id={`ll${id}`} x1="0" x2="0" y1="0" y2="1">
               <stop offset="0" stopColor={COLOR.azul} stopOpacity="0.45" />
@@ -58,8 +61,8 @@ export function CasosLluvia({ serie }: { serie: PuntoSerieCompleto[] }) {
             </pattern>
           </defs>
           <Rejilla marcas={marcasCasos} y={y} x0={M.izquierda} x1={ancho0} formato={v => numero(v)} />
-          {marcas(maxLluvia * 1.15, 3).map(m => (
-            <text key={m} x={ancho0 + 8} y={yLluvia(m)} dy="0.32em" className="cifra text-[11px]" fill={COLOR.azul} opacity={0.8}>{m} mm</text>
+          {marcasLluvia.map(m => (
+            <text key={m} x={ancho0 + 8} y={yLluvia(m)} dy="0.32em" className="cifra text-[11px]" fill={COLOR.azul} opacity={0.8}>{numero(m)} mm</text>
           ))}
 
           <motion.path d={lluvia(serie) ?? ''} fill={`url(#ll${id})`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.9, delay: 0.5 }} />

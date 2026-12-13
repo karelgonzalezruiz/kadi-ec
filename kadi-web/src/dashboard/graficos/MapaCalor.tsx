@@ -25,7 +25,7 @@ export function MapaCalor({ filas, alElegir }: { filas: FilaCalor[]; alElegir: (
         <span />
         {columnas.map((p, c) => (
           <span key={c} className={`cifra text-center text-[0.68rem] ${celda?.c === c ? 'text-tinta' : 'text-tinta-3'}`}>
-            {c % 4 === 0 || c === columnas.length - 1 ? `S${p.semana}` : ''}
+            {(columnas.length - 1 - c) % 4 === 0 ? `S${p.semana}` : ''}
           </span>
         ))}
         {filas.map((fila, f) => (

@@ -2,6 +2,7 @@ import { scaleLinear } from 'd3-scale'
 import { curveMonotoneX, line } from 'd3-shape'
 import { motion, useReducedMotion } from 'motion/react'
 import { type PointerEvent, useId, useRef } from 'react'
+import { marcasAlineadas } from '../../datos/ejes'
 import { numero } from '../../datos/formato'
 import type { PuntoSerieCompleto } from '../datos/tipos'
 import { indiceEn, Rejilla } from './base'
@@ -25,7 +26,8 @@ export function BarrasSemanales({ serie, indice, setIndice }: { serie: PuntoSeri
   const y = scaleLinear().domain([0, marcasY.at(-1) ?? 1]).range([alto - M.abajo, M.arriba])
   const xc = (i: number) => M.izquierda + paso * (i + 0.5)
   const maxLluvia = Math.max(1, ...serie.map(p => p.lluvia_mm ?? 0))
-  const marcasLluvia = marcas(maxLluvia * 1.1, 3)
+  // La lluvia usa los mismos tramos que los casos: cada rótulo en mm cae sobre una línea de la rejilla
+  const marcasLluvia = marcasAlineadas(maxLluvia, marcasY.length - 1)
   const yLluvia = scaleLinear().domain([0, marcasLluvia.at(-1) ?? 1]).range([alto - M.abajo, M.arriba])
   const lluvia = line<PuntoSerieCompleto>().defined(p => p.lluvia_mm != null).x((_, i) => xc(i)).y(p => yLluvia(p.lluvia_mm ?? 0)).curve(curveMonotoneX)
   const mover = (e: PointerEvent) => {
@@ -61,7 +63,7 @@ export function BarrasSemanales({ serie, indice, setIndice }: { serie: PuntoSeri
             )
           })}
           {marcasLluvia.map(m => (
-            <text key={m} x={ancho - M.derecha + 8} y={yLluvia(m)} dy="0.32em" className="cifra text-[11px]" fill={COLOR.azul} opacity={0.85}>{m} mm</text>
+            <text key={m} x={ancho - M.derecha + 8} y={yLluvia(m)} dy="0.32em" className="cifra text-[11px]" fill={COLOR.azul} opacity={0.85}>{numero(m)} mm</text>
           ))}
           <motion.path d={lluvia(serie) ?? ''} fill="none" stroke={COLOR.azul} strokeWidth={1.8} strokeLinejoin="round" pointerEvents="none"
             initial={reducido ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.2, delay: 0.5 }} />
