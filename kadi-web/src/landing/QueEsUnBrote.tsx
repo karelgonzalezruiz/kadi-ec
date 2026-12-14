@@ -86,11 +86,16 @@ export function QueEsUnBrote({ detalle }: { detalle: DetalleProvincia }) {
           <circle cx={x(foco)} cy={y(p.umbral)} r="3.5" fill="#000" stroke="rgb(255 255 255 / 0.6)" strokeWidth="1.5" />
           <circle cx={x(foco)} cy={y(p.casos)} r="4.5" fill={enBrote(foco) ? 'var(--color-riesgo-alto)' : '#fff'} />
         </svg>
-        <p className="mt-3 text-[14px] text-texto-2 2xl:text-[16px]" aria-live="polite">
-          Semana del {fechaLarga(dia(p.inicio))}: <span className="cifra text-texto">{numero(p.casos)}</span> casos, umbral <span className="cifra text-texto">{numero(p.umbral)}</span>
-          {enBrote(foco) ? <span className="text-riesgo-alto"> · en brote</span> : <span> · sin brote</span>}
-          {indice == null && <span className="text-texto-3"> · pase el cursor para ver otra semana</span>}
-        </p>
+        {/* La pista ocupa su línea aunque no se vea: así la ventana no cambia de alto al pasar el cursor */}
+        <div className="mt-3 text-[14px] text-texto-2 2xl:text-[16px]">
+          <p aria-live="polite">
+            Semana del {fechaLarga(dia(p.inicio))}: <span className="cifra text-texto">{numero(p.casos)}</span> casos, umbral <span className="cifra text-texto">{numero(p.umbral)}</span>
+            {enBrote(foco) ? <span className="text-riesgo-alto"> · en brote</span> : <span> · sin brote</span>}
+          </p>
+          <p className={`mt-1 text-texto-3 transition-opacity ${indice == null ? '' : 'invisible opacity-0'}`} aria-hidden={indice != null}>
+            Pase el cursor por el gráfico para ver otra semana.
+          </p>
+        </div>
       </figure>
     </div>
   )
