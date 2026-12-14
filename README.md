@@ -376,8 +376,9 @@ semana 48, el **12 de diciembre de 2026**.
 | Temperatura y humedad (Open-Meteo) | 2 de diciembre de 2026 |
 | Lluvia (CHIRPS) | 5 de diciembre de 2026 (semana 48) |
 
-El periodo de trabajo es el que pide el enunciado: **entrenamiento con 2020–2024** (incluye El
-Niño 2023–24) y **prueba con 2025–2026**.
+Para evaluar los clasificadores se hizo un corte por **semana de emisión del pronóstico**:
+**2020–2024** para el entrenamiento (incluye El Niño 2023–24) y **2025–2026** para evaluar
+los pronósticos y ajustar la calibración de las probabilidades.
 
 ---
 
@@ -468,7 +469,7 @@ flowchart LR
     A --> V2[Entrena 2020-2022<br/>valida 2023]
     A --> V3[Entrena 2020-2023<br/>valida 2024]
     V1 & V2 & V3 --> G[Gana el mayor AUC PR<br/>en validación]
-    G --> P[Reentrena con 2020-2024<br/>prueba en 2025-2026]
+    G --> P[Entrena los clasificadores con 2020-2024<br/>y pronostica para 2025-2026]
     P --> C[Calibración de Platt<br/>y niveles 15 % y 50 %]
     C --> PR[Modelo de producción<br/>reentrenado con todo]
     PR --> HD["/models y /processed/predicciones"]
@@ -480,9 +481,15 @@ flowchart LR
 - **Pipeline de cada modelo:** imputación por la mediana, codificación *one-hot* de la región,
   ensamblado de variables y el clasificador. Las semanas de brote, que son pocas, se ponderan
   más para que el modelo no aprenda a decir siempre "no hay brote".
-- **Calibración:** como las semanas de brote se sobreponderan, las probabilidades salen
-  infladas. La calibración de Platt las corrige para que un 60 % ocurra unas 60 de cada 100
-  veces, sin cambiar el orden de las provincias.
+- **Calibración de las probabilidades.** Durante el entrenamiento se da más peso a las semanas
+  con brote para que el clasificador aprenda a detectarlas. Esa ponderación puede elevar los
+  puntajes, así que después se aplica la calibración de Platt para que los porcentajes se
+  acerquen a la frecuencia observada. Por ejemplo, si el modelo estima un 20 % de riesgo en
+  varias situaciones parecidas, buscamos que aproximadamente 20 de cada 100 terminen en brote.
+  El ajuste usa predicciones y brotes observados de **2025–2026**, después del periodo con el
+  que se construyó el canal endémico (2020–2024). La transformación conserva el orden del
+  ranking y las AUC, y el cambio de escala puede mover una provincia por encima o por debajo
+  de los umbrales de **15 %** y **50 %**.
 - **Niveles fijos:** medio desde 15 % y alto desde 50 %. Las métricas cuentan como aviso desde
   el riesgo medio.
 - **Por qué el recall manda:** en salud pública, un brote sin aviso cuesta vidas y
@@ -497,9 +504,11 @@ flowchart LR
 
 ## Resultados verificados
 
-Prueba fuera de muestra en **2025 y 2026**, años que el modelo no vio para entrenar ni para
-elegir hiperparámetros. Horizonte de 3 semanas, aviso desde el riesgo medio (15 %). En las dos
-enfermedades ganó la **regresión logística**.
+Los hiperparámetros y el modelo ganador se eligieron por AUC PR en la validación temporal
+anterior a 2025. Las AUC de **2025–2026** miden qué tan bien los clasificadores ordenaron las
+semanas según el riesgo de brote. Las métricas al **15 %** y el número de episodios avisados
+describen cómo habrían funcionado las alertas en ese histórico con la calibración ajustada
+sobre el mismo periodo. A 3 semanas, en las dos enfermedades ganó la **regresión logística**.
 
 ### Dengue a 3 semanas
 
@@ -1133,10 +1142,6 @@ la web, y valida el `docker-compose.yml` y los scripts de infraestructura.
   vigilancia; el subregistro varía entre provincias.
 - **Leptospirosis tiene pocos casos**, así que su recall y su precisión son más bajos que los de
   dengue.
-- **Calibración.** Las probabilidades se calibran con las semanas desde 2025, porque el canal
-  endémico se calcula con 2020–2024 y en esos años los brotes salen más raros de lo real. Esto no
-  cambia el orden de las provincias ni las AUC, pero sí influye en el recall y la precisión con
-  los umbrales de 15 % y 50 %.
 - **Agua estancada.** Sentinel-1 no pasa todas las semanas por todas las provincias; si la imagen
   cubre menos de la mitad de la provincia, el dato queda vacío y se imputa.
 - **Un solo equipo.** Los tres DataNodes y los dos workers de Spark corren en la misma máquina:
