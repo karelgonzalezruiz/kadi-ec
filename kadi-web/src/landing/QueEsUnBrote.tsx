@@ -4,10 +4,10 @@ import { numero } from '../datos/formato'
 import type { DetalleProvincia } from '../datos/tipos'
 
 const ANCHO = 720
-const ALTO = 300
+const ALTO = 214
 const IZQ = 50
 const DER = ANCHO - 6
-const PISO = 270
+const PISO = 184
 const TECHO = 12
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 
@@ -51,8 +51,8 @@ export function QueEsUnBrote({ detalle }: { detalle: DetalleProvincia }) {
   }
 
   return (
-    <div className="mt-6 grid grid-cols-1 items-start gap-x-[clamp(32px,4vw,90px)] gap-y-8 lg:grid-cols-[1fr_1.25fr] lg:items-center">
-      <div className="max-w-[38em] space-y-3 text-[15px] leading-relaxed text-texto-2 2xl:text-[17px]">
+    <div className="mt-6 grid grid-cols-1 items-start gap-x-[clamp(32px,4vw,90px)] gap-y-8 lg:grid-cols-[1fr_1.25fr]">
+      <div className="max-w-[38em] space-y-4 text-[17px] leading-relaxed text-texto-2 2xl:text-[19px]">
         <p>Hay brote cuando los casos de la semana superan el umbral de la provincia: lo normal para esa época entre 2020 y 2024, más dos desviaciones estándar. Además tiene que haber al menos 2 casos.</p>
         <p>Avisamos desde el 15 % de probabilidad para que se escapen pocos: una alerta de más cuesta una visita; un brote sin aviso cuesta semanas de contagios.</p>
       </div>
@@ -89,7 +89,7 @@ export function QueEsUnBrote({ detalle }: { detalle: DetalleProvincia }) {
         <p className="mt-3 text-[14px] text-texto-2 2xl:text-[16px]" aria-live="polite">
           Semana del {fechaLarga(dia(p.inicio))}: <span className="cifra text-texto">{numero(p.casos)}</span> casos, umbral <span className="cifra text-texto">{numero(p.umbral)}</span>
           {enBrote(foco) ? <span className="text-riesgo-alto"> · en brote</span> : <span> · sin brote</span>}
-          {indice == null && <span className="text-texto-3"> · pase el cursor por el gráfico para ver otra semana</span>}
+          {indice == null && <span className="text-texto-3"> · pase el cursor para ver otra semana</span>}
         </p>
       </figure>
     </div>
