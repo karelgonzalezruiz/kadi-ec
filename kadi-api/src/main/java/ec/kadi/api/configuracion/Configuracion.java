@@ -14,6 +14,8 @@ import ec.kadi.api.aplicacion.ServicioIngesta;
 import ec.kadi.api.adaptadores.salida.kafka.ColaErroresKafka;
 import ec.kadi.api.aplicacion.ServicioExplicacion;
 import ec.kadi.api.aplicacion.ServicioRedaccion;
+import ec.kadi.api.aplicacion.Sincronia;
+import ec.kadi.api.dominio.Enfermedades;
 import ec.kadi.api.dominio.puertos.entrada.ConsultarVigilancia;
 import ec.kadi.api.dominio.puertos.entrada.ExplicarRiesgo;
 import ec.kadi.api.dominio.puertos.entrada.RedactarExplicacion;
@@ -24,6 +26,7 @@ import ec.kadi.api.dominio.puertos.salida.RegistroErrores;
 import ec.kadi.api.dominio.puertos.salida.HistorialAlertas;
 import ec.kadi.api.dominio.puertos.salida.Mensajeria;
 import ec.kadi.api.dominio.puertos.salida.ModeloLenguaje;
+import ec.kadi.api.dominio.puertos.salida.RedaccionesGuardadas;
 import ec.kadi.api.dominio.puertos.salida.Suscriptores;
 import ec.kadi.api.dominio.puertos.salida.VistasBatch;
 import java.time.Clock;
@@ -82,9 +85,15 @@ public class Configuracion implements WebFluxConfigurer {
         return new ServicioAnalista(modelo, consultas, explicaciones, alertas, horizonte);
     }
 
+    /** Un solo redactor para las explicaciones y el boletín: comparten lo ya redactado. */
     @Bean
-    ServicioRedaccion servicioRedaccion(ExplicarRiesgo explicaciones, ModeloLenguaje modelo) {
-        return new ServicioRedaccion(explicaciones, modelo);
+    Redactor redactor(ModeloLenguaje modelo, RedaccionesGuardadas guardadas) {
+        return new Redactor(modelo, guardadas);
+    }
+
+    @Bean
+    ServicioRedaccion servicioRedaccion(ExplicarRiesgo explicaciones, Redactor redactor) {
+        return new ServicioRedaccion(explicaciones, redactor);
     }
 
     @Bean
@@ -107,22 +116,39 @@ public class Configuracion implements WebFluxConfigurer {
     }
 
     @Bean
-    ServicioBoletin servicioBoletin(ConsultarVigilancia consultas, ModeloLenguaje modelo, Clock reloj,
+    ServicioBoletin servicioBoletin(ConsultarVigilancia consultas, Redactor redactor, Clock reloj,
                                     @Value("${kadi.telegram.horizonte}") int horizonte) {
-        return new ServicioBoletin(consultas, new Redactor(modelo), new BoletinPdf(), reloj, horizonte);
+        return new ServicioBoletin(consultas, redactor, new BoletinPdf(), reloj, horizonte);
     }
 
-    /** Deja listo el boletín al encender y cuando llegan datos nuevos, para que nadie espere a que se redacte. */
+    /**
+     * Deja redactados el boletín y la explicación de cada provincia al encender y cuando llegan datos nuevos, para
+     * que nadie espere al modelo de lenguaje. Va de a un texto por vez y empieza por las provincias con más riesgo;
+     * lo que ya está redactado con los mismos datos sale de la memoria o de la base sin llamar al modelo.
+     */
     @Bean
-    ApplicationRunner boletinListo(ServicioBoletin boletines, @Value("${kadi.boletin.revisar-minutos}") long minutos) {
+    ApplicationRunner textosListos(ServicioBoletin boletines, ConsultarVigilancia consultas, RedactarExplicacion redaccion,
+                                   @Value("${kadi.boletin.revisar-minutos}") long minutos) {
         return args -> {
             if (minutos > 0) {
                 Flux.interval(Duration.ZERO, Duration.ofMinutes(minutos))
                         .onBackpressureDrop()
-                        .concatMap(i -> boletines.generar(null, null).onErrorResume(e -> Mono.empty()))
+                        .concatMap(i -> boletines.generar(null, null).then()
+                                .thenMany(explicaciones(consultas, redaccion))
+                                .onErrorResume(e -> Mono.empty())
+                                .then())
                         .subscribe();
             }
         };
+    }
+
+    /** La explicación redactada de cada provincia, con el mismo horizonte que pide la web. */
+    private static Flux<?> explicaciones(ConsultarVigilancia consultas, RedactarExplicacion redaccion) {
+        return Flux.fromIterable(Enfermedades.TODAS)
+                .concatMap(e -> Sincronia.deConsulta(consultas, e, null, null, null)
+                        .flatMapMany(h -> consultas.riesgo(e, h, null, null)
+                                .concatMap(r -> redaccion.redactar(e, h, r.codProvincia(), null, null)
+                                        .onErrorResume(x -> Mono.empty()))));
     }
 
     @Bean

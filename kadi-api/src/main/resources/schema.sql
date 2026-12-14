@@ -41,5 +41,14 @@ CREATE TABLE IF NOT EXISTS suscriptor (
     desde TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Textos que redactó el modelo de lenguaje (explicaciones por provincia y análisis del boletín).
+-- La clave es la huella del modelo, sus instrucciones y los hechos: con datos nuevos cambia y se redacta otra vez.
+CREATE TABLE IF NOT EXISTS redaccion (
+    clave   TEXT PRIMARY KEY,
+    texto   TEXT NOT NULL,
+    modelo  TEXT,
+    creada  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- la tabla la publica Spark; en bases creadas antes de esta columna hay que agregarla
 ALTER TABLE IF EXISTS metrica ADD COLUMN IF NOT EXISTS precision_alto double precision;
