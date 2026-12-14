@@ -365,7 +365,7 @@ public final class ServicioAvisos implements AvisarAlertas {
                         .flatMap(r -> Mono.zip(
                                 redaccion.redactar(e, hs.get(e), r.codProvincia(), r.anio(), r.semana()).map(t -> t.texto()),
                                 masDatos(e, hs.get(e), r))
-                                .map(t -> titulo(e, r.provincia(), r.nivel()) + "\n" + t.getT1() + t.getT2())))
+                                .map(t -> titulo(e, r.provincia(), r.nivel()) + "\n" + t.getT1().strip() + t.getT2())))
                 .collectList())
                 .map(textos -> textos.isEmpty()
                         ? "No encontré la provincia \"" + provincia + "\". Revise cómo está escrita, por ejemplo: /explica Los Ríos"
@@ -373,41 +373,32 @@ public final class ServicioAvisos implements AvisarAlertas {
     }
 
     /**
-     * Lo que /explica suma al párrafo del aviso, sacado de los datos (sin modelo de lenguaje): el riesgo a 2, 3
-     * y 4 semanas, el cambio frente a la semana anterior, los casos de las últimas semanas y el clima frente a lo normal.
+     * Lo que /explica suma al párrafo del aviso, sacado de los datos (sin modelo de lenguaje) y escrito como su
+     * continuación: cómo cambió la probabilidad frente a la semana anterior y los casos de las últimas semanas.
      */
     private Mono<String> masDatos(String enf, int h, RiesgoProvincia r) {
-        Mono<List<String>> horizontes = Flux.fromIterable(Enfermedades.HORIZONTES)
-                .concatMap(x -> consultas.riesgo(enf, x, null, null).filter(p -> p.codProvincia().equals(r.codProvincia())).next()
-                        .map(p -> "a " + x + " semanas " + TextoExplicacion.porcentaje(p.probabilidad()) + " (" + p.nivel() + ")"))
-                .collectList();
-        Mono<List<PuntoSerie>> serie = consultas.serie(enf, h, r.codProvincia(), null, null).collectList();
-        return Mono.zip(horizontes, serie).map(t -> {
-            StringBuilder sb = new StringBuilder("\n\nMás datos:\n");
-            if (!t.getT1().isEmpty()) {
-                sb.append("• Riesgo de brote ").append(String.join(", ", t.getT1())).append(".\n");
+        return consultas.serie(enf, h, r.codProvincia(), null, null).collectList().map(puntos -> {
+            if (puntos.size() < 2) {
+                return "";
             }
-            List<PuntoSerie> puntos = t.getT2();
-            if (puntos.size() >= 2) {
-                PuntoSerie ahora = puntos.get(puntos.size() - 1);
-                PuntoSerie antes = puntos.get(puntos.size() - 2);
-                if (ahora.probabilidad() != null && antes.probabilidad() != null) {
-                    double cambio = (ahora.probabilidad() - antes.probabilidad()) * 100;
-                    sb.append("• Frente a la semana anterior: ").append(Math.abs(cambio) < 0.5 ? "casi igual, "
-                                    : cambio > 0 ? "subió de " : "bajó de ")
-                            .append(Math.abs(cambio) < 0.5 ? "" : TextoExplicacion.porcentaje(antes.probabilidad()) + " a ")
-                            .append(TextoExplicacion.porcentaje(ahora.probabilidad())).append(".\n");
-                }
-                List<String> casos = puntos.subList(Math.max(0, puntos.size() - 4), puntos.size()).stream()
-                        .map(p -> p.casos() == null ? "sin dato" : TextoExplicacion.cifra(p.casos())).toList();
-                sb.append("• Casos de las últimas ").append(casos.size()).append(" semanas: ").append(String.join(", ", casos));
-                if (ahora.umbral() != null) {
-                    sb.append(" (umbral de brote de la última: ").append(TextoExplicacion.cifra(ahora.umbral())).append(')');
-                }
-                sb.append(".\n");
+            PuntoSerie ahora = puntos.get(puntos.size() - 1);
+            PuntoSerie antes = puntos.get(puntos.size() - 2);
+            StringBuilder sb = new StringBuilder();
+            if (ahora.probabilidad() != null && antes.probabilidad() != null) {
+                double cambio = (ahora.probabilidad() - antes.probabilidad()) * 100;
+                sb.append(" Frente a la semana anterior, la probabilidad ")
+                        .append(Math.abs(cambio) < 0.5 ? "se mantuvo en " + TextoExplicacion.porcentaje(ahora.probabilidad())
+                                : (cambio > 0 ? "subió" : "bajó") + " de " + TextoExplicacion.porcentaje(antes.probabilidad())
+                                + " a " + TextoExplicacion.porcentaje(ahora.probabilidad()));
             }
-            sb.append(ServicioAnalista.climaFrenteALoNormal(puntos, true));
-            return sb.toString().stripTrailing();
+            List<String> casos = puntos.subList(Math.max(0, puntos.size() - 4), puntos.size()).stream()
+                    .filter(p -> p.casos() != null).map(p -> TextoExplicacion.cifra(p.casos())).toList();
+            if (casos.size() >= 2) {
+                String lista = String.join(", ", casos.subList(0, casos.size() - 1)) + " y " + casos.get(casos.size() - 1);
+                sb.append(sb.isEmpty() ? " Los casos" : ", y los casos").append(" de las últimas ").append(casos.size())
+                        .append(" semanas fueron ").append(lista);
+            }
+            return sb.isEmpty() ? "" : sb.append('.').toString();
         }).onErrorResume(e -> Mono.just("")).defaultIfEmpty("");
     }
 
