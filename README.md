@@ -84,20 +84,21 @@ flowchart LR
         S1[Sentinel-1<br/>agua estancada]
         INEC[HDX e INEC<br/>límites y población]
     end
-    subgraph Ingesta[1. Ingesta - Python]
+    subgraph Ingesta["1. Ingesta en Python"]
         PY[pdfplumber, Earth Engine,<br/>descargas HTTP]
     end
-    subgraph HDFS
+    subgraph HDFS["HDFS: NameNode y 3 DataNodes, replicación 3"]
         RAW["/raw"]
         PROC["/processed<br/>Parquet por año y semana"]
         MOD["/models"]
     end
-    subgraph Spark
+    subgraph Spark["Spark: máster y 2 workers"]
         B[2. Batch<br/>limpieza y variables]
         ML[3. MLlib<br/>entrenamiento]
         ST[4. Structured Streaming]
+        SV[Publicación<br/>a PostgreSQL]
     end
-    subgraph Kafka
+    subgraph Kafka["Kafka: 1 broker KRaft, 3 particiones por tópico"]
         T1[casos-reportados]
         T2[clima]
         T3[satelite-agua]
@@ -105,6 +106,7 @@ flowchart LR
         T5[ingesta-errores]
     end
     P[Productores replay]
+    MLF[MLflow<br/>registro de entrenamientos]
     PG[(PostgreSQL + PostGIS)]
     API[5. API Spring WebFlux]
     WEB[Landing y dashboard]
@@ -112,14 +114,14 @@ flowchart LR
     LLM[Ollama<br/>modelo de lenguaje local]
 
     MSP & CH & OM & S1 & INEC --> PY --> RAW
-    RAW --> B --> PROC --> ML --> MOD
-    ML --> PROC
+    RAW --> B --> PROC
+    PROC --> ML --> MOD
+    ML -.-> MLF
     PROC --> P --> T1 & T2 & T3
     T1 & T2 & T3 --> ST
-    MOD --> ST
-    ST --> T4
-    ST --> T5
-    PROC & MOD --> PG
+    PROC & MOD --> ST
+    ST --> T4 & T5
+    PROC & MOD --> SV --> PG
     PG --> API
     T4 & T5 --> API
     API --> WEB
