@@ -9,6 +9,7 @@ import { useConsulta } from '../datos/consulta'
 import type { Alerta, Enfermedad, ErrorIngesta, Estado, Nivel } from '../datos/tipos'
 import { useTablero } from '../estado'
 import { Cifra } from '../graficos/Cifra'
+import { QrTelegram } from '../../componentes/QrTelegram'
 import { COLOR, COLOR_NIVEL, haceCuanto } from '../graficos/util'
 
 const fecha = new Intl.DateTimeFormat('es-EC', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
@@ -282,6 +283,11 @@ function Telegram() {
           className="flex h-9 items-center gap-1.5 rounded-full bg-tinta px-4 text-[0.76rem] font-medium text-negro transition-transform hover:-translate-y-px">
           Abrir <Icono d={ICONOS.flecha} className="size-3.5" grosor={1.8} />
         </a>
+      </div>
+      {/* En la computadora: el QR abre el bot en el teléfono */}
+      <div className="mt-3 hidden items-center gap-3.5 rounded-[1rem] border border-white/[0.08] bg-white/[0.03] p-3.5 lg:flex">
+        <QrTelegram className="size-24 shrink-0" />
+        <p className="text-[0.8rem] leading-relaxed text-tinta-2">Escanea con el teléfono para abrir el bot y escribir /suscribir.</p>
       </div>
       <ul className="mt-2 flex flex-1 flex-col">
         {COMANDOS.map(([c, d]) => (

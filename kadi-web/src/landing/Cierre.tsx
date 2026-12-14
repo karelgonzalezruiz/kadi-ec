@@ -1,5 +1,6 @@
 import { motion } from 'motion/react'
 import { Boton } from '../componentes/Boton'
+import { QrTelegram } from '../componentes/QrTelegram'
 
 /** Llamado final hacia el dashboard. */
 export function Cierre() {
@@ -11,6 +12,11 @@ export function Cierre() {
         <div className="mt-12 flex flex-wrap justify-center gap-3">
           <Boton href="/dashboard" flecha>Ver dashboard</Boton>
           <Boton variante="cristal" href="https://t.me/kadi_alertas_bot">Avisos por Telegram</Boton>
+        </div>
+        {/* En la computadora: el QR abre el bot en el teléfono (en el teléfono basta el botón) */}
+        <div className="mt-10 hidden items-center justify-center gap-4 lg:flex">
+          <QrTelegram className="size-28" />
+          <p className="max-w-[16em] text-left text-[15px] leading-relaxed text-texto-2">Escanea con el teléfono para abrir el bot de Telegram.</p>
         </div>
       </motion.div>
     </section>
