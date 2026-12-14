@@ -76,66 +76,34 @@ El dato recorre cinco fases, siempre en el mismo orden: **ingesta → batch → 
 streaming → servicio**.
 
 ```mermaid
-flowchart LR
-    subgraph Fuentes
-        MSP[Gacetas PDF del MSP]
-        CH[CHIRPS<br/>lluvia]
-        OM[Open-Meteo ERA5<br/>temperatura y humedad]
-        S1[Sentinel-1<br/>agua estancada]
-        INEC[HDX e INEC<br/>límites y población]
-    end
-    subgraph Ingesta["1. Ingesta en Python"]
-        PY[pdfplumber, Earth Engine,<br/>descargas HTTP]
-    end
-    subgraph HDFS["HDFS: NameNode y 3 DataNodes, replicación 3"]
-        RAW["/raw"]
-        PROC["/processed<br/>Parquet por año y semana"]
-        MOD["/models"]
-    end
-    subgraph Spark["Spark: máster y 2 workers"]
-        B[2. Batch<br/>limpieza y variables]
-        ML[3. MLlib<br/>entrenamiento]
-        ST[4. Structured Streaming]
-        SV[Publicación<br/>a PostgreSQL]
-    end
-    subgraph Kafka["Kafka: 1 broker KRaft, 3 particiones por tópico"]
-        T1[casos-reportados]
-        T2[clima]
-        T3[satelite-agua]
-        T4[alertas-riesgo]
-        T5[ingesta-errores]
-    end
-    P[Productores replay]
-    MLF[MLflow<br/>registro de entrenamientos]
-    PG[(PostgreSQL + PostGIS)]
-    API[5. API Spring WebFlux]
-    WEB[Landing y dashboard]
-    TG[Bot de Telegram]
-    LLM[Ollama<br/>modelo de lenguaje local]
-
-    MSP & CH & OM & S1 & INEC --> PY --> RAW
-    RAW --> B --> PROC
-    PROC --> ML --> MOD
-    ML -.-> MLF
-    PROC --> P --> T1 & T2 & T3
-    T1 & T2 & T3 --> ST
-    PROC & MOD --> ST
-    ST --> T4 & T5
-    PROC & MOD --> SV --> PG
-    PG --> API
-    T4 & T5 --> API
-    API --> WEB
-    API --> TG
-    API <--> LLM
+---
+config:
+  htmlLabels: false
+  flowchart:
+    useMaxWidth: true
+    padding: 8
+    nodeSpacing: 24
+    rankSpacing: 25
+---
+flowchart TB
+    I["1. Ingesta en Python<br/>MSP, clima, satélite e INEC<br/>HDFS · /raw"]
+    I --> B["2. Spark batch<br/>Parquet · /processed"]
+    B --> M["3. Spark MLlib<br/>HDFS · /models"]
+    B --> K["Kafka<br/>Reproduce el histórico"]
+    B --> P[("PostgreSQL<br/>Publicación de Spark")]
+    M --> S["4. Spark Streaming"]
+    K --> S
+    S -->|alertas-riesgo en Kafka| A["5. API Spring WebFlux<br/>Dashboard y Telegram"]
+    P --> A
 ```
 
-| Fase | Qué hace | Dónde está |
+| Fase | Qué hace | Código |
 |---|---|---|
-| **1. Ingesta** | Descarga y lee las 692 gacetas del MSP, la lluvia, el clima, el radar y la población, y deja todo crudo en `/raw`. | `ingestion/` (Python) |
-| **2. Batch** | Spark limpia, une las cinco fuentes en una tabla provincia × semana desde 2020, calcula el canal endémico y las variables del modelo, y las guarda en Parquet. | `kadi-core/kadi-batch` |
-| **3. Modelo** | Spark MLlib compara cuatro modelos y una línea base para cada enfermedad y horizonte, elige el que mejor anticipa los brotes y guarda modelos y métricas en `/models`. | `kadi-core/kadi-ml` |
-| **4. Streaming** | Los productores reproducen las semanas por Kafka; Spark Structured Streaming recalcula el riesgo con cada dato y publica una alerta por provincia en `alertas-riesgo`. | `kadi-core/kadi-producers`, `kadi-core/kadi-streaming` |
-| **5. Servicio** | Spark publica los resultados en PostgreSQL/PostGIS; la API los sirve al dashboard, recibe las alertas en vivo, alimenta el bot de Telegram y conversa con el modelo de lenguaje. | `kadi-core/kadi-serving`, `kadi-api`, `kadi-web` |
+| **1.&nbsp;Ingesta** | Lee las 692 gacetas del MSP y descarga lluvia, clima, radar y población. Guarda los datos en `/raw`. | [Python](ingestion/) |
+| **2.&nbsp;Batch** | Une los datos por provincia y semana desde 2020. Calcula el canal endémico y guarda las variables en Parquet. | [Spark batch](kadi-core/kadi-batch/) |
+| **3.&nbsp;Modelo** | Compara cuatro modelos y una línea base por enfermedad y horizonte. Guarda la selección y las métricas en `/models`. | [Spark MLlib](kadi-core/kadi-ml/) |
+| **4.&nbsp;Streaming** | Reproduce las semanas por Kafka. Spark calcula el riesgo y publica alertas por provincia en `alertas-riesgo`. | [Productores](kadi-core/kadi-producers/) · [Streaming](kadi-core/kadi-streaming/) |
+| **5.&nbsp;Servicio** | Spark publica en PostgreSQL con PostGIS. La API sirve al dashboard, recibe las alertas e integra Telegram y Ollama. | [Publicación](kadi-core/kadi-serving/) · [API](kadi-api/) · [Web](kadi-web/) |
 
 ---
 
@@ -243,19 +211,19 @@ de los nombres de los servicios: si mueves o renombras algo de eso, hay que ajus
 
 | Servicio | Dirección | Para qué |
 |---|---|---|
-| Web (landing y dashboard) | http://localhost:8082 | La interfaz de KADI. El dashboard está en http://localhost:8082/dashboard |
-| API | http://localhost:8081 | Los datos en JSON, el boletín PDF y las alertas en vivo |
-| HDFS | http://localhost:9870 | Explorar `/raw`, `/processed` y `/models` |
-| Spark | http://localhost:8080 | El máster y sus dos workers |
-| Job de streaming | http://localhost:4040 | Los micro-lotes de Structured Streaming |
-| Historial de Spark | http://localhost:18080 | Los jobs de batch y entrenamiento ya terminados |
-| Kafka UI | http://localhost:8090 | Tópicos, particiones y mensajes |
-| MLflow | http://localhost:5000 (o `MLFLOW_PUERTO`) | Corridas de entrenamiento con sus parámetros y métricas |
+| Web | [localhost:8082](http://localhost:8082) | Landing y [dashboard](http://localhost:8082/dashboard) |
+| API | [localhost:8081](http://localhost:8081) | Datos JSON, boletín PDF y alertas en vivo |
+| HDFS | [localhost:9870](http://localhost:9870) | Explorar `/raw`, `/processed` y `/models` |
+| Spark | [localhost:8080](http://localhost:8080) | El máster y sus dos workers |
+| Job de streaming | [localhost:4040](http://localhost:4040) | Los micro-lotes de Structured Streaming |
+| Historial de Spark | [localhost:18080](http://localhost:18080) | Jobs de batch y entrenamiento terminados |
+| Kafka UI | [localhost:8090](http://localhost:8090) | Tópicos, particiones y mensajes |
+| MLflow | [localhost:5000](http://localhost:5000) o `MLFLOW_PUERTO` | Corridas, parámetros y métricas |
 | Kafka | `localhost:9094` | Para conectar un cliente desde la PC |
 | PostgreSQL | `localhost:5432` | Usuario y clave `kadi` |
 | Ollama | `localhost:11434` (con el perfil `llm`) | El modelo de lenguaje local |
-| Bot de Telegram | https://t.me/kadi_alertas_bot | Consultas y avisos en el teléfono |
-| Repositorio | https://github.com/karelgonzalezruiz/kadi-ec | Código fuente |
+| Bot de Telegram | [@kadi_alertas_bot](https://t.me/kadi_alertas_bot) | Consultas y avisos en el teléfono |
+| Repositorio | [kadi-ec](https://github.com/karelgonzalezruiz/kadi-ec) | Código fuente |
 
 ---
 
@@ -279,38 +247,31 @@ encender dos veces no repite el trabajo.
 config:
   sequence:
     mirrorActors: false
+    useMaxWidth: true
+    width: 98
+    height: 34
+    actorMargin: 23
+    diagramMarginX: 12
+    messageMargin: 18
+    messageFontSize: 14
+    wrap: true
 ---
 sequenceDiagram
-    actor Usuario
-    participant K as kadi encender
-    participant DC as Docker Compose
+    participant U as Usuario
+    participant D as Docker
     participant M as motor
     participant H as HDFS
     participant S as Spark
-    participant PG as PostgreSQL
-    participant KF as Kafka
-    Usuario->>K: kadi encender
-    K->>DC: up -d (crea .env si falta)
-    DC->>M: arranca después de HDFS, Kafka, Spark y PostgreSQL
-    M->>H: ¿existen las marcas de cada etapa?
-    alt falta la ingesta
-        M->>M: descarga gacetas, clima, radar y población
-        M->>H: copia data/raw a /raw
-    end
-    alt falta el batch o el modelo
-        M->>S: spark-submit BatchApp y luego MlApp
-        S->>H: Parquet en /processed y modelos en /models
-    end
-    alt falta publicar
-        M->>S: spark-submit ServicioApp
-        S->>PG: tablas provincia, semana_provincia, prediccion, metrica...
-    end
-    M->>S: spark-submit StreamingApp (queda corriendo)
-    M->>PG: ¿hay semanas publicadas sin alertas?
-    opt semanas pendientes
-        M->>KF: las reproduce por Kafka
-    end
-    M-->>DC: healthcheck "Listo"
+    participant P as PostgreSQL
+    U->>D: kadi encender
+    D->>M: Inicia el motor
+    M->>H: Carga /raw
+    M->>S: Ejecuta batch y MLlib
+    S->>H: Guarda los resultados
+    M->>S: Ejecuta la publicación
+    S->>P: Carga las tablas
+    M->>S: Inicia el streaming
+    M-->>D: Estado listo
 ```
 
 `kadi estado` lee ese avance desde `/tmp/kadi-estado`, el mismo archivo que usa el
@@ -463,17 +424,23 @@ compara cinco candidatos con Spark MLlib:
 | **Persistencia** | La línea base: "si hoy hay brote, dentro de *h* semanas también". |
 
 ```mermaid
-flowchart LR
-    F[features<br/>2020-2026] --> A[Ajuste de hiperparámetros<br/>walk-forward]
-    A --> V1[Entrena 2020-2021<br/>valida 2022]
-    A --> V2[Entrena 2020-2022<br/>valida 2023]
-    A --> V3[Entrena 2020-2023<br/>valida 2024]
-    V1 & V2 & V3 --> G[Gana el mayor AUC PR<br/>en validación]
-    G --> P[Entrena los clasificadores con 2020-2024<br/>y pronostica para 2025-2026]
-    P --> C[Calibración de Platt<br/>y niveles 15 % y 50 %]
-    C --> PR[Modelo de producción<br/>reentrenado con todo]
-    PR --> HD["/models y /processed/predicciones"]
-    P --> MF[MLflow]
+---
+config:
+  htmlLabels: false
+  flowchart:
+    useMaxWidth: true
+    padding: 8
+    nodeSpacing: 24
+    rankSpacing: 22
+---
+flowchart TB
+    A["Validación temporal"]
+    A --> V1["Entrena 2020–2021<br/>Valida 2022"]
+    A --> V2["Entrena 2020–2022<br/>Valida 2023"]
+    A --> V3["Entrena 2020–2023<br/>Valida 2024"]
+    V1 & V2 & V3 --> G["Selecciona por AUC PR<br/>Entrena con 2020–2024"]
+    G --> C["Pronostica y calibra<br/>con 2025–2026"]
+    C --> R["Reentrena para producción<br/>Guarda los modelos en HDFS"]
 ```
 
 - **Validación temporal, nunca aleatoria.** Si se mezclan semanas al azar, el modelo vería el
@@ -597,36 +564,30 @@ Es el flujo que pide el enunciado: **dato en Kafka → Spark → alerta → dash
 config:
   sequence:
     mirrorActors: false
+    useMaxWidth: true
+    width: 98
+    height: 34
+    actorMargin: 23
+    diagramMarginX: 12
+    messageMargin: 18
+    messageFontSize: 14
+    wrap: true
 ---
 sequenceDiagram
     participant R as ReplayApp
     participant K as Kafka
-    participant S as StreamingApp (Spark)
-    participant H as HDFS /models y /processed
-    participant A as API (ConsumidorAlertas)
-    participant PG as PostgreSQL
+    participant S as Spark
+    participant H as HDFS
+    participant A as API
     participant W as Dashboard
-    participant T as Bot de Telegram
-    R->>K: casos-reportados, clima y satelite-agua (clave = provincia)
-    loop cada 5 segundos (micro-lote)
-        S->>K: lee los mensajes nuevos
-        S->>S: valida rango y formato
-        alt mensaje inválido o semana sin batch
-            S->>K: ingesta-errores (mensaje + motivo)
-            K->>A: ConsumidorErrores
-            A->>PG: tabla ingesta_error
-        else mensaje válido
-            S->>H: toma la fila de variables de esa provincia y semana
-            S->>S: reemplaza los valores con los que llegaron por Kafka
-            S->>S: aplica el modelo elegido y su calibración
-            S->>S: probabilidad, nivel y ranking de las 24 provincias
-            S->>K: alertas-riesgo
-        end
-    end
-    K->>A: alertas-riesgo
-    A->>PG: guarda en la tabla alerta
-    A-->>W: WebSocket /ws/alertas y SSE /api/alertas/en-vivo
-    A->>T: si la provincia subió de nivel, avisa a los suscriptores
+    R->>K: Envía la semana
+    S->>K: Lee el microlote
+    S->>H: Lee variables
+    S->>S: Calcula el riesgo
+    S->>K: alertas-riesgo
+    K->>A: Entrega las alertas
+    A->>A: Guarda el historial
+    A-->>W: Alerta en vivo
 ```
 
 Detalles que importan:
@@ -666,27 +627,31 @@ los implementan.
 ### Endpoints
 
 Si no se indica la semana, se usa la última con datos. Las respuestas usan `snake_case` y los
-errores siguen *Problem Details* (RFC 9457).
+errores siguen *Problem Details* (RFC 9457). Los nombres debajo de cada ruta son sus parámetros
+de consulta.
 
-| Ruta | Qué devuelve | Quién la usa |
-|---|---|---|
-| `GET /api/estado` | Última semana con datos, última predicción, total de alertas y hora de la última | Landing, pestaña Alertas |
-| `GET /api/provincias` | Las 24 provincias en GeoJSON con región, población y densidad | Mapa, población expuesta, radar |
-| `GET /api/semanas?enfermedad=` | Semanas con datos | — |
-| `GET /api/riesgo?enfermedad=&horizonte=&anio=&semana=` | Riesgo y ranking de las 24 provincias, con casos, umbral, lluvia y agua de la última semana | Mapa, ranking, KPIs, landing |
-| `GET /api/series?enfermedad=&provincia=&horizonte=&desde=&hasta=` | Casos, umbral, brote, lluvia, agua, temperatura, humedad y probabilidad por semana; sin provincia, el total nacional | Gráficos de casos y lluvia, tendencias |
-| `GET /api/resumen?enfermedad=` | Totales por año: casos, semanas con brote, máximo de provincias en brote y lluvia media | Tabla por año |
-| `GET /api/metricas` y `GET /api/modelos` | Métricas de todos los candidatos y los modelos ganadores con sus variables más importantes | Pestaña Modelo, landing |
-| `GET /api/modelos/pesos?enfermedad=&horizonte=` | Cuánto pesa cada variable: coeficiente × desviación estándar, normalizado | Landing ("Por qué ese riesgo") |
-| `GET /api/metricas/curvas?enfermedad=&horizonte=` | Curvas ROC y precisión-recall de validación (2022–2024) y prueba (2025–2026), y el punto de aviso | Pestaña Modelo |
-| `GET /api/explicacion?enfermedad=&provincia=` | El aporte de cada variable al riesgo de esa provincia | Chat, bot |
-| `GET /api/explicacion/texto?enfermedad=&provincia=` | Lo mismo, redactado en un párrafo | Escenarios ("En resumen"), chat sin Ollama |
-| `GET /api/simulador?enfermedad=&provincia=&factor_lluvia=&agua_pct=&delta_temperatura=&delta_humedad=` | Riesgo observado y riesgo con otro clima | Pestaña Escenarios |
-| `GET /api/boletin?anio=&semana=` | Boletín semanal en PDF | Botón "Boletín PDF", landing |
-| `POST /api/chat` | Respuesta del chat analista | Chat del dashboard |
-| `GET /api/alertas?limite=` | Historial de alertas | Pestaña Alertas |
-| `GET /api/alertas/en-vivo` y `ws://localhost:8081/ws/alertas` | Alertas en vivo, por SSE o WebSocket | Pestaña Alertas |
-| `GET /api/ingesta/errores?limite=` y `GET /api/ingesta/resumen` | Mensajes rechazados y su conteo por tópico | Pestaña Alertas |
+| Ruta | Qué devuelve y dónde se usa |
+|---|---|
+| GET `/api/estado` | Última semana, última predicción, total de alertas y hora de la última. Se usa en la landing y en **Alertas**. |
+| GET `/api/provincias` | GeoJSON de las 24 provincias con región, población y densidad. Alimenta el mapa, la población expuesta y el radar. |
+| GET `/api/semanas`<br>`enfermedad` | Semanas con datos. |
+| GET `/api/riesgo`<br>`enfermedad`, `horizonte`, `anio`, `semana` | Riesgo por provincia, con casos, umbral, lluvia y agua. Alimenta el mapa, el ranking y los indicadores de la landing y el dashboard. |
+| GET `/api/series`<br>`enfermedad`, `provincia`, `horizonte`, `desde`, `hasta` | Casos, umbral, brotes, clima y riesgo por semana para los gráficos. Sin provincia, devuelve el agregado nacional. |
+| GET `/api/resumen`<br>`enfermedad` | Casos, semanas con brote, máximo de provincias en brote y lluvia media para la tabla por año. |
+| GET `/api/metricas` | Métricas de los candidatos para **Modelo** y la landing. |
+| GET `/api/modelos` | Modelos ganadores y variables más importantes para **Modelo** y la landing. |
+| GET `/api/modelos/pesos`<br>`enfermedad`, `horizonte` | Peso de cada variable (coeficiente × desviación estándar, normalizado) para «Por qué ese riesgo». |
+| GET `/api/metricas/curvas`<br>`enfermedad`, `horizonte` | Curvas ROC y de precisión frente a recall en 2022–2024 y 2025–2026, con el punto de aviso, en **Modelo**. |
+| GET `/api/explicacion`<br>`enfermedad`, `provincia` | Aporte de cada variable al riesgo para el chat y el bot. |
+| GET `/api/explicacion/texto`<br>`enfermedad`, `provincia` | Explicación redactada del riesgo para **Escenarios** y el chat sin Ollama. |
+| GET `/api/simulador`<br>`enfermedad`, `provincia`, `factor_lluvia`, `agua_pct`, `delta_temperatura`, `delta_humedad` | Riesgo observado y simulado para **Escenarios**. |
+| GET `/api/boletin`<br>`anio`, `semana` | Boletín semanal en PDF desde la landing. |
+| POST `/api/chat` | Respuesta del chat analista del dashboard. |
+| GET `/api/alertas`<br>`limite` | Historial en la pestaña **Alertas**. |
+| GET `/api/alertas/en-vivo` | Eventos SSE para **Alertas**. |
+| WebSocket `/ws/alertas` | Alertas en vivo para el dashboard. |
+| GET `/api/ingesta/errores`<br>`limite` | Mensajes rechazados que muestra **Alertas**. |
+| GET `/api/ingesta/resumen` | Conteo de rechazos por tópico que muestra **Alertas**. |
 
 Ejemplo del chat:
 
@@ -843,33 +808,31 @@ que consultan las mismas vistas que el dashboard.
 config:
   sequence:
     mirrorActors: false
+    useMaxWidth: true
+    width: 98
+    height: 34
+    actorMargin: 23
+    diagramMarginX: 12
+    messageMargin: 18
+    messageFontSize: 14
+    wrap: true
 ---
 sequenceDiagram
-    actor Usuario
-    participant W as Chat del dashboard
-    participant A as ServicioAnalista
-    participant O as Ollama (Qwen 3.5)
-    participant H as Herramientas
-    participant PG as PostgreSQL
-    Usuario->>W: ¿Por qué Guayas tiene riesgo alto?
-    W->>A: POST /api/chat (últimos 12 mensajes + enfermedad y provincia en pantalla)
-    A->>A: detecta enfermedad y provincias de la pregunta
-    A->>O: pregunta + instrucciones + lista de herramientas
-    loop hasta 4 rondas
-        O-->>A: pide ficha_provincia(Guayas)
-        A->>H: ejecuta con la enfermedad de la pregunta
-        H->>PG: consulta las vistas del dashboard
-        PG-->>H: filas
-        H-->>A: resultado
-        A->>O: resultado de la herramienta
-    end
-    O-->>A: respuesta en texto
-    A->>A: compara cada cifra con los datos consultados
-    alt alguna cifra no aparece o generaliza sin datos
-        A->>O: pide reescribir (hasta 2 veces)
-    end
-    A-->>W: respuesta (verificada o marcada como no verificada)
-    W-->>Usuario: texto con las provincias enlazadas y resaltadas en el mapa
+    participant U as Usuario
+    participant W as Chat
+    participant A as API
+    participant O as Ollama
+    participant P as PostgreSQL
+    U->>W: ¿Riesgo en Guayas?
+    W->>A: POST /api/chat
+    A->>O: Envía la pregunta
+    O-->>A: Pide la ficha
+    A->>P: Lee la ficha de Guayas
+    A->>O: Entrega los datos
+    O-->>A: Devuelve el texto
+    A->>A: Verifica cifras
+    A-->>W: Envía la respuesta
+    W-->>U: Texto y mapa
 ```
 
 Reglas que la API impone al modelo, no al revés:
@@ -929,67 +892,80 @@ resto de KADI funciona igual.
 config:
   sequence:
     mirrorActors: false
+    useMaxWidth: true
+    width: 98
+    height: 34
+    actorMargin: 23
+    diagramMarginX: 12
+    messageMargin: 14
+    messageFontSize: 14
+    wrap: true
 ---
 sequenceDiagram
-    actor Persona
-    participant TG as Telegram
-    participant M as MensajeriaTelegram (API)
-    participant B as ServicioAvisos
-    participant Y as Sincronia
-    participant C as ServicioConsultas
-    participant R as ServicioRedaccion
-    participant PG as PostgreSQL
+    participant U as Persona
+    participant T as Telegram
+    participant A as API
+    participant R as Redacción
+    participant P as PostgreSQL
     participant O as Ollama
-    Persona->>TG: /explica Guayas
-    M->>TG: getUpdates (espera hasta 25 s)
-    TG-->>M: mensaje nuevo
-    M->>B: comando /explica, argumento "Guayas"
-    B->>B: reconoce la provincia (nombre, código o ciudad)
-    B->>Y: misma semana de pronóstico para las dos enfermedades
-    B->>C: riesgo, cambio semanal y casos recientes
-    C->>PG: vistas del dashboard
-    B->>R: párrafo de la provincia
-    alt ya redactado para estos datos
-        R->>PG: lo lee de la tabla redaccion
-    else nuevo
-        R->>O: redacta con temperatura 0
-        R->>R: verifica cifra por cifra
-        R->>PG: lo guarda
-    end
-    B->>M: título "🔴 Dengue en Guayas: riesgo alto" + párrafo
-    M->>TG: sendMessage
-    TG-->>Persona: respuesta
+    U->>T: /explica Guayas
+    A->>T: getUpdates
+    T-->>A: Mensaje nuevo
+    A->>P: Lee el riesgo y los casos de Guayas
+    A->>R: Pide el texto
+    R->>O: Redacta con los datos
+    O-->>R: Devuelve el texto
+    R->>R: Verifica cifras
+    R->>P: Guarda el texto
+    R-->>A: Explicación
+    A->>T: sendMessage
+    T-->>U: Respuesta
 ```
 
 ### Avisos automáticos
+
+<div align="center">
 
 ```mermaid
 ---
 config:
   sequence:
     mirrorActors: false
+    useMaxWidth: true
+    width: 108
+    height: 34
+    actorMargin: 30
+    diagramMarginX: 14
+    boxMargin: 4
+    boxTextMargin: 3
+    labelBoxHeight: 18
+    messageMargin: 14
+    messageFontSize: 14
+    wrap: true
 ---
 sequenceDiagram
-    participant K as Kafka alertas-riesgo
-    participant A as ConsumidorAlertas
-    participant B as ServicioAvisos
+    participant K as Kafka
+    participant A as API
+    participant B as Avisos
     participant PG as PostgreSQL
     participant TG as Telegram
-    K->>A: alerta (Manabí, dengue, horizonte 3, 62 %, alto)
-    A->>B: nueva alerta
-    B->>PG: nivel anterior de Manabí en dengue
-    alt primera alerta de la provincia
-        B->>B: la toma como referencia, sin avisar
-    else subió a alto, o de bajo a medio
-        B->>PG: chat de vigilancia + suscriptores
-        B->>TG: un mensaje a cada chat
-        opt alguien bloqueó el bot
-            B->>PG: lo quita de la lista
+    K->>A: Manabí, dengue, 62 %
+    A->>B: Nueva alerta
+    B->>PG: Lee el nivel anterior
+    alt Primera alerta
+        B->>B: Toma como referencia
+    else Subió de nivel
+        B->>PG: Lee los suscriptores
+        B->>TG: Envía el aviso
+        opt Chat bloqueado
+            B->>PG: Retira la suscripción
         end
-    else siguió igual o bajó
-        B->>B: no avisa
+    else Nivel igual o menor
+        B->>B: Omite el envío
     end
 ```
+
+</div>
 
 - Se avisa **solo cuando el nivel sube**, nunca mientras sigue igual: así el chat no se llena
   durante una ola.
