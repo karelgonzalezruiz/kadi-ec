@@ -42,15 +42,6 @@ export function QueEsUnBrote({ detalle }: { detalle: DetalleProvincia }) {
       ? [{ i, texto: d.getMonth() === 0 ? String(d.getFullYear()) : MESES[d.getMonth()] }] : []
   })
 
-  // Lo que se cuenta al lado, sacado de la misma serie
-  const semanasEnBrote = serie.filter((_, i) => enBrote(i)).length
-  const primera = serie.findIndex((_, i) => enBrote(i))
-  const ultima = serie.at(-1)!
-  const fin = dia(ultima.inicio)
-  fin.setDate(fin.getDate() + 6)
-  const umbrales = serie.map(p => p.umbral)
-  const veces = ultima.umbral > 0 ? ultima.casos / ultima.umbral : null
-
   const foco = indice ?? serie.length - 1
   const p = serie[foco]
   const mover = (e: PointerEvent<SVGSVGElement>) => {
@@ -64,18 +55,6 @@ export function QueEsUnBrote({ detalle }: { detalle: DetalleProvincia }) {
       <div className="max-w-[38em] space-y-3 text-[15px] leading-relaxed text-texto-2 2xl:text-[17px]">
         <p>Hay brote cuando los casos de la semana superan el umbral de la provincia: lo normal para esa época entre 2020 y 2024, más dos desviaciones estándar. Además tiene que haber al menos 2 casos.</p>
         <p>Avisamos desde el 15 % de probabilidad para que se escapen pocos: una alerta de más cuesta una visita; un brote sin aviso cuesta semanas de contagios.</p>
-        <h3 className="pt-3 text-[15px] font-medium text-texto 2xl:text-[17px]">Cómo leer el gráfico</h3>
-        <p>
-          Son los casos de dengue que el MSP notificó cada semana en {detalle.provincia}, del {fechaLarga(dia(serie[0].inicio))} al {fechaLarga(fin)}.
-          {' '}La línea punteada es el umbral de cada semana. No es fija, porque cada época del año tiene su normal: aquí va
-          de <span className="cifra text-texto">{numero(Math.min(...umbrales))}</span> a <span className="cifra text-texto">{numero(Math.max(...umbrales))}</span> casos por semana.
-        </p>
-        <p>
-          {semanasEnBrote > 0
-            ? <>La línea se pone roja cuando los casos pasan el umbral: <span className="cifra text-texto">{semanasEnBrote}</span> de estas 52 semanas, la primera, la del {fechaLarga(dia(serie[primera].inicio))}.</>
-            : <>En estas 52 semanas los casos no pasaron el umbral, así que no hubo brote.</>}
-          {veces != null && veces > 1 && enBrote(serie.length - 1) && <> En la última semana hubo <span className="cifra text-texto">{numero(ultima.casos)}</span> casos, {numero(veces, 1)} veces el umbral.</>}
-        </p>
       </div>
       <figure>
         <figcaption className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-[14px] text-texto-2 2xl:text-[16px]">
