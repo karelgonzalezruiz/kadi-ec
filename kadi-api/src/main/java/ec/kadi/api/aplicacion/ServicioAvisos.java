@@ -118,8 +118,8 @@ public final class ServicioAvisos implements AvisarAlertas {
 
     private static Map<String, String> comandos() {
         Map<String, String> m = new LinkedHashMap<>();
-        m.put("riesgo", "Provincias con más riesgo, o el de una provincia: /riesgo Esmeraldas (d: dengue, l: lepto)");
-        m.put("explica", "Por qué una provincia tiene ese riesgo, por ejemplo /explica Guayas");
+        m.put("riesgo", "Riesgo de brote por provincia");
+        m.put("explica", "Por qué una provincia tiene ese riesgo");
         m.put("alertas", "Provincias en riesgo alto y por qué");
         m.put("suscribir", "Recibir los avisos en este chat");
         m.put("cancelar", "Dejar de recibir los avisos");
