@@ -51,7 +51,7 @@ export function QueEsUnBrote({ detalle }: { detalle: DetalleProvincia }) {
   }
 
   return (
-    <div className="mt-6 grid grid-cols-1 items-start gap-x-[clamp(32px,4vw,90px)] gap-y-8 lg:grid-cols-[1fr_1.25fr]">
+    <div className="mt-6 grid grid-cols-1 items-start gap-x-[clamp(32px,4vw,90px)] gap-y-8 lg:grid-cols-[1fr_1.25fr] lg:items-center">
       <div className="max-w-[38em] space-y-3 text-[15px] leading-relaxed text-texto-2 2xl:text-[17px]">
         <p>Hay brote cuando los casos de la semana superan el umbral de la provincia: lo normal para esa época entre 2020 y 2024, más dos desviaciones estándar. Además tiene que haber al menos 2 casos.</p>
         <p>Avisamos desde el 15 % de probabilidad para que se escapen pocos: una alerta de más cuesta una visita; un brote sin aviso cuesta semanas de contagios.</p>
