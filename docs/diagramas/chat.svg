@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="453" viewBox="0 0 760 453" role="img" aria-labelledby="title desc">
+  <title id="title">Consulta al chat analista</title>
+  <desc id="desc">Caso exitoso. El usuario consulta por Guayas y recibe una respuesta con cifras verificadas y la provincia resaltada en el mapa.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#344b63"/>
+    </marker>
+    <marker id="return-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L7 4 L0 8" fill="none" stroke="#344b63" stroke-width="1.2"/>
+    </marker>
+    <style>
+      text { font-family: system-ui, sans-serif; fill: #142c44; text-anchor: middle; }
+      .title { font-size: 17px; font-weight: 650; }
+      .detail { font-size: 14px; fill: #354e65; }
+      .message { font-size: 15px; }
+      .box { fill: #eef5fa; stroke: #91a9bf; stroke-width: 1.25; }
+      .connector { fill: none; stroke: #344b63; stroke-width: 1.5; }
+      .arrow { marker-end: url(#arrow); }
+      .return { stroke-dasharray: 6 5; marker-end: url(#return-arrow); }
+      .note-link { stroke: #91a9bf; stroke-width: 1; stroke-dasharray: 3 3; }
+      .lifeline { stroke: #a7b7c6; stroke-width: 1.15; stroke-dasharray: 5 5; }
+      .actor { fill: none; stroke: #25455e; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+      .boundary { fill: none; stroke: #91a9bf; stroke-width: 1.25; }
+      .note { fill: #f4f8fb; stroke: #a7b7c6; stroke-width: 1; }
+    </style>
+  </defs>
+  <rect width="760" height="453" fill="#ffffff"/>
+    <line x1="105" y1="92" x2="105" y2="437" class="lifeline"/>
+    <line x1="288" y1="92" x2="288" y2="437" class="lifeline"/>
+    <line x1="472" y1="92" x2="472" y2="437" class="lifeline"/>
+    <line x1="655" y1="92" x2="655" y2="437" class="lifeline"/>
+    <circle cx="105" cy="20" r="7" class="actor"/>
+    <path d="M105 27v22 m-14 -13h28 m-14 13l-11 15 m11 -15l11 15" class="actor"/>
+    <text x="105" y="86" class="title">Usuario</text>
+    <rect x="218" y="42" width="140" height="40" rx="8" class="box"/>
+    <text x="288" y="68" class="title">Chat</text>
+    <rect x="402" y="42" width="140" height="40" rx="8" class="box"/>
+    <text x="472" y="68" class="title">API</text>
+    <rect x="585" y="42" width="140" height="40" rx="8" class="box"/>
+    <text x="655" y="68" class="title">Ollama</text>
+    <line x1="105" y1="123" x2="288" y2="123" class="connector arrow"/>
+    <text x="196.5" y="115" class="message">¿Riesgo en Guayas?</text>
+    <line x1="288" y1="159" x2="472" y2="159" class="connector arrow"/>
+    <text x="380" y="151" class="message">POST /api/chat</text>
+    <line x1="472" y1="195" x2="655" y2="195" class="connector arrow"/>
+    <text x="563.5" y="187" class="message">Envía la pregunta</text>
+    <line x1="655" y1="231" x2="472" y2="231" class="connector arrow return"/>
+    <text x="563.5" y="223" class="message">Solicita la ficha</text>
+    <line x1="458" y1="253" x2="472" y2="253" class="note-link"/>
+    <path d="M306 240 H450 l8 8 v18 H306 Z m144 0 v8 h8" class="note"/>
+    <text x="382" y="257" class="detail">Consulta PostgreSQL</text>
+    <line x1="472" y1="291" x2="655" y2="291" class="connector arrow"/>
+    <text x="563.5" y="283" class="message">Entrega los datos</text>
+    <line x1="655" y1="327" x2="472" y2="327" class="connector arrow return"/>
+    <text x="563.5" y="319" class="message">Devuelve el borrador</text>
+    <line x1="458" y1="349" x2="472" y2="349" class="note-link"/>
+    <path d="M306 336 H450 l8 8 v18 H306 Z m144 0 v8 h8" class="note"/>
+    <text x="382" y="353" class="detail">Verifica las cifras</text>
+    <line x1="472" y1="393" x2="288" y2="393" class="connector arrow return"/>
+    <text x="380" y="385" class="message">Respuesta verificada</text>
+    <line x1="288" y1="429" x2="105" y2="429" class="connector arrow return"/>
+    <text x="196.5" y="421" class="message">Texto y mapa</text>
+</svg>

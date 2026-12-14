@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="620" height="405" viewBox="0 0 620 405" role="img" aria-labelledby="title desc">
+  <title id="title">De Kafka al dashboard</title>
+  <desc id="desc">Flujo de una semana válida, desde los productores que la reproducen hasta el dashboard que recibe el aviso.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#344b63"/>
+    </marker>
+    <style>
+      text { font-family: system-ui, sans-serif; fill: #142c44; text-anchor: middle; }
+      .title { font-size: 17px; font-weight: 650; }
+      .detail { font-size: 14px; fill: #354e65; }
+      .message { font-size: 15px; }
+      .box { fill: #eef5fa; stroke: #91a9bf; stroke-width: 1.25; }
+      .connector { fill: none; stroke: #344b63; stroke-width: 1.5; }
+      .arrow { marker-end: url(#arrow); }
+      .return { stroke-dasharray: 6 5; }
+      .lifeline { stroke: #a7b7c6; stroke-width: 1.15; stroke-dasharray: 5 5; }
+      .actor { fill: none; stroke: #25455e; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+      .boundary { fill: none; stroke: #91a9bf; stroke-width: 1.25; }
+      .note { fill: #f4f8fb; stroke: #a7b7c6; stroke-width: 1; }
+    </style>
+  </defs>
+  <rect width="620" height="405" fill="#ffffff"/>
+    <line x1="310" y1="22" x2="310" y2="39" class="connector arrow"/>
+    <line x1="310" y1="84" x2="310" y2="109" class="connector arrow"/>
+    <line x1="310" y1="154" x2="310" y2="179" class="connector arrow"/>
+    <line x1="310" y1="224" x2="310" y2="249" class="connector arrow"/>
+    <line x1="310" y1="294" x2="310" y2="319" class="connector arrow"/>
+    <line x1="310" y1="364" x2="310" y2="381" class="connector arrow"/>
+    <circle cx="310" cy="14" r="6" fill="#344b63"/>
+    <circle cx="310" cy="390" r="8" class="connector"/>
+    <circle cx="310" cy="390" r="4.5" fill="#344b63"/>
+    <rect x="119" y="39" width="382" height="45" rx="8" class="box"/>
+    <text x="310" y="58" class="title">Productores y Kafka</text>
+    <text x="310" y="75" class="detail">Reproducen la semana histórica</text>
+    <rect x="119" y="109" width="382" height="45" rx="8" class="box"/>
+    <text x="310" y="128" class="title">Spark Structured Streaming</text>
+    <text x="310" y="145" class="detail">Lee Kafka y calcula el riesgo con datos de HDFS</text>
+    <rect x="119" y="179" width="382" height="45" rx="8" class="box"/>
+    <text x="310" y="198" class="title">Kafka</text>
+    <text x="310" y="215" class="detail">Entrega mensajes de alertas-riesgo</text>
+    <rect x="119" y="249" width="382" height="45" rx="8" class="box"/>
+    <text x="310" y="268" class="title">API</text>
+    <text x="310" y="285" class="detail">Guarda la alerta en PostgreSQL</text>
+    <rect x="119" y="319" width="382" height="45" rx="8" class="box"/>
+    <text x="310" y="338" class="title">Dashboard</text>
+    <text x="310" y="355" class="detail">Muestra la alerta en vivo</text>
+</svg>

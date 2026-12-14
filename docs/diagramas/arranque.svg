@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="401" viewBox="0 0 760 401" role="img" aria-labelledby="title desc">
+  <title id="title">Primer arranque de KADI</title>
+  <desc id="desc">Caso exitoso de kadi encender. El usuario inicia Docker Compose, el motor prepara los datos, Spark genera los resultados y el motor queda listo.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#344b63"/>
+    </marker>
+    <marker id="return-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L7 4 L0 8" fill="none" stroke="#344b63" stroke-width="1.2"/>
+    </marker>
+    <style>
+      text { font-family: system-ui, sans-serif; fill: #142c44; text-anchor: middle; }
+      .title { font-size: 17px; font-weight: 650; }
+      .detail { font-size: 14px; fill: #354e65; }
+      .message { font-size: 15px; }
+      .box { fill: #eef5fa; stroke: #91a9bf; stroke-width: 1.25; }
+      .connector { fill: none; stroke: #344b63; stroke-width: 1.5; }
+      .arrow { marker-end: url(#arrow); }
+      .return { stroke-dasharray: 6 5; marker-end: url(#return-arrow); }
+      .note-link { stroke: #91a9bf; stroke-width: 1; stroke-dasharray: 3 3; }
+      .lifeline { stroke: #a7b7c6; stroke-width: 1.15; stroke-dasharray: 5 5; }
+      .actor { fill: none; stroke: #25455e; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+      .boundary { fill: none; stroke: #91a9bf; stroke-width: 1.25; }
+      .note { fill: #f4f8fb; stroke: #a7b7c6; stroke-width: 1; }
+    </style>
+  </defs>
+  <rect width="760" height="401" fill="#ffffff"/>
+    <line x1="105" y1="92" x2="105" y2="385" class="lifeline"/>
+    <line x1="288" y1="92" x2="288" y2="385" class="lifeline"/>
+    <line x1="472" y1="92" x2="472" y2="385" class="lifeline"/>
+    <line x1="655" y1="92" x2="655" y2="385" class="lifeline"/>
+    <circle cx="105" cy="20" r="7" class="actor"/>
+    <path d="M105 27v22 m-14 -13h28 m-14 13l-11 15 m11 -15l11 15" class="actor"/>
+    <text x="105" y="86" class="title">Usuario</text>
+    <rect x="218" y="42" width="140" height="40" rx="8" class="box"/>
+    <text x="288" y="68" class="title">Docker Compose</text>
+    <rect x="402" y="42" width="140" height="40" rx="8" class="box"/>
+    <text x="472" y="68" class="title">Motor</text>
+    <rect x="585" y="42" width="140" height="40" rx="8" class="box"/>
+    <text x="655" y="68" class="title">Spark</text>
+    <line x1="105" y1="123" x2="288" y2="123" class="connector arrow"/>
+    <text x="196.5" y="115" class="message">kadi encender</text>
+    <line x1="288" y1="159" x2="472" y2="159" class="connector arrow"/>
+    <text x="380" y="151" class="message">Inicia el motor</text>
+    <line x1="458" y1="181" x2="472" y2="181" class="note-link"/>
+    <path d="M306 168 H450 l8 8 v18 H306 Z m144 0 v8 h8" class="note"/>
+    <text x="382" y="185" class="detail">Ingesta a HDFS /raw</text>
+    <line x1="472" y1="220" x2="655" y2="220" class="connector arrow"/>
+    <text x="563.5" y="212" class="message">Ejecuta batch y MLlib</text>
+    <line x1="655" y1="256" x2="472" y2="256" class="connector arrow return"/>
+    <text x="563.5" y="248" class="message">Parquet y modelos listos</text>
+    <line x1="472" y1="292" x2="655" y2="292" class="connector arrow"/>
+    <text x="563.5" y="284" class="message">Publica en PostgreSQL</text>
+    <line x1="472" y1="328" x2="655" y2="328" class="connector arrow"/>
+    <text x="563.5" y="320" class="message">Inicia el streaming</text>
+    <line x1="472" y1="370" x2="288" y2="370" class="connector arrow return"/>
+    <text x="380" y="362" class="message">Estado listo</text>
+</svg>

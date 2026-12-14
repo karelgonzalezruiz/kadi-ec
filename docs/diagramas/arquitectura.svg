@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="265" viewBox="0 0 760 265" role="img" aria-labelledby="title desc">
+  <title id="title">Las cinco fases de KADI</title>
+  <desc id="desc">De izquierda a derecha, ingesta, batch y modelo. La segunda fila continúa con streaming y servicio, de derecha a izquierda.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#344b63"/>
+    </marker>
+    <style>
+      text { font-family: system-ui, sans-serif; fill: #142c44; text-anchor: middle; }
+      .title { font-size: 17px; font-weight: 650; }
+      .detail { font-size: 14px; fill: #354e65; }
+      .message { font-size: 15px; }
+      .box { fill: #eef5fa; stroke: #91a9bf; stroke-width: 1.25; }
+      .connector { fill: none; stroke: #344b63; stroke-width: 1.5; }
+      .arrow { marker-end: url(#arrow); }
+      .return { stroke-dasharray: 6 5; }
+      .lifeline { stroke: #a7b7c6; stroke-width: 1.15; stroke-dasharray: 5 5; }
+      .actor { fill: none; stroke: #25455e; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+      .boundary { fill: none; stroke: #91a9bf; stroke-width: 1.25; }
+      .note { fill: #f4f8fb; stroke: #a7b7c6; stroke-width: 1; }
+    </style>
+  </defs>
+  <rect width="760" height="265" fill="#ffffff"/>
+    <line x1="239" y1="68" x2="269" y2="68" class="connector arrow"/>
+    <line x1="489" y1="68" x2="519" y2="68" class="connector arrow"/>
+    <line x1="629" y1="114" x2="629" y2="154" class="connector arrow"/>
+    <line x1="519" y1="200" x2="489" y2="200" class="connector arrow"/>
+    <rect x="20" y="23" width="219" height="91" rx="8" class="box"/>
+    <circle cx="42" cy="45" r="12" fill="#25455e"/>
+    <text x="42" y="50" style="fill:#fff;font-size:13px;font-weight:700">1</text>
+    <text x="139" y="51" class="title">Ingesta</text>
+    <text x="129.5" y="76" class="detail">MSP, clima, satélite y población</text>
+    <text x="129.5" y="95" class="detail">Python guarda en HDFS · /raw</text>
+    <rect x="270" y="23" width="219" height="91" rx="8" class="box"/>
+    <circle cx="292" cy="45" r="12" fill="#25455e"/>
+    <text x="292" y="50" style="fill:#fff;font-size:13px;font-weight:700">2</text>
+    <text x="389" y="51" class="title">Batch</text>
+    <text x="379.5" y="76" class="detail">Integra por provincia y semana</text>
+    <text x="379.5" y="95" class="detail">Parquet en HDFS · /processed</text>
+    <rect x="520" y="23" width="219" height="91" rx="8" class="box"/>
+    <circle cx="542" cy="45" r="12" fill="#25455e"/>
+    <text x="542" y="50" style="fill:#fff;font-size:13px;font-weight:700">3</text>
+    <text x="639" y="51" class="title">Modelo</text>
+    <text x="629.5" y="76" class="detail">Spark MLlib entrena y selecciona</text>
+    <text x="629.5" y="95" class="detail">Modelos en HDFS · /models</text>
+    <rect x="520" y="155" width="219" height="91" rx="8" class="box"/>
+    <circle cx="542" cy="177" r="12" fill="#25455e"/>
+    <text x="542" y="182" style="fill:#fff;font-size:13px;font-weight:700">4</text>
+    <text x="639" y="183" class="title">Streaming</text>
+    <text x="629.5" y="208" class="detail">Kafka reproduce el histórico</text>
+    <text x="629.5" y="227" class="detail">Spark publica alertas-riesgo</text>
+    <rect x="270" y="155" width="219" height="91" rx="8" class="box"/>
+    <circle cx="292" cy="177" r="12" fill="#25455e"/>
+    <text x="292" y="182" style="fill:#fff;font-size:13px;font-weight:700">5</text>
+    <text x="389" y="183" class="title">Servicio</text>
+    <text x="379.5" y="208" class="detail">API y consultas en PostgreSQL</text>
+    <text x="379.5" y="227" class="detail">Dashboard y bot de Telegram</text>
+</svg>

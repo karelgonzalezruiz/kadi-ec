@@ -72,30 +72,12 @@ dentro de 2, 3 o 4 semanas?*
 
 ## KADI de punta a punta
 
-El dato recorre cinco fases, siempre en el mismo orden: **ingesta → batch → modelo →
-streaming → servicio**.
+El recorrido principal sigue los pasos **1 a 5**. La API consulta los resultados que Spark
+publica en PostgreSQL y recibe por Kafka las alertas del streaming.
 
-```mermaid
----
-config:
-  htmlLabels: false
-  flowchart:
-    useMaxWidth: true
-    padding: 8
-    nodeSpacing: 24
-    rankSpacing: 25
----
-flowchart TB
-    I["1. Ingesta en Python<br/>MSP, clima, satélite e INEC<br/>HDFS · /raw"]
-    I --> B["2. Spark batch<br/>Parquet · /processed"]
-    B --> M["3. Spark MLlib<br/>HDFS · /models"]
-    B --> K["Kafka<br/>Reproduce el histórico"]
-    B --> P[("PostgreSQL<br/>Publicación de Spark")]
-    M --> S["4. Spark Streaming"]
-    K --> S
-    S -->|alertas-riesgo en Kafka| A["5. API Spring WebFlux<br/>Dashboard y Telegram"]
-    P --> A
-```
+<p align="center">
+  <img src="docs/diagramas/arquitectura.svg" width="760" alt="Cinco fases numeradas: ingesta, batch, modelo, streaming y servicio.">
+</p>
 
 | Fase | Qué hace | Código |
 |---|---|---|
@@ -242,37 +224,11 @@ encender dos veces no repite el trabajo.
 | Servicio | Tablas `variables_semana` y `prediccion` con filas |
 | Streaming | El job queda escuchando Kafka; su avance se guarda en un *checkpoint* en HDFS |
 
-```mermaid
----
-config:
-  sequence:
-    mirrorActors: false
-    useMaxWidth: true
-    width: 98
-    height: 34
-    actorMargin: 23
-    diagramMarginX: 12
-    messageMargin: 18
-    messageFontSize: 14
-    wrap: true
----
-sequenceDiagram
-    participant U as Usuario
-    participant D as Docker
-    participant M as motor
-    participant H as HDFS
-    participant S as Spark
-    participant P as PostgreSQL
-    U->>D: kadi encender
-    D->>M: Inicia el motor
-    M->>H: Carga /raw
-    M->>S: Ejecuta batch y MLlib
-    S->>H: Guarda los resultados
-    M->>S: Ejecuta la publicación
-    S->>P: Carga las tablas
-    M->>S: Inicia el streaming
-    M-->>D: Estado listo
-```
+El diagrama muestra el primer arranque, cuando todavía hay que preparar los datos y el modelo.
+
+<p align="center">
+  <img src="docs/diagramas/arranque.svg" width="760" alt="Secuencia del primer arranque: el usuario ejecuta kadi encender y el motor prepara los datos e inicia el streaming.">
+</p>
 
 `kadi estado` lee ese avance desde `/tmp/kadi-estado`, el mismo archivo que usa el
 *healthcheck* del contenedor. `kadi actualizar` vuelve a correr las etapas sin borrar lo
@@ -559,36 +515,9 @@ mensajes.
 
 Es el flujo que pide el enunciado: **dato en Kafka → Spark → alerta → dashboard**.
 
-```mermaid
----
-config:
-  sequence:
-    mirrorActors: false
-    useMaxWidth: true
-    width: 98
-    height: 34
-    actorMargin: 23
-    diagramMarginX: 12
-    messageMargin: 18
-    messageFontSize: 14
-    wrap: true
----
-sequenceDiagram
-    participant R as ReplayApp
-    participant K as Kafka
-    participant S as Spark
-    participant H as HDFS
-    participant A as API
-    participant W as Dashboard
-    R->>K: Envía la semana
-    S->>K: Lee el microlote
-    S->>H: Lee variables
-    S->>S: Calcula el riesgo
-    S->>K: alertas-riesgo
-    K->>A: Entrega las alertas
-    A->>A: Guarda el historial
-    A-->>W: Alerta en vivo
-```
+<p align="center">
+  <img src="docs/diagramas/streaming.svg" width="620" alt="Actividades de una semana válida: los productores publican en Kafka, Spark calcula el riesgo y la API envía la alerta al dashboard.">
+</p>
 
 Detalles que importan:
 
@@ -803,37 +732,9 @@ que consultan las mismas vistas que el dashboard.
 | `alertas_recientes` | Las últimas alertas del streaming |
 | `como_funciona_kadi` | Conceptos: qué es un brote, el canal endémico, los niveles |
 
-```mermaid
----
-config:
-  sequence:
-    mirrorActors: false
-    useMaxWidth: true
-    width: 98
-    height: 34
-    actorMargin: 23
-    diagramMarginX: 12
-    messageMargin: 18
-    messageFontSize: 14
-    wrap: true
----
-sequenceDiagram
-    participant U as Usuario
-    participant W as Chat
-    participant A as API
-    participant O as Ollama
-    participant P as PostgreSQL
-    U->>W: ¿Riesgo en Guayas?
-    W->>A: POST /api/chat
-    A->>O: Envía la pregunta
-    O-->>A: Pide la ficha
-    A->>P: Lee la ficha de Guayas
-    A->>O: Entrega los datos
-    O-->>A: Devuelve el texto
-    A->>A: Verifica cifras
-    A-->>W: Envía la respuesta
-    W-->>U: Texto y mapa
-```
+<p align="center">
+  <img src="docs/diagramas/chat.svg" width="760" alt="Secuencia de una consulta sobre Guayas: el chat envía la pregunta, la API consulta los datos y devuelve la respuesta verificada.">
+</p>
 
 Reglas que la API impone al modelo, no al revés:
 
@@ -887,85 +788,11 @@ le pregunta a Telegram por mensajes nuevos con *long polling* (`getUpdates`, que
 25 segundos a que llegue algo) y responde con `sendMessage`. Sin token, el bot no arranca y el
 resto de KADI funciona igual.
 
-```mermaid
----
-config:
-  sequence:
-    mirrorActors: false
-    useMaxWidth: true
-    width: 98
-    height: 34
-    actorMargin: 23
-    diagramMarginX: 12
-    messageMargin: 14
-    messageFontSize: 14
-    wrap: true
----
-sequenceDiagram
-    participant U as Persona
-    participant T as Telegram
-    participant A as API
-    participant R as Redacción
-    participant P as PostgreSQL
-    participant O as Ollama
-    U->>T: /explica Guayas
-    A->>T: getUpdates
-    T-->>A: Mensaje nuevo
-    A->>P: Lee el riesgo y los casos de Guayas
-    A->>R: Pide el texto
-    R->>O: Redacta con los datos
-    O-->>R: Devuelve el texto
-    R->>R: Verifica cifras
-    R->>P: Guarda el texto
-    R-->>A: Explicación
-    A->>T: sendMessage
-    T-->>U: Respuesta
-```
+<p align="center">
+  <img src="docs/diagramas/telegram.svg" width="680" alt="Casos de uso del bot: una persona consulta el riesgo, pide explicaciones, gestiona su suscripción y recibe avisos.">
+</p>
 
 ### Avisos automáticos
-
-<div align="center">
-
-```mermaid
----
-config:
-  sequence:
-    mirrorActors: false
-    useMaxWidth: true
-    width: 108
-    height: 34
-    actorMargin: 30
-    diagramMarginX: 14
-    boxMargin: 4
-    boxTextMargin: 3
-    labelBoxHeight: 18
-    messageMargin: 14
-    messageFontSize: 14
-    wrap: true
----
-sequenceDiagram
-    participant K as Kafka
-    participant A as API
-    participant B as Avisos
-    participant PG as PostgreSQL
-    participant TG as Telegram
-    K->>A: Manabí, dengue, 62 %
-    A->>B: Nueva alerta
-    B->>PG: Lee el nivel anterior
-    alt Primera alerta
-        B->>B: Toma como referencia
-    else Subió de nivel
-        B->>PG: Lee los suscriptores
-        B->>TG: Envía el aviso
-        opt Chat bloqueado
-            B->>PG: Retira la suscripción
-        end
-    else Nivel igual o menor
-        B->>B: Omite el envío
-    end
-```
-
-</div>
 
 - Se avisa **solo cuando el nivel sube**, nunca mientras sigue igual: así el chat no se llena
   durante una ola.
