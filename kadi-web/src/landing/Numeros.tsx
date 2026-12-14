@@ -44,7 +44,7 @@ export function Numeros() {
         <div className="mt-16 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 2xl:gap-6">
           <Cifra rotulo="Años de datos" detalle="Gacetas semanales del MSP desde la semana 1 de 2020.">2020–26</Cifra>
           <Cifra rotulo="Provincias" detalle="Todo el país, Galápagos incluida, cada semana."><Contador valor={24} /></Cifra>
-          <Cifra rotulo="Semanas analizadas" detalle="Una por provincia y enfermedad, con lluvia, clima, radar y población.">
+          <Cifra rotulo="Registros semanales" detalle="Uno por provincia, enfermedad y semana desde 2020, con lluvia, clima, radar y población.">
             <Contador valor={registrosAnalizados(datos.riesgo)} />
           </Cifra>
           {m && (
@@ -53,11 +53,11 @@ export function Numeros() {
             </Cifra>
           )}
           {m && (
-            <Cifra rotulo="AUC ROC" detalle="Qué tan bien separa las semanas con brote de las semanas sin brote (1 es perfecto).">
+            <Cifra rotulo="AUC ROC" detalle="Del mismo modelo: qué tan bien separa las semanas con brote de las semanas sin brote (1 es perfecto).">
               <Contador valor={m.auc_roc} decimales={2} />
             </Cifra>
           )}
-          <Cifra rotulo="Alertas en vivo" detalle="Emitidas por el flujo de Kafka y Spark Structured Streaming.">
+          <Cifra rotulo="Mensajes del streaming" detalle="Riesgos de bajo a alto que Spark Structured Streaming publicó en Kafka al llegar cada semana.">
             <Contador valor={datos.estado.alertas_registradas} />
           </Cifra>
         </div>
