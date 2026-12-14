@@ -984,20 +984,25 @@ public final class ServicioAnalista implements ConversarAnalista {
 
     /** El clima de la última semana frente a su mediana desde 2020, como en la pestaña Provincia. */
     static String climaFrenteALoNormal(List<PuntoSerie> serie) {
+        return climaFrenteALoNormal(serie, false);
+    }
+
+    /** Igual, en líneas cortas («• Lluvia: 14,1 mm; lo normal, 5,3 mm: más de lo normal.») para Telegram. */
+    static String climaFrenteALoNormal(List<PuntoSerie> serie, boolean corto) {
         if (serie.isEmpty()) {
             return "";
         }
         PuntoSerie u = serie.get(serie.size() - 1);
         StringBuilder sb = new StringBuilder();
         // cuánto debe alejarse de lo normal para no ser "parecido": relativo en lluvia y agua, absoluto en temperatura y humedad
-        clima(sb, u, serie, "Lluvia", PuntoSerie::lluviaMm, " mm", n -> Math.max(1, 0.2 * n));
-        clima(sb, u, serie, "Agua estancada (satélite)", PuntoSerie::aguaEstancadaPct, " % del área", n -> Math.max(0.1, 0.2 * n));
-        clima(sb, u, serie, "Temperatura media", PuntoSerie::tempMediaC, " °C", n -> 1.0);
-        clima(sb, u, serie, "Humedad media", PuntoSerie::humedadMediaPct, " %", n -> 5.0);
+        clima(sb, corto, u, serie, "Lluvia", PuntoSerie::lluviaMm, " mm", n -> Math.max(1, 0.2 * n));
+        clima(sb, corto, u, serie, "Agua estancada (satélite)", PuntoSerie::aguaEstancadaPct, " % del área", n -> Math.max(0.1, 0.2 * n));
+        clima(sb, corto, u, serie, "Temperatura media", PuntoSerie::tempMediaC, " °C", n -> 1.0);
+        clima(sb, corto, u, serie, "Humedad media", PuntoSerie::humedadMediaPct, " %", n -> 5.0);
         return sb.toString();
     }
 
-    private static void clima(StringBuilder sb, PuntoSerie u, List<PuntoSerie> serie, String nombre,
+    private static void clima(StringBuilder sb, boolean corto, PuntoSerie u, List<PuntoSerie> serie, String nombre,
                               java.util.function.Function<PuntoSerie, Double> valor, String unidad,
                               java.util.function.DoubleUnaryOperator tolerancia) {
         Double actual = valor.apply(u);
@@ -1007,6 +1012,12 @@ public final class ServicioAnalista implements ConversarAnalista {
         }
         double normal = historia.get(historia.size() / 2);
         String comparado = Math.abs(actual - normal) < tolerancia.applyAsDouble(Math.abs(normal)) ? "parecido a lo normal" : actual > normal ? "más de lo normal" : "menos de lo normal";
+        if (corto) {
+            sb.append("• ").append(nombre).append(": ").append(TextoExplicacion.cifra(actual)).append(unidad)
+                    .append("; lo normal, ").append(TextoExplicacion.cifra(normal)).append(unidad).append(": ")
+                    .append(comparado).append(".\n");
+            return;
+        }
         sb.append("- ").append(nombre).append(" en la semana ").append(u.semana()).append(" de ").append(u.anio()).append(": ")
                 .append(TextoExplicacion.cifra(actual)).append(unidad).append("; lo normal (mediana desde 2020): ")
                 .append(TextoExplicacion.cifra(normal)).append(unidad).append(", ").append(comparado).append(".\n");
