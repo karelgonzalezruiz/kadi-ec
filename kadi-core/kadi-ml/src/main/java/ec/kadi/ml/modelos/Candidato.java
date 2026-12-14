@@ -22,11 +22,6 @@ public interface Candidato {
 
     PipelineStage clasificador();
 
-    /** Configuración por defecto de cada familia, en el orden en que se reportan. */
-    static List<Candidato> todos() {
-        return List.of(new RegresionLogistica(), new BosqueAleatorio(), new Gbt());
-    }
-
     /** Configuraciones de cada familia que compiten en el ajuste de hiperparámetros. */
     static List<List<Candidato>> variantesPorFamilia() {
         return List.of(RegresionLogistica.variantes(), BosqueAleatorio.variantes(), Gbt.variantes());

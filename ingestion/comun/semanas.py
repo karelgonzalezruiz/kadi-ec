@@ -22,13 +22,6 @@ def rango(anio: int, semana: int) -> tuple[date, date]:
     return ini, ini + timedelta(days=6)
 
 
-def semana_de(fecha: date) -> tuple[int, int]:
-    anio = fecha.year + 1 if fecha >= inicio_se1(fecha.year + 1) else fecha.year
-    if fecha < inicio_se1(anio):
-        anio -= 1
-    return anio, (fecha - inicio_se1(anio)).days // 7 + 1
-
-
 def calendario(desde: int, hasta: int) -> list[dict]:
     filas = []
     for anio in range(desde, hasta + 1):

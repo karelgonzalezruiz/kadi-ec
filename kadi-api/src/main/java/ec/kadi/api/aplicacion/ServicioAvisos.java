@@ -31,11 +31,11 @@ import reactor.core.publisher.Mono;
 /**
  * Bot de avisos. Una provincia genera aviso solo cuando <em>sube</em> a riesgo alto o de bajo a
  * medio (no mientras sigue igual), para un solo horizonte, así el chat no se llena durante una
- * ola. El de riesgo alto lleva la explicación redactada; si no hay, un texto fijo con los mismos
- * datos. El de riesgo medio es un mensaje corto y sereno.
+ * ola. Todos los mensajes de una provincia (avisos, {@code /alertas} y {@code /explica}) llevan el mismo
+ * título y el párrafo que redacta el modelo de lenguaje, como la app; si no hay, un texto fijo con los mismos datos.
  *
  * <p>Comandos: {@code /riesgo} (las dos enfermedades), {@code /riesgo d} (dengue),
- * {@code /riesgo l} (leptospirosis), {@code /explica <provincia> [d|l]}, {@code /alertas},
+ * {@code /riesgo l} (leptospirosis), {@code /riesgo <provincia>}, {@code /explica <provincia> [d|l]}, {@code /alertas},
  * {@code /suscribir}, {@code /cancelar} y {@code /ayuda}. Los avisos van al chat de vigilancia
  * (configuración) y a quienes se suscriban.
  *
@@ -344,16 +344,12 @@ public final class ServicioAvisos implements AvisarAlertas {
     }
 
     private Flux<String> seccionAlertas(String enfermedad, List<Alerta> altas) {
-        Flux<String> explicadas = Flux.fromIterable(altas).take(ALERTAS_EXPLICADAS).concatMap(this::lineaAlerta);
+        Flux<String> explicadas = Flux.fromIterable(altas).take(ALERTAS_EXPLICADAS).concatMap(this::mensajeAlerta);
         if (altas.size() <= ALERTAS_EXPLICADAS) {
             return explicadas;
         }
         return explicadas.concatWithValues("🔴 También en riesgo alto de " + enfermedad + ": " + String.join(", ",
                 altas.stream().skip(ALERTAS_EXPLICADAS).map(Alerta::provincia).toList()) + ".");
-    }
-
-    private Mono<String> lineaAlerta(Alerta a) {
-        return mensajeAlerta(a);
     }
 
     private Mono<String> explica(String provincia, List<String> enfermedades) {

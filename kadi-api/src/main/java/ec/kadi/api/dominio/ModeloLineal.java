@@ -27,12 +27,6 @@ public record ModeloLineal(String enfermedad, int horizonte, double umbral, doub
 
     /** Resultado de evaluar el modelo sobre una provincia y semana. */
     public record Evaluacion(double probabilidad, String nivel, double umbral, List<Aporte> aportes) {
-
-        /** Los aportes que más suben el riesgo, de mayor a menor. */
-        public List<Aporte> principalesAFavor(int n) {
-            return aportes.stream().filter(a -> a.aporte() > 0)
-                    .sorted(Comparator.comparingDouble(Aporte::aporte).reversed()).limit(n).toList();
-        }
     }
 
     public ModeloLineal {

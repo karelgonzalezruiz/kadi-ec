@@ -17,10 +17,6 @@ public final class Anticipacion {
     }
 
     public record Resultado(int episodios, int detectados, double semanasPromedio) {
-
-        public double pctDetectados() {
-            return episodios == 0 ? 0 : 100.0 * detectados / episodios;
-        }
     }
 
     /**
