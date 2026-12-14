@@ -39,7 +39,7 @@ export const SECCIONES: Seccion[] = [
     nombre: 'Tendencias',
     descripcion: 'Casos semanales del país desde 2020, la época del año y los brotes por provincia.',
     icono: 'M2 12.5l4-4.5 3 3 5-6M10.5 5H14v3.5',
-    preguntas: ['¿Cómo va este año frente al anterior?', '¿En qué época del año hay más dengue?'],
+    preguntas: ['¿Cómo va este año frente al anterior?', '¿En qué época del año hay más casos?'],
   },
   {
     id: 'modelo',
