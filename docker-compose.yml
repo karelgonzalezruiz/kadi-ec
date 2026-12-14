@@ -64,6 +64,31 @@ services:
       namenode:
         condition: service_healthy
 
+  # Dos DataNodes más en el mismo equipo: cada bloque queda guardado en los tres (dfs.replication=3)
+  datanode2:
+    <<: [*hadoop, *siempre]
+    hostname: datanode2
+    command: ["hdfs", "datanode"]
+    environment:
+      HDFS_DATANODE_OPTS: -Xmx${DATANODE_HEAP:-1g}
+    volumes:
+      - datanode2:/hadoop/dfs/data
+    depends_on:
+      namenode:
+        condition: service_healthy
+
+  datanode3:
+    <<: [*hadoop, *siempre]
+    hostname: datanode3
+    command: ["hdfs", "datanode"]
+    environment:
+      HDFS_DATANODE_OPTS: -Xmx${DATANODE_HEAP:-1g}
+    volumes:
+      - datanode3:/hadoop/dfs/data
+    depends_on:
+      namenode:
+        condition: service_healthy
+
   hdfs-init:
     <<: *hadoop
     command: ["bash", "/opt/kadi/init-hdfs.sh"]
@@ -73,6 +98,10 @@ services:
       namenode:
         condition: service_healthy
       datanode:
+        condition: service_started
+      datanode2:
+        condition: service_started
+      datanode3:
         condition: service_started
     restart: "no"
 
@@ -319,6 +348,8 @@ networks:
 volumes:
   namenode:
   datanode:
+  datanode2:
+  datanode3:
   kafka:
   postgres:
   mlflow:

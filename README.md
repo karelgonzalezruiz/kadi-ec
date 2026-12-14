@@ -381,6 +381,19 @@ Niño 2023–24) y **prueba con 2025–2026**.
 
 ## Almacenamiento en HDFS
 
+HDFS corre con un NameNode y **tres DataNodes** (`datanode`, `datanode2` y `datanode3`), y cada
+bloque se guarda tres veces (`dfs.replication=3`), una en cada DataNode. Si uno se apaga, los
+archivos se siguen leyendo de las otras dos copias y, al volver, el NameNode completa la copia
+que falte. Para comprobarlo:
+
+```bash
+docker compose exec namenode hdfs dfsadmin -report   # «Live datanodes (3)»
+docker compose exec namenode hdfs fsck /             # «Average block replication: 3.0»
+```
+
+En la interfaz web, http://localhost:9870 → **Datanodes** muestra los tres nodos «In Service» y
+**Utilities → Browse the file system** muestra la columna *Replication* en 3.
+
 | Zona | Contenido |
 |---|---|
 | `/raw` | Lo descargado, tal cual: tablas de las gacetas, clima, lluvia, radar, población, límites y el calendario de semanas |
@@ -1124,6 +1137,9 @@ la web, y valida el `docker-compose.yml` y los scripts de infraestructura.
   los umbrales de 15 % y 50 %.
 - **Agua estancada.** Sentinel-1 no pasa todas las semanas por todas las provincias; si la imagen
   cubre menos de la mitad de la provincia, el dato queda vacío y se imputa.
+- **Un solo equipo.** Los tres DataNodes y los dos workers de Spark corren en la misma máquina:
+  la replicación demuestra el mecanismo y protege si se cae un contenedor, pero no si falla el
+  equipo. Kafka usa un broker con factor de replicación 1.
 - **El modelo de lenguaje solo redacta.** Los números salen siempre de los datos y se verifican;
   el chat y las explicaciones no hacen pronósticos propios.
 

@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
-<!-- Para copiar archivos a HDFS desde el motor: hay un solo DataNode -->
+<!-- Para copiar archivos a HDFS desde el motor: tres DataNodes, cada bloque se guarda tres veces -->
 <configuration>
-  <property><name>dfs.replication</name><value>1</value></property>
+  <property><name>dfs.replication</name><value>3</value></property>
   <property><name>dfs.client.use.datanode.hostname</name><value>true</value></property>
 </configuration>
