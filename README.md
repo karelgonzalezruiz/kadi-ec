@@ -16,12 +16,9 @@ Karel Lázaro González Ruiz y Juan Diego Sotomayor Jiménez.
 
 `24 provincias` · `2 enfermedades` · `3 horizontes` · `692 gacetas del MSP` · `17 376 registros semanales` · `5 tópicos de Kafka` · `6 modelos en producción` · `116 pruebas automáticas`
 
-> Modelo académico. Los casos del MSP son **preliminares** y el Ministerio los corrige con el
-> tiempo, así que una descarga posterior puede dar cifras distintas (ver
-> [Fecha de corte](#fecha-de-corte)). KADI no reemplaza la vigilancia epidemiológica oficial:
-> es una herramienta para decidir **dónde mirar primero**. Una probabilidad alta significa que
-> la provincia se parece a las que en el pasado entraron en brote dentro de ese plazo, no que
-> el brote sea seguro.
+> KADI es un modelo académico para priorizar la vigilancia por provincia. Los casos que
+> publica el MSP son **preliminares** y pueden cambiar con cada revisión. Consulta la
+> [fecha de corte](#fecha-de-corte) al comparar cifras.
 
 ---
 
@@ -72,8 +69,9 @@ dentro de 2, 3 o 4 semanas?*
 
 ## KADI de punta a punta
 
-El recorrido principal sigue los pasos **1 a 5**. La API consulta los resultados que Spark
-publica en PostgreSQL y recibe por Kafka las alertas del streaming.
+El recorrido se lee de izquierda a derecha. Spark prepara los datos y entrena los modelos.
+La API consulta los resultados publicados en PostgreSQL y recibe por Kafka las alertas
+que calcula el streaming.
 
 <p align="center">
   <img src="docs/diagramas/arquitectura.svg" width="760" alt="Cinco fases numeradas: ingesta, batch, modelo, streaming y servicio.">
@@ -99,7 +97,7 @@ publica en PostgreSQL y recibe por Kafka las alertas del streaming.
 | **Brote** | Semana en la que los casos **superan el umbral** y además son **al menos 2**. El mínimo evita que, en provincias donde casi nunca hay casos, uno solo cuente como brote. |
 | **Horizonte** | Cuántas semanas adelante mira el pronóstico: 2, 3 o 4. El que se muestra por defecto es el de 3. |
 | **Probabilidad de brote** | Lo que devuelve el modelo, ya calibrado: de 0 % a 100 %. |
-| **Nivel de riesgo** | Bajo (menos de 15 %), medio (de 15 % a 50 %) y alto (50 % o más). |
+| **Nivel de riesgo** | Bajo (menos de 15 %), medio (desde 15 % hasta menos de 50 %) y alto (50 % o más). |
 | **Ranking** | Las 24 provincias ordenadas de mayor a menor probabilidad: el orden en que conviene intervenir. |
 | **Rezago (*lag*)** | El valor de una variable una, dos, tres o cuatro semanas antes. La lluvia de hace tres semanas pesa más que la de hoy, porque el mosquito necesita tiempo para crecer. |
 | **Recall** | De los brotes que ocurrieron, qué parte avisó el modelo. En salud pública es la métrica principal. |
@@ -314,11 +312,12 @@ docker compose exec namenode hdfs fsck /             # «Average block replicati
 En la interfaz web, http://localhost:9870 → **Datanodes** muestra los tres nodos «In Service» y
 **Utilities → Browse the file system** muestra la columna *Replication* en 3.
 
-| Zona | Contenido |
+| Ruta en HDFS | Contenido |
 |---|---|
 | `/raw` | Lo descargado, tal cual: tablas de las gacetas, clima, lluvia, radar, población, límites y el calendario de semanas |
-| `/processed` | Parquet particionado por `anio` y `semana` (ver la tabla siguiente) y los *checkpoints* del streaming |
+| `/processed` | Tablas Parquet de casos, clima, variables y predicciones. Las tablas semanales se particionan por `anio` y `semana`. |
 | `/models` | Modelos ganadores por enfermedad y horizonte, la regresión logística de cada uno, umbrales, calibraciones y la tabla de métricas |
+| `/checkpoints/streaming` | Posición de lectura de Kafka que Spark usa para reanudar el streaming. |
 
 | Carpeta de `/processed` | Contenido |
 |---|---|
@@ -368,8 +367,8 @@ poblacional.
 
 ## El modelo predictivo
 
-Para **cada enfermedad y cada horizonte** (2 × 3 = 6 problemas) `MlApp` (`kadi-core/kadi-ml`)
-compara cinco candidatos con Spark MLlib:
+Para **cada enfermedad y horizonte** (seis combinaciones), `MlApp` (`kadi-core/kadi-ml`)
+compara tres algoritmos de Spark MLlib, su ensamble y una línea base de persistencia.
 
 | Candidato | Qué es |
 |---|---|
@@ -379,25 +378,9 @@ compara cinco candidatos con Spark MLlib:
 | **Ensamble** | El promedio de los tres anteriores. |
 | **Persistencia** | La línea base: "si hoy hay brote, dentro de *h* semanas también". |
 
-```mermaid
----
-config:
-  htmlLabels: false
-  flowchart:
-    useMaxWidth: true
-    padding: 8
-    nodeSpacing: 24
-    rankSpacing: 22
----
-flowchart TB
-    A["Validación temporal"]
-    A --> V1["Entrena 2020–2021<br/>Valida 2022"]
-    A --> V2["Entrena 2020–2022<br/>Valida 2023"]
-    A --> V3["Entrena 2020–2023<br/>Valida 2024"]
-    V1 & V2 & V3 --> G["Selecciona por AUC PR<br/>Entrena con 2020–2024"]
-    G --> C["Pronostica y calibra<br/>con 2025–2026"]
-    C --> R["Reentrena para producción<br/>Guarda los modelos en HDFS"]
-```
+<p align="center">
+  <img src="docs/diagramas/modelo.svg" width="760" alt="Validación en tres cortes temporales, selección por AUC PR, calibración y preparación del modelo de producción.">
+</p>
 
 - **Validación temporal, nunca aleatoria.** Si se mezclan semanas al azar, el modelo vería el
   futuro (la semana 30 ayudaría a predecir la 29) y las métricas saldrían infladas.
@@ -415,9 +398,9 @@ flowchart TB
   de los umbrales de **15 %** y **50 %**.
 - **Niveles fijos:** medio desde 15 % y alto desde 50 %. Las métricas cuentan como aviso desde
   el riesgo medio.
-- **Por qué el recall manda:** en salud pública, un brote sin aviso cuesta vidas y
-  hospitalizaciones; una brigada de más cuesta combustible y horas de trabajo. Por eso KADI avisa
-  desde un umbral bajo y acepta más falsas alarmas a cambio de dejar escapar menos brotes.
+- **Por qué se prioriza el recall.** Un brote sin aviso reduce el tiempo para preparar una
+  intervención. KADI usa el 15 % como umbral de aviso para detectar más brotes, a cambio de
+  aceptar más falsas alarmas.
 - **Anticipación real:** además de las métricas por semana, se cuentan los **episodios** de
   brote (rachas de semanas seguidas) y cuántos fueron avisados con al menos una semana de
   ventaja, dentro de una ventana de 6 semanas.
@@ -464,14 +447,14 @@ sobre el mismo periodo. A 3 semanas, en las dos enfermedades ganó la **regresi�
 | Leptospirosis | 3 semanas | 56,0 % | 0,396 | 0,812 | 0,388 |
 | Leptospirosis | 4 semanas | 56,1 % | 0,398 | 0,807 | 0,376 |
 
-Cómo leerlo:
+### Lectura de los resultados
 
-- En dengue el modelo le gana a la persistencia en **recall (+12,8 puntos) y en AUC PR (0,701
-  frente a 0,585)**: detecta brotes que todavía no habían empezado, que es justo lo que la
-  persistencia no puede hacer.
-- Random Forest y GBT avisan más episodios, pero con muchas más falsas alarmas (más del 40 % de
-  las semanas en aviso). Se elige por AUC PR en validación, no por recall en prueba, para no
-  ajustar la decisión a los años de prueba.
+- Para dengue a 3 semanas, la regresión logística supera a la persistencia en
+  **recall (+12,8 puntos porcentuales)** y **AUC PR (0,701 frente a 0,585)**. Estas métricas
+  se calculan por semana. La última columna cuenta episodios con aviso previo.
+- Random Forest y GBT avisan más episodios a 3 semanas para ambas enfermedades. En dengue
+  aciertan el 38,9 % y el 36,2 % de sus avisos, respectivamente, frente al 50,4 % de la
+  regresión logística. La selección se basa en AUC PR durante la validación temporal.
 - Leptospirosis es más difícil: tiene muchos menos casos (906 en 2026 frente a 54 385 de
   dengue), así que un par de casos más o menos cambia si una semana es brote. Aun así el modelo
   supera a la persistencia en recall (56,0 % frente a 34,2 %), en AUC ROC (0,812 frente a 0,623)
@@ -507,24 +490,23 @@ la misma partición y se procesen en orden.
 
 `ReplayApp` (`kadi-core/kadi-producers`) reproduce el histórico como si llegara en tiempo real:
 lee las semanas pedidas de `/processed` y las publica en orden, con una pausa entre semanas.
-Cada tipo de dato tiene su productor (patrón *Template Method*: `Replayer` de clima, de agua y
-de casos). Envían con `acks=all` e idempotencia activada, para que un reintento no duplique
-mensajes.
+Cada tipo de dato tiene su productor (clima, agua y casos), basado en `Replayer`. Los
+productores usan `acks=all` e idempotencia para evitar duplicados en los reintentos de envío.
 
 ### Qué pasa con un dato, de Kafka a la pantalla
 
 Es el flujo que pide el enunciado: **dato en Kafka → Spark → alerta → dashboard**.
 
 <p align="center">
-  <img src="docs/diagramas/streaming.svg" width="620" alt="Actividades de una semana válida: los productores publican en Kafka, Spark calcula el riesgo y la API envía la alerta al dashboard.">
+  <img src="docs/diagramas/streaming.svg" width="760" alt="Actividades de una semana válida: los productores publican en Kafka, Spark calcula el riesgo y la API envía la alerta al dashboard.">
 </p>
 
 Detalles que importan:
 
 - **Micro-lotes de 5 segundos** con `foreachBatch`: cada lote se procesa como un DataFrame de
   Spark y se reutiliza exactamente el mismo modelo del batch.
-- **Checkpoint en HDFS:** el streaming guarda hasta dónde leyó. Lo que llegue con KADI apagado
-  se procesa al encenderlo, sin repetir ni saltar mensajes.
+- **Checkpoint en HDFS.** Spark guarda la posición de lectura en `/checkpoints/streaming`
+  y la usa para reanudar el consumo de Kafka al reiniciar.
 - **Semanas pendientes:** si hay semanas publicadas que todavía no pasaron por el streaming, el
   motor las envía al arrancar.
 - **Validación:** JSON ilegible, provincia desconocida, año o semana epidemiológica inválidos,
@@ -604,33 +586,12 @@ el chat y el boletín muestren las dos para la **misma semana de pronóstico**. 
 
 ### Ejemplo de flujo de una petición
 
-```mermaid
----
-config:
-  sequence:
-    mirrorActors: false
----
-sequenceDiagram
-    actor Navegador
-    participant N as nginx (web)
-    participant C as VigilanciaController
-    participant S as ServicioConsultas
-    participant Y as Sincronia
-    participant V as VistasBatchPostgres
-    participant PG as PostgreSQL
-    Navegador->>N: GET /api/riesgo?enfermedad=dengue
-    N->>C: proxy a api:8081
-    C->>S: riesgo(dengue, sin horizonte)
-    S->>Y: ¿qué horizonte deja a las dos enfermedades en la misma semana?
-    Y-->>S: 3 (o 4 si una va atrasada)
-    S->>V: consulta reactiva (R2DBC)
-    V->>PG: SELECT prediccion + semana_provincia
-    PG-->>V: 24 filas
-    V-->>S: Flux de RiesgoProvincia
-    S-->>C: ordenadas por ranking
-    C-->>N: 200 JSON
-    N-->>Navegador: 200 JSON
-```
+El ejemplo consulta `GET /api/riesgo?enfermedad=dengue` sin pedir un horizonte. La API
+resuelve la semana objetivo, consulta PostgreSQL y devuelve el ranking de las 24 provincias.
+
+<p align="center">
+  <img src="docs/diagramas/consulta-riesgo.svg" width="760" alt="Secuencia de una consulta de riesgo exitosa desde el navegador hasta PostgreSQL y de regreso como JSON.">
+</p>
 
 | Paso | Qué ocurre | Si falla |
 |---|---|---|
@@ -789,17 +750,20 @@ le pregunta a Telegram por mensajes nuevos con *long polling* (`getUpdates`, que
 resto de KADI funciona igual.
 
 <p align="center">
-  <img src="docs/diagramas/telegram.svg" width="680" alt="Casos de uso del bot: una persona consulta el riesgo, pide explicaciones, gestiona su suscripción y recibe avisos.">
+  <img src="docs/diagramas/telegram.svg" width="760" alt="Casos de uso del bot: una persona consulta el riesgo, pide explicaciones, gestiona su suscripción y recibe avisos.">
 </p>
 
 ### Avisos automáticos
 
-- Se avisa **solo cuando el nivel sube**, nunca mientras sigue igual: así el chat no se llena
-  durante una ola.
-- Se usa **un solo horizonte** (3 semanas) para no avisar tres veces la misma provincia.
-- La **primera alerta** de cada provincia es referencia, para no mandar 48 avisos de golpe al
-  encender el streaming.
-- Que un chat falle no deja sin aviso a los demás.
+El bot compara el nivel recibido con el anterior para la misma provincia y enfermedad.
+Usa un solo horizonte, de **3 semanas por defecto**, para que la comparación sea consistente.
+
+<p align="center">
+  <img src="docs/diagramas/avisos.svg" width="760" alt="Decisión de aviso: el primer nivel queda como referencia. Si el riesgo sube, el bot notifica al chat de vigilancia y a los suscriptores.">
+</p>
+
+Cada aviso va al chat de vigilancia y a los chats suscritos. Si falla el envío a un chat,
+el bot continúa con los demás.
 
 ---
 

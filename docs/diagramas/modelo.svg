@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="398" viewBox="0 0 760 398" role="img" aria-labelledby="title desc">
+  <title id="title">Entrenamiento y calibración</title>
+  <desc id="desc">La validación temporal usa tres cortes. Se selecciona por AUC PR, se pronostica y calibra con las semanas de 2025 a 2026 y se reentrena para producción.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#344b63"/>
+    </marker>
+    <style>
+      text { font-family: system-ui, sans-serif; fill: #142c44; text-anchor: middle; }
+      .title { font-size: 17px; font-weight: 650; }
+      .detail { font-size: 14px; fill: #354e65; }
+      .message { font-size: 15px; }
+      .box { fill: #eef5fa; stroke: #91a9bf; stroke-width: 1.25; }
+      .connector { fill: none; stroke: #344b63; stroke-width: 1.5; }
+      .arrow { marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <rect width="760" height="398" fill="#ffffff"/>
+  <path d="M380 49 V65 H130 V83" class="connector arrow"/>
+  <line x1="380" y1="49" x2="380" y2="83" class="connector arrow"/>
+  <path d="M380 49 V65 H630 V83" class="connector arrow"/>
+  <path d="M130 135 V156 H380" class="connector"/>
+  <path d="M630 135 V156 H380" class="connector"/>
+  <line x1="380" y1="135" x2="380" y2="175" class="connector arrow"/>
+  <line x1="380" y1="227" x2="380" y2="252" class="connector arrow"/>
+  <line x1="380" y1="304" x2="380" y2="329" class="connector arrow"/>
+  <rect x="252" y="12" width="256" height="37" rx="8" class="box"/>
+  <text x="380" y="36" class="title">Validación temporal</text>
+  <rect x="22.5" y="83" width="215" height="52" rx="8" class="box"/>
+  <text x="130" y="104" class="title">Entrena 2020–2021</text>
+  <text x="130" y="123" class="detail">Valida 2022</text>
+  <rect x="272.5" y="83" width="215" height="52" rx="8" class="box"/>
+  <text x="380" y="104" class="title">Entrena 2020–2022</text>
+  <text x="380" y="123" class="detail">Valida 2023</text>
+  <rect x="522.5" y="83" width="215" height="52" rx="8" class="box"/>
+  <text x="630" y="104" class="title">Entrena 2020–2023</text>
+  <text x="630" y="123" class="detail">Valida 2024</text>
+  <rect x="233" y="175" width="294" height="52" rx="8" class="box"/>
+  <text x="380" y="196" class="title">Selecciona por AUC PR</text>
+  <text x="380" y="215" class="detail">Entrena con 2020–2024</text>
+  <rect x="233" y="252" width="294" height="52" rx="8" class="box"/>
+  <text x="380" y="273" class="title">Pronostica y calibra</text>
+  <text x="380" y="292" class="detail">Con las semanas de 2025–2026</text>
+  <rect x="233" y="329" width="294" height="52" rx="8" class="box"/>
+  <text x="380" y="350" class="title">Reentrena para producción</text>
+  <text x="380" y="369" class="detail">Guarda los modelos en HDFS</text>
+</svg>

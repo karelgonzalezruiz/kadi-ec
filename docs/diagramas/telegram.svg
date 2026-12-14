@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="680" height="319" viewBox="0 0 680 319" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="319" viewBox="0 0 760 319" role="img" aria-labelledby="title desc">
   <title id="title">Casos de uso del bot de Telegram</title>
   <desc id="desc">La persona puede consultar riesgo, pedir una explicación, gestionar su suscripción y recibir avisos. Los cuatro casos están dentro del límite del bot de KADI.</desc>
   <defs>
@@ -20,7 +20,8 @@
       .note { fill: #f4f8fb; stroke: #a7b7c6; stroke-width: 1; }
     </style>
   </defs>
-  <rect width="680" height="319" fill="#ffffff"/>
+  <rect width="760" height="319" fill="#ffffff"/>
+  <g transform="translate(40 0)">
     <rect x="208" y="15" width="450" height="288" rx="8" class="boundary"/>
     <text x="433" y="45" class="title">Bot de Telegram de KADI</text>
     <line x1="114" y1="154" x2="295" y2="85" class="connector"/>
@@ -38,4 +39,5 @@
     <text x="443" y="206" class="title">Gestionar la suscripción</text>
     <ellipse cx="443" cy="259" rx="148" ry="22" class="box"/>
     <text x="443" y="264" class="title">Recibir avisos de riesgo</text>
+  </g>
 </svg>

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="459" viewBox="0 0 760 459" role="img" aria-labelledby="title desc">
+  <title id="title">Cuándo se envía un aviso automático</title>
+  <desc id="desc">Al recibir una alerta del horizonte configurado, el bot comprueba si hay un nivel previo y si el riesgo subió. Solo el ascenso envía un aviso.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#344b63"/>
+    </marker>
+    <style>
+      text { font-family: system-ui, sans-serif; fill: #142c44; text-anchor: middle; }
+      .title { font-size: 17px; font-weight: 650; }
+      .detail { font-size: 14px; fill: #354e65; }
+      .message { font-size: 15px; }
+      .box { fill: #eef5fa; stroke: #91a9bf; stroke-width: 1.25; }
+      .connector { fill: none; stroke: #344b63; stroke-width: 1.5; }
+      .arrow { marker-end: url(#arrow); }
+    </style>
+  </defs>
+  <rect width="760" height="459" fill="#ffffff"/>
+  <circle cx="380" cy="12" r="6" fill="#344b63"/>
+  <line x1="380" y1="19" x2="380" y2="32" class="connector arrow"/>
+  <line x1="380" y1="84" x2="380" y2="102" class="connector arrow"/>
+  <line x1="502" y1="142" x2="534" y2="142" class="connector arrow"/>
+  <line x1="380" y1="182" x2="380" y2="210" class="connector arrow"/>
+  <line x1="258" y1="251" x2="225" y2="251" class="connector arrow"/>
+  <line x1="380" y1="291" x2="380" y2="314" class="connector arrow"/>
+  <path d="M641 168 V409 H399" class="connector arrow"/>
+  <path d="M118 282 V409 H361" class="connector arrow"/>
+  <line x1="380" y1="366" x2="380" y2="395" class="connector arrow"/>
+  <line x1="380" y1="423" x2="380" y2="441" class="connector arrow"/>
+  <rect x="255" y="32" width="250" height="52" rx="8" class="box"/>
+  <text x="380" y="53" class="title">Recibe una alerta</text>
+  <text x="380" y="72" class="detail">Horizonte de 3 semanas por defecto</text>
+  <path d="M380 102 L502 142 L380 182 L258 142 Z" class="box"/>
+  <text x="380" y="147" class="title">¿Hay nivel previo?</text>
+  <text x="518" y="131" class="detail">[No]</text>
+  <text x="402" y="202" class="detail">[Sí]</text>
+  <rect x="534" y="116" width="214" height="52" rx="8" class="box"/>
+  <text x="641" y="137" class="title">Toma el nivel inicial</text>
+  <text x="641" y="156" class="detail">Queda como referencia</text>
+  <path d="M380 210 L502 251 L380 291 L258 251 Z" class="box"/>
+  <text x="380" y="256" class="title">¿Subió el riesgo?</text>
+  <text x="240" y="239" class="detail">[No]</text>
+  <text x="402" y="307" class="detail">[Sí]</text>
+  <rect x="11" y="230" width="214" height="52" rx="8" class="box"/>
+  <text x="118" y="251" class="title">Omite el envío</text>
+  <text x="118" y="270" class="detail">Nivel igual o más bajo</text>
+  <rect x="252" y="314" width="256" height="52" rx="8" class="box"/>
+  <text x="380" y="335" class="title">Envía un aviso</text>
+  <text x="380" y="354" class="detail">Chat de vigilancia y suscriptores</text>
+  <path d="M380 395 L399 409 L380 423 L361 409 Z" class="box"/>
+  <circle cx="380" cy="450" r="8" class="connector"/>
+  <circle cx="380" cy="450" r="4.5" fill="#344b63"/>
+</svg>
