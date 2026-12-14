@@ -156,7 +156,7 @@ class ServicioAvisosTest {
 
         assertEquals(3, enviados.size());
         // la semana 41 de 2026 va del 11 al 17 de octubre; el pronóstico a 3 semanas, del 1 al 7 de noviembre
-        assertTrue(enviados.get(0).startsWith("123: 🔴 Alerta de dengue en Guayas"));
+        assertTrue(enviados.get(0).startsWith("123: 🔴 Dengue en Guayas: riesgo alto\n"), enviados.get(0));
         assertTrue(enviados.get(0).contains("para la semana del 1 al 7 de noviembre de 2026 (probabilidad 80 %)"));
         assertTrue(enviados.get(0).contains("Casos notificados del 11 al 17 de octubre de 2026: 120."));
         assertTrue(enviados.get(2).contains("Casos notificados del 15 al 21 de noviembre de 2026"));
@@ -173,10 +173,10 @@ class ServicioAvisosTest {
                 .avisos().blockLast();
 
         assertEquals(2, enviados.size());
-        assertTrue(enviados.get(0).startsWith("123: 🟠 Guayas: riesgo medio de dengue"));
-        assertTrue(enviados.get(0).contains("Todavía no es una alerta"));
-        assertTrue(enviados.get(0).endsWith("/explica Guayas d"));
-        assertTrue(enviados.get(1).startsWith("123: 🔴 Alerta de dengue en Guayas"));
+        // el mismo formato que /explica y la app: título y párrafo (aquí, sin redacción, el texto fijo)
+        assertTrue(enviados.get(0).startsWith("123: 🟠 Dengue en Guayas: riesgo medio\nRiesgo medio de brote"), enviados.get(0));
+        assertTrue(enviados.get(0).contains("Conviene reforzar la eliminación de criaderos"), enviados.get(0));
+        assertTrue(enviados.get(1).startsWith("123: 🔴 Dengue en Guayas: riesgo alto\n"), enviados.get(1));
     }
 
     @Test
@@ -206,9 +206,9 @@ class ServicioAvisosTest {
 
         String texto = servicio(Flux.empty()).responder("123", "/alertas").block();
 
-        assertTrue(texto.contains("🔴 Manabí, leptospirosis\nEs 51 % probable que haya un brote la semana del 20 al 26 de diciembre"), texto);
+        assertTrue(texto.contains("🔴 Leptospirosis en Manabí: riesgo alto\nRiesgo alto de brote para la semana del 20 al 26 de diciembre de 2026 (probabilidad 51 %)"), texto);
         assertTrue(!texto.contains("Esmeraldas"), texto);
-        assertTrue(texto.contains("También en riesgo alto de dengue: Provincia 7, Provincia 8."), texto);
+        assertTrue(texto.contains("También en riesgo alto de dengue: Provincia 4, Provincia 5, Provincia 6, Provincia 7, Provincia 8."), texto);
         assertTrue(texto.length() < 4096, "cabe en un mensaje de Telegram");
     }
 

@@ -86,7 +86,8 @@ public final class ServicioAvisos implements AvisarAlertas {
     private static final int PROVINCIAS_POR_ENFERMEDAD = 5;
     private static final int ALERTAS_A_REVISAR = 500;
     /** Alertas con su explicación por enfermedad; las demás van solo con el nombre, para no pasar del largo de un mensaje. */
-    private static final int ALERTAS_EXPLICADAS = 6;
+    /** Provincias de cada enfermedad que /alertas explica con su párrafo; las demás van nombradas (un mensaje cabe en 4096 caracteres). */
+    private static final int ALERTAS_EXPLICADAS = 3;
 
     private final SeguirAlertas alertas;
     private final ConsultarVigilancia consultas;
@@ -201,36 +202,36 @@ public final class ServicioAvisos implements AvisarAlertas {
                 || "medio".equals(a.nivel()) && "bajo".equals(anterior));
     }
 
-    private static String mensajeRiesgoMedio(Alerta a, LocalDate inicio) {
-        return "🟠 " + a.provincia() + ": riesgo medio de " + a.enfermedad() + "\n\nEl riesgo de un brote subió de bajo a medio "
-                + "para la semana " + TextoExplicacion.rango(inicio.plusWeeks(a.horizonteSemanas()))
-                + ". Todavía no es una alerta, pero es un buen momento para "
-                + TextoExplicacion.prevencion(a.enfermedad()) + ".\n\nPara saber por qué: /explica " + a.provincia()
-                + " " + a.enfermedad().charAt(0);
+    /** Título de cada provincia en todos los mensajes: «🔴 Dengue en Guayas: riesgo alto». */
+    static String titulo(String enfermedad, String provincia, String nivel) {
+        return ICONOS.getOrDefault(nivel, "") + " " + mayuscula(enfermedad) + " en " + provincia + ": riesgo " + nivel;
     }
 
     /**
-     * Mensaje del aviso. Riesgo alto: una línea de título y el párrafo que redacta el modelo de lenguaje
-     * (verificado cifra por cifra). Si no hay redacción, un texto fijo con los mismos datos.
+     * El párrafo que explica el riesgo de una provincia: el que redacta el modelo de lenguaje (verificado cifra
+     * por cifra y guardado, el mismo de la app y de /explica); si no lo hay, un texto fijo con los mismos datos.
+     */
+    private Mono<String> parrafo(String enfermedad, int h, String cod, int anio, int semana, String sinRedaccion) {
+        return redaccion.redactar(enfermedad, h, cod, anio, semana)
+                .map(r -> r.texto())
+                .onErrorResume(e -> Mono.just(sinRedaccion))
+                .defaultIfEmpty(sinRedaccion);
+    }
+
+    /**
+     * Mensaje del aviso, igual en riesgo medio y alto, y el mismo de /explica y de la app: el título y el
+     * párrafo que redacta el modelo de lenguaje. Sin redacción, un texto fijo con los mismos datos.
      */
     Mono<String> mensajeAlerta(Alerta a) {
         LocalDate inicio = Semana.inicioDe(a.anio(), a.semanaEpi());
-        if ("medio".equals(a.nivel())) {
-            return Mono.just(mensajeRiesgoMedio(a, inicio));
-        }
-        String titulo = "🔴 Alerta de " + a.enfermedad() + " en " + a.provincia();
-        String datos = a.casosSemana() == null ? ""
-                : "\n\nCasos notificados " + TextoExplicacion.rango(inicio) + ": "
-                + TextoExplicacion.cifra(a.casosSemana()) + ".";
-        String sinRedaccion = "Riesgo alto de brote para la semana "
+        String casos = a.casosSemana() == null ? ""
+                : " Casos notificados " + TextoExplicacion.rango(inicio) + ": " + TextoExplicacion.cifra(a.casosSemana()) + ".";
+        String sinRedaccion = "Riesgo " + a.nivel() + " de brote para la semana "
                 + TextoExplicacion.rango(inicio.plusWeeks(a.horizonteSemanas())) + " (probabilidad "
-                + TextoExplicacion.porcentaje(a.probabilidad()) + "). Conviene "
-                + TextoExplicacion.prevencion(a.enfermedad()) + ".";
-        return redaccion.redactar(a.enfermedad(), a.horizonteSemanas(), a.codProv(), a.anio(), a.semanaEpi())
-                .map(r -> r.texto())
-                .onErrorResume(e -> Mono.just(sinRedaccion))
-                .defaultIfEmpty(sinRedaccion)
-                .map(texto -> titulo + "\n\n" + texto + datos);
+                + TextoExplicacion.porcentaje(a.probabilidad()) + ")." + casos + " Conviene "
+                + TextoExplicacion.prevencion(a.enfermedad(), a.nivel()) + ".";
+        return parrafo(a.enfermedad(), a.horizonteSemanas(), a.codProv(), a.anio(), a.semanaEpi(), sinRedaccion)
+                .map(texto -> titulo(a.enfermedad(), a.provincia(), a.nivel()) + "\n" + texto);
     }
 
     Mono<String> responder(String chat, String texto) {
@@ -276,7 +277,7 @@ public final class ServicioAvisos implements AvisarAlertas {
                 .append(TextoExplicacion.rango(inicio.plusWeeks(h))).append('\n');
         for (RiesgoProvincia r : lista) {
             sb.append('\n').append(ICONOS.getOrDefault(r.nivel(), "")).append(' ').append(r.provincia())
-                    .append(": riesgo ").append(r.nivel());
+                    .append(": riesgo ").append(r.nivel()).append(", ").append(TextoExplicacion.porcentaje(r.probabilidad()));
         }
         return sb.toString();
     }
@@ -317,16 +318,7 @@ public final class ServicioAvisos implements AvisarAlertas {
     }
 
     private Mono<String> lineaAlerta(Alerta a) {
-        LocalDate pronostico = Semana.inicioDe(a.anio(), a.semanaEpi()).plusWeeks(a.horizonteSemanas());
-        String base = "🔴 " + a.provincia() + ", " + a.enfermedad() + "\nEs " + TextoExplicacion.porcentaje(a.probabilidad())
-                + " probable que haya un brote la semana " + TextoExplicacion.rango(pronostico);
-        return explicaciones.explicar(a.enfermedad(), a.horizonteSemanas(), a.codProv(), a.anio(), a.semanaEpi())
-                .map(e -> {
-                    String motivos = TextoExplicacion.motivos(e, 2);
-                    return base + (motivos.isEmpty() ? "." : ", porque " + motivos + ".");
-                })
-                .onErrorResume(e -> Mono.just(base + "."))
-                .defaultIfEmpty(base + ".");
+        return mensajeAlerta(a);
     }
 
     private Mono<String> explica(String provincia, List<String> enfermedades) {
@@ -339,8 +331,7 @@ public final class ServicioAvisos implements AvisarAlertas {
                         .filter(r -> r.codProvincia().equals(provincia) || normalizar(r.provincia()).contains(buscada))
                         .next()
                         .flatMap(r -> redaccion.redactar(e, hs.get(e), r.codProvincia(), r.anio(), r.semana())
-                                .map(t -> ICONOS.getOrDefault(r.nivel(), "") + " " + mayuscula(e) + " en "
-                                        + r.provincia() + ": riesgo " + r.nivel() + "\n" + t.texto())))
+                                .map(t -> titulo(e, r.provincia(), r.nivel()) + "\n" + t.texto())))
                 .collectList())
                 .map(textos -> textos.isEmpty()
                         ? "No encontré la provincia \"" + provincia + "\". Revise cómo está escrita, por ejemplo: /explica Los Ríos"
