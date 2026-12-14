@@ -56,6 +56,7 @@ public final class ServicioAvisos implements AvisarAlertas {
             /riesgo: las provincias con más riesgo de dengue y de leptospirosis
             /riesgo d: solo dengue
             /riesgo l: solo leptospirosis
+            /riesgo Esmeraldas: el riesgo de esa provincia en las dos enfermedades
             /explica Guayas: por qué esa provincia tiene ese riesgo (agregue d o l para una sola enfermedad)
             /alertas: las provincias que están en riesgo alto y por qué
             /suscribir: recibir los avisos en este chat
@@ -117,7 +118,7 @@ public final class ServicioAvisos implements AvisarAlertas {
 
     private static Map<String, String> comandos() {
         Map<String, String> m = new LinkedHashMap<>();
-        m.put("riesgo", "Provincias con más riesgo (agregue d: dengue, l: leptospirosis)");
+        m.put("riesgo", "Provincias con más riesgo, o el de una provincia: /riesgo Esmeraldas (d: dengue, l: lepto)");
         m.put("explica", "Por qué una provincia tiene ese riesgo, por ejemplo /explica Guayas");
         m.put("alertas", "Provincias en riesgo alto y por qué");
         m.put("suscribir", "Recibir los avisos en este chat");
@@ -247,8 +248,15 @@ public final class ServicioAvisos implements AvisarAlertas {
             enfermedades = List.of(LETRAS.get(partes.remove(partes.size() - 1).toLowerCase(Locale.ROOT)));
         }
         return switch (comando) {
-            case "/riesgo" -> partes.isEmpty() ? riesgo(enfermedades)
-                    : Mono.just("Para elegir la enfermedad use /riesgo d (dengue) o /riesgo l (leptospirosis).");
+            case "/riesgo" -> {
+                String resto = String.join(" ", partes);
+                List<String> nombradas = ServicioAnalista.enfermedadesEn(resto);
+                // "/riesgo dengue" o "/riesgo lepto": la enfermedad escrita completa
+                if (!nombradas.isEmpty() && resto.strip().split("\\s+").length == 1) {
+                    yield riesgo(nombradas);
+                }
+                yield partes.isEmpty() ? riesgo(enfermedades) : riesgoDeProvincia(resto, enfermedades);
+            }
             case "/alertas" -> alertasAltas();
             case "/explica" -> explica(String.join(" ", partes), enfermedades);
             case "/suscribir" -> suscribir(chat);
@@ -265,6 +273,32 @@ public final class ServicioAvisos implements AvisarAlertas {
                 .collectList())
                 .map(secciones -> String.join("\n\n", secciones)
                         + "\n\nPara saber por qué: /explica y el nombre de la provincia.");
+    }
+
+    /** /riesgo Esmeraldas: el riesgo de esa provincia en las dos enfermedades, a 2, 3 y 4 semanas. */
+    private Mono<String> riesgoDeProvincia(String provincia, List<String> enfermedades) {
+        return Sincronia.horizontes(consultas, horizonte).flatMap(hs -> Flux.fromIterable(enfermedades)
+                .concatMap(e -> buscarProvincia(e, hs.get(e), provincia).flatMap(r -> Flux.fromIterable(Enfermedades.HORIZONTES)
+                        .concatMap(x -> consultas.riesgo(e, x, null, null)
+                                .filter(p -> p.codProvincia().equals(r.codProvincia())).next()
+                                .map(p -> "a " + x + " semanas " + TextoExplicacion.porcentaje(p.probabilidad()) + " (" + p.nivel() + ")"))
+                        .collectList()
+                        .map(lista -> titulo(e, r.provincia(), r.nivel()) + " para la semana "
+                                + TextoExplicacion.rango(Semana.inicioDe(r.anio(), r.semana()).plusWeeks(hs.get(e)))
+                                + "\nRiesgo de brote " + String.join(", ", lista) + ".")))
+                .collectList()
+                .map(textos -> textos.isEmpty()
+                        ? "No encontré la provincia \"" + provincia + "\". Revise cómo está escrita, por ejemplo: /riesgo Los Ríos"
+                        : String.join("\n\n", textos) + "\n\nPara saber por qué: /explica " + provincia));
+    }
+
+    /** La provincia por su nombre, su código, su ciudad principal o abreviada (sto, sta). */
+    private Mono<RiesgoProvincia> buscarProvincia(String enfermedad, int h, String texto) {
+        String buscada = ServicioAnalista.nombreDeProvincia(texto);
+        return consultas.riesgo(enfermedad, h, null, null)
+                .filter(r -> r.codProvincia().equals(texto.strip()) || normalizar(r.provincia()).contains(buscada)
+                        || (!buscada.isBlank() && buscada.contains(normalizar(r.provincia()))))
+                .next();
     }
 
     private String seccionRiesgo(String enfermedad, int h, List<RiesgoProvincia> lista) {
@@ -326,11 +360,8 @@ public final class ServicioAvisos implements AvisarAlertas {
         if (provincia.isBlank()) {
             return Mono.just("Dígame la provincia, por ejemplo: /explica Guayas (o /explica Guayas d para solo dengue)");
         }
-        String buscada = normalizar(provincia);
         return Sincronia.horizontes(consultas, horizonte).flatMap(hs -> Flux.fromIterable(enfermedades)
-                .concatMap(e -> consultas.riesgo(e, hs.get(e), null, null)
-                        .filter(r -> r.codProvincia().equals(provincia) || normalizar(r.provincia()).contains(buscada))
-                        .next()
+                .concatMap(e -> buscarProvincia(e, hs.get(e), provincia)
                         .flatMap(r -> Mono.zip(
                                 redaccion.redactar(e, hs.get(e), r.codProvincia(), r.anio(), r.semana()).map(t -> t.texto()),
                                 masDatos(e, hs.get(e), r))

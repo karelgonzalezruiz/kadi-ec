@@ -187,7 +187,7 @@ class ServicioAvisosTest {
         assertTrue(s.responder("123", "hola").block().startsWith("No entendí"));
         assertEquals("Dígame la provincia, por ejemplo: /explica Guayas (o /explica Guayas d para solo dengue)",
                 s.responder("123", "/explica d").block());
-        assertTrue(s.responder("123", "/riesgo dengue").block().startsWith("Para elegir la enfermedad use /riesgo d"));
+        assertTrue(s.responder("123", "/riesgo Atlántida").block().startsWith("No encontré la provincia \"Atlántida\""));
         assertEquals("santo domingo de los tsachilas", ServicioAvisos.normalizar(" Santo Domingo de los Tsáchilas"));
     }
 
