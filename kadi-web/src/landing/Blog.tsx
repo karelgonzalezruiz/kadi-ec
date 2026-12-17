@@ -1,25 +1,13 @@
 import { motion } from 'motion/react'
-import { useEffect, useState, type ReactNode } from 'react'
-import { Caratula } from '../componentes/marca/Caratula'
+import type { ReactNode } from 'react'
 import { Encabezado, Seccion } from '../componentes/Seccion'
 import { CaratulaBoletin } from './CaratulaBoletin'
 
-/** ¿Ya está el informe en public/informe.pdf? (Si no, el servidor responde con la página, no con un PDF.) */
-function useInformeDisponible() {
-  const [disponible, setDisponible] = useState(false)
-  useEffect(() => {
-    fetch('/informe.pdf', { method: 'HEAD' })
-      .then(r => setDisponible(r.ok && (r.headers.get('content-type') ?? '').includes('pdf')))
-      .catch(() => setDisponible(false))
-  }, [])
-  return disponible
-}
-
 const HOJA = 'w-full rounded-[3px] shadow-[0_0_0_1px_rgb(255_255_255/0.14)] transition-transform duration-500 ease-salida group-hover:-translate-y-1.5'
 
-/** Un documento: su carátula a la izquierda y de qué trata a la derecha. Con enlace, la tarjeta entera lo abre. */
+/** Un documento: su carátula a la izquierda y de qué trata a la derecha. La tarjeta entera lo abre. */
 function Documento({ titulo, resumen, href, accion, caratula }: {
-  titulo: string; resumen: string; href?: string; accion: string; caratula: ReactNode
+  titulo: string; resumen: string; href: string; accion: string; caratula: ReactNode
 }) {
   return (
     <motion.article initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.3 }}
@@ -31,12 +19,10 @@ function Documento({ titulo, resumen, href, accion, caratula }: {
       <div className="flex flex-col p-6 sm:p-8 2xl:p-10">
         <h3 className="titular text-balance text-[clamp(26px,2vw,54px)] leading-[1.08]">{titulo}</h3>
         <p className="mt-4 flex-1 text-[15px] leading-relaxed text-texto-2 2xl:text-[17px]">{resumen}</p>
-        {href ? (
-          <a href={href} target="_blank" rel="noreferrer"
-            className="mt-8 inline-flex items-center gap-2 self-start text-[15px] font-medium text-texto transition-colors after:absolute after:inset-0 after:rounded-[inherit] hover:text-texto-2 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-white 2xl:text-[16.5px]">
-            {accion} <span className="transition-transform group-hover:translate-x-[3px]">↗</span>
-          </a>
-        ) : <p className="mt-8 text-[15px] text-texto-3 2xl:text-[16.5px]">{accion}</p>}
+        <a href={href} target="_blank" rel="noreferrer"
+          className="mt-8 inline-flex items-center gap-2 self-start text-[15px] font-medium text-texto transition-colors after:absolute after:inset-0 after:rounded-[inherit] hover:text-texto-2 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-white 2xl:text-[16.5px]">
+          {accion} <span className="transition-transform group-hover:translate-x-[3px]">↗</span>
+        </a>
       </div>
     </motion.article>
   )
@@ -44,7 +30,6 @@ function Documento({ titulo, resumen, href, accion, caratula }: {
 
 /** Los dos documentos de KADI: el boletín de la semana y el informe del proyecto. */
 export function Blog() {
-  const informe = useInformeDisponible()
   return (
     <Seccion id="blog">
       <Encabezado numero="06" nombre="Blog">Para leer con calma</Encabezado>
@@ -55,9 +40,9 @@ export function Blog() {
           caratula={<CaratulaBoletin className={HOJA} />} />
         <Documento titulo="Informe final del proyecto"
           resumen="Arquitectura, datos, modelos y resultados de KADI, con la evaluación en 2025 y 2026."
-          href={informe ? '/informe.pdf' : undefined} accion={informe ? 'Leer el informe' : 'Próximamente'}
-          caratula={<Caratula contorno className={HOJA} titulo={['Informe', 'final del', 'proyecto']}
-            dato="Procesamiento Masivo de Datos, UEES" detalle="Alerta temprana de dengue y leptospirosis en el Ecuador" />} />
+          href="/informe.pdf" accion="Leer el informe"
+          caratula={<img src="/informe-portada.webp" width={1000} height={1413} loading="lazy" className={`${HOJA} bg-white`}
+            alt="Portada del informe final: Universidad de Especialidades Espíritu Santo, Procesamiento Masivo de Datos, proyecto KADI" />} />
       </div>
     </Seccion>
   )

@@ -19,15 +19,12 @@ interface Props {
   detalle: string
   /** Si hay algo que aclarar, otra línea gris; las de arriba suben para conservar el margen */
   aviso?: string
-  /** Solo el contorno de la K, para distinguir un documento de otro */
-  contorno?: boolean
   className?: string
 }
 
 /** Carátula de los documentos de KADI: hoja negra, la K a todo el ancho y el título. */
-export function Caratula({ titulo, numero, dato, detalle, aviso, contorno = false, className = '' }: Props) {
+export function Caratula({ titulo, numero, dato, detalle, aviso, className = '' }: Props) {
   const id = idSvg(useId())
-  const pintura = contorno ? { fill: 'none', stroke: `url(#${id})`, strokeWidth: 0.35, strokeLinejoin: 'round' as const } : { fill: `url(#${id})` }
   return (
     <svg viewBox={`0 0 ${ANCHO} ${ALTO}`} role="img" aria-label={`Carátula: ${[...titulo, dato].filter(Boolean).join(' ')}`}
       className={`block bg-black ${className}`} style={{ fontFamily: 'var(--font-titular)' }}>
@@ -42,7 +39,7 @@ export function Caratula({ titulo, numero, dato, detalle, aviso, contorno = fals
         {TRAZOS_LOGO.slice(3).map(d => <path key={d} d={d} />)}
       </g>
       {numero && <text x={ANCHO - MARGEN} y="61" textAnchor="end" fontSize="14" fill="#A1A1A1">{numero}</text>}
-      <g transform={`translate(${MARGEN},${126 - 2 * ESCALA_K}) scale(${ESCALA_K})`} {...pintura}>
+      <g transform={`translate(${MARGEN},${126 - 2 * ESCALA_K}) scale(${ESCALA_K})`} fill={`url(#${id})`}>
         {TRAZOS_ISOTIPO.map(d => <path key={d} d={d} />)}
       </g>
       <g fontSize={TITULO} fontWeight="500" letterSpacing={-0.045 * TITULO}>

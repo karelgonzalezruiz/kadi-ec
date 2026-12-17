@@ -810,8 +810,8 @@ desde la landing.
 ## Capturas
 
 KADI funcionando, con el pronóstico para la semana del 20 al 26 de diciembre de 2026. Las capturas de
-la web son de pantalla completa en 3840 × 2160 (1536 × 864 a escala 2,5); las del bot en el
-teléfono, de un iPhone 15 Pro. Están en `docs/figuras/`, una carpeta por parte de la app.
+la web son de pantalla completa en 3840 × 2160 (1536 × 864 a escala 2,5); las de Telegram Web
+muestran solo el chat, a la misma escala, y las del bot en el teléfono son de un iPhone 15 Pro. Están en `docs/figuras/`, una carpeta por parte de la app.
 
 ### Landing
 
@@ -917,6 +917,18 @@ teléfono, de un iPhone 15 Pro. Están en `docs/figuras/`, una carpeta por parte
 | La misma página para leptospirosis. | Casos, probabilidad y nivel de cada provincia, y las notas metodológicas. |
 
 ### Bot de Telegram
+
+En Telegram Web:
+
+| /start | /riesgo | /riesgo esmeraldas |
+|---|---|---|
+| <img src="docs/figuras/telegram/web-inicio.png" alt="Bienvenida del bot en Telegram Web" width="100%"> | <img src="docs/figuras/telegram/web-riesgo.png" alt="Provincias con más riesgo en Telegram Web" width="100%"> | <img src="docs/figuras/telegram/web-riesgo-provincia.png" alt="Riesgo de Esmeraldas en Telegram Web" width="100%"> |
+| La bienvenida con los comandos. | Las provincias con más riesgo de las dos enfermedades. | El riesgo de una provincia a 2, 3 y 4 semanas. |
+
+| /alertas | /explica guayas d | /explica guayas l |
+|---|---|---|
+| <img src="docs/figuras/telegram/web-alertas.png" alt="Provincias en riesgo alto en Telegram Web" width="100%"> | <img src="docs/figuras/telegram/web-explica-dengue.png" alt="Por qué Guayas tiene riesgo alto de dengue en Telegram Web" width="100%"> | <img src="docs/figuras/telegram/web-explica-lepto.png" alt="Por qué Guayas tiene riesgo bajo de leptospirosis en Telegram Web" width="100%"> |
+| Las provincias en riesgo alto y por qué. | Por qué Guayas tiene riesgo alto de dengue. | Y por qué el de leptospirosis es bajo. |
 
 En el teléfono:
 
