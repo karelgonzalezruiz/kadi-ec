@@ -456,11 +456,11 @@ prueba fuera de muestra (2025–2026). El punto rojo marca el umbral desde el qu
 (15 %) y el cuadrado, la persistencia. Las genera `scripts/curvas.py` desde PostgreSQL.
 
 <p align="center">
-  <img src="docs/figuras/curvas-dengue.png" width="900" alt="Curvas ROC y precisión-recall del modelo de dengue a 2, 3 y 4 semanas, en validación y en prueba.">
+  <img src="docs/figuras/modelo/curvas-dengue.png" width="900" alt="Curvas ROC y precisión-recall del modelo de dengue a 2, 3 y 4 semanas, en validación y en prueba.">
 </p>
 
 <p align="center">
-  <img src="docs/figuras/curvas-leptospirosis.png" width="900" alt="Curvas ROC y precisión-recall del modelo de leptospirosis a 2, 3 y 4 semanas, en validación y en prueba.">
+  <img src="docs/figuras/modelo/curvas-leptospirosis.png" width="900" alt="Curvas ROC y precisión-recall del modelo de leptospirosis a 2, 3 y 4 semanas, en validación y en prueba.">
 </p>
 
 ### Lectura de los resultados
@@ -1012,7 +1012,7 @@ kadi-ec/
 ├── kadi.cmd, kadi.sh           # encender | apagar | estado | actualizar | reproducir | registro | construir
 ├── scripts/
 │   ├── kadi.ps1                # Lo que ejecuta kadi.cmd en Windows
-│   └── curvas.py               # Curvas ROC y PR de docs/figuras (dependencias en requirements.txt)
+│   └── curvas.py               # Curvas ROC y PR de docs/figuras/modelo (dependencias en requirements.txt)
 ├── infra/
 │   ├── motor/motor.py          # Orquestador: prepara lo que falta y enciende el streaming
 │   ├── hdfs/init-hdfs.sh       # Crea /raw, /processed y /models
@@ -1038,7 +1038,7 @@ kadi-ec/
 └── docs/
     ├── brand/                  # Logo, isotipo y letras en blanco y negro
     ├── diagramas/              # Diagramas del README
-    └── figuras/                # Capturas de la app y curvas ROC y PR
+    └── figuras/                # Capturas de la app (una carpeta por parte) y curvas ROC y PR
 ```
 
 ---

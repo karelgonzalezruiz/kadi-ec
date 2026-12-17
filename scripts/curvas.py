@@ -9,7 +9,7 @@ que se rotulan son los de la tabla metrica (Spark MLlib), los mismos de la API y
 Uso, desde la raíz del repositorio y con el clúster levantado:
     .venv/Scripts/python -m pip install -r scripts/requirements.txt
     .venv/Scripts/python scripts/curvas.py
-Deja las figuras en docs/figuras/.
+Deja las figuras en docs/figuras/modelo/.
 """
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ from matplotlib.lines import Line2D  # noqa: E402
 from matplotlib.ticker import FuncFormatter  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
-SALIDA = RAIZ / "docs" / "figuras"
+SALIDA = RAIZ / "docs" / "figuras" / "modelo"
 NEGRO = "#0B0B0B"
 GRIS = "#9CA3AF"
 ROJO = "#C62828"
