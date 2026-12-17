@@ -7,7 +7,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Sinks;
 
 /**
- * Difunde cada alerta a todos los clientes conectados (WebSocket o SSE) con un sink de
+ * Difunde cada alerta a todos sus suscriptores (el WebSocket y los avisos del bot) con un sink de
  * Reactor. Un cliente lento pierde alertas en lugar de frenar a los demás; el historial
  * completo queda en PostgreSQL.
  */

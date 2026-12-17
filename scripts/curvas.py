@@ -1,4 +1,4 @@
-"""Curvas ROC y precisión-recall del modelo ganador para el informe (APA 7).
+"""Curvas ROC y precisión-recall del modelo ganador, las que muestra el README.
 
 Lee de PostgreSQL/PostGIS (capa de servicio) las probabilidades del modelo ganador con su
 etiqueta real, separadas en validación walk-forward (2022-2024) y prueba fuera de muestra
@@ -7,9 +7,9 @@ marca el punto de operación (el umbral elegido) y la línea base de persistenci
 que se rotulan son los de la tabla metrica (Spark MLlib), los mismos de la API y el boletín.
 
 Uso, desde la raíz del repositorio y con el clúster levantado:
-    .venv/Scripts/python -m pip install -r informe/requirements.txt
-    .venv/Scripts/python informe/curvas.py
-Deja las figuras en docs/informe/figuras/.
+    .venv/Scripts/python -m pip install -r scripts/requirements.txt
+    .venv/Scripts/python scripts/curvas.py
+Deja las figuras en docs/figuras/.
 """
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ from matplotlib.lines import Line2D  # noqa: E402
 from matplotlib.ticker import FuncFormatter  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parent.parent
-SALIDA = RAIZ / "docs" / "informe" / "figuras"
+SALIDA = RAIZ / "docs" / "figuras"
 NEGRO = "#0B0B0B"
 GRIS = "#9CA3AF"
 ROJO = "#C62828"
@@ -88,7 +88,7 @@ def main() -> None:
               if m["ganador"] in ("t", "true") and m["conjunto"] == "prueba"}
     ganador = {(m["enfermedad"], int(m["horizonte"])): m["modelo"] for m in metricas
                if m["ganador"] in ("t", "true") and m["conjunto"] == "prueba"}
-    # AUC oficiales (Spark MLlib, los mismos de la API, el boletín y el informe) del modelo ganador
+    # AUC oficiales (Spark MLlib, los mismos de la API y el boletín) del modelo ganador
     oficial = {(m["enfermedad"], int(m["horizonte"]), m["conjunto"]): (float(m["auc_roc"]), float(m["auc_pr"]))
                for m in metricas if m["modelo"] == ganador.get((m["enfermedad"], int(m["horizonte"])))}
     persistencia = {(m["enfermedad"], int(m["horizonte"])): (float(m["recall"]), float(m["precision"]))
@@ -132,7 +132,7 @@ def main() -> None:
             roc.set(title=f"Horizonte {h} semanas", xlabel="Tasa de falsos positivos", ylabel="Sensibilidad (recall)",
                     xlim=(0, 1), ylim=(0, 1.02))
             pr.set(xlabel="Sensibilidad (recall)", ylabel="Precisión", xlim=(0, 1), ylim=(0, 1.02))
-            # coma decimal, como en el resto del informe
+            # coma decimal, como en el resto de KADI
             for eje in (roc, pr):
                 eje.xaxis.set_major_formatter(COMA)
                 eje.yaxis.set_major_formatter(COMA)

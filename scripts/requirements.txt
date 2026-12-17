@@ -1,0 +1,3 @@
+# scripts/curvas.py (curvas ROC y PR del README)
+numpy>=1.26
+matplotlib>=3.8

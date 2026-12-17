@@ -2,6 +2,5 @@ pdfplumber==0.11.11
 earthengine-api
 requests
 pandas
-pyarrow
 numpy
 pillow

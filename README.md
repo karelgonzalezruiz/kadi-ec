@@ -559,7 +559,6 @@ de consulta.
 | GET `/api/boletin`<br>`anio`, `semana` | Boletín semanal en PDF desde la landing. |
 | POST `/api/chat` | Respuesta del chat analista del dashboard. |
 | GET `/api/alertas`<br>`limite` | Historial en la pestaña **Alertas**. |
-| GET `/api/alertas/en-vivo` | Eventos SSE para **Alertas**. |
 | WebSocket `/ws/alertas` | Alertas en vivo para el dashboard. |
 | GET `/api/ingesta/errores`<br>`limite` | Mensajes rechazados que muestra **Alertas**. |
 | GET `/api/ingesta/resumen` | Conteo de rechazos por tópico que muestra **Alertas**. |
@@ -595,7 +594,7 @@ resuelve la semana objetivo, consulta PostgreSQL y devuelve el ranking de las 24
 
 | Paso | Qué ocurre | Si falla |
 |---|---|---|
-| 1. Navegador → nginx | La web y la API comparten origen: nginx sirve la web y reenvía `/api`, `/ws` y SSE al contenedor `api`. | `502` si la API no está arriba; la landing usa entonces su copia guardada. |
+| 1. Navegador → nginx | La web y la API comparten origen: nginx sirve la web y reenvía `/api` y `/ws` al contenedor `api`. | `502` si la API no está arriba; la landing usa entonces su copia guardada. |
 | 2. Controlador → servicio | Se validan los parámetros (enfermedad conocida, horizonte 2–4, provincia existente). | `400` con el detalle del parámetro. |
 | 3. Servicio → PostgreSQL | La consulta es reactiva: no ocupa un hilo mientras espera a la base. | `404` si la semana o la provincia no existen. |
 | 4. Respuesta | JSON en `snake_case`. | `500` con un mensaje genérico ante un error inesperado. |
@@ -823,7 +822,7 @@ chat, el ícono de la pestaña del navegador y la imagen del bot de Telegram.
 | Apache Spark | 3.5.10 (Java 17, Scala 2.12) | Batch, MLlib y Structured Streaming |
 | MLflow | 3.18.1 | Registro de corridas de entrenamiento |
 | PostgreSQL + PostGIS | 17 + 3.7 | Capa de servicio, geometrías de las provincias y alertas |
-| Spring Boot (WebFlux, R2DBC, Kafka) | 4.2.0 | API reactiva, WebSocket, SSE y bot |
+| Spring Boot (WebFlux, R2DBC, Kafka) | 4.2.0 | API reactiva, WebSocket y bot |
 | Apache PDFBox | — | Boletín en PDF |
 | Ollama + Qwen 3.5 4B (q8_0) | 0.40.21 | Explicaciones redactadas y chat |
 | Python + pdfplumber | 0.11.11 | Lectura de las gacetas del MSP |
@@ -846,7 +845,9 @@ kadi-ec/
 ├── docker-compose.gpu.yml      # GPU NVIDIA para Ollama (opcional)
 ├── .env.example                # Configuración por defecto (32 GB) y perfil ligero (12 GB)
 ├── kadi.cmd, kadi.sh           # encender | apagar | estado | actualizar | reproducir | registro | construir
-├── scripts/kadi.ps1            # Lo que ejecuta kadi.cmd en Windows
+├── scripts/
+│   ├── kadi.ps1                # Lo que ejecuta kadi.cmd en Windows
+│   └── curvas.py               # Curvas ROC y PR de docs/figuras (dependencias en requirements.txt)
 ├── infra/
 │   ├── motor/motor.py          # Orquestador: prepara lo que falta y enciende el streaming
 │   ├── hdfs/init-hdfs.sh       # Crea /raw, /processed y /models
@@ -868,11 +869,11 @@ kadi-ec/
 │   ├── kadi-streaming/         # StreamingApp: riesgo en vivo hacia alertas-riesgo
 │   └── kadi-serving/           # ServicioApp: publica en PostgreSQL/PostGIS
 ├── kadi-api/                   # Spring Boot WebFlux: API, WebSocket, chat, bot y boletín
-├── kadi-web/                   # React + Vite: landing y dashboard, servido con nginx
-├── informe/                    # Código de las figuras del informe (curvas ROC y PR)
+├── kadi-web/                   # React + Vite: landing y dashboard, servido con nginx (public/informe.pdf: informe final)
 └── docs/
     ├── brand/                  # Logo, isotipo y letras en blanco y negro
-    └── informe/figuras/        # Figuras generadas para el informe
+    ├── diagramas/              # Diagramas del README
+    └── figuras/                # Capturas de la app y curvas ROC y PR
 ```
 
 ---

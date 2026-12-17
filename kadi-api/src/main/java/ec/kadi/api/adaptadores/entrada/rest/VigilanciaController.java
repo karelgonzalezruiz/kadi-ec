@@ -261,12 +261,6 @@ public class VigilanciaController {
         return alertas.recientes(enfermedad, provincia, limite);
     }
 
-    /** Alternativa al WebSocket con Server-Sent Events (EventSource en el navegador). */
-    @GetMapping(value = "/alertas/en-vivo", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public Flux<Alerta> alertasEnVivo() {
-        return alertas.enVivo();
-    }
-
     private static <T> Mono<T> sinDatos() {
         return Mono.error(() -> new NoSuchElementException("No hay datos de esa provincia y semana"));
     }
