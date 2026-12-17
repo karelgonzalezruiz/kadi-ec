@@ -41,6 +41,7 @@ Karel Lázaro González Ruiz y Juan Diego Sotomayor Jiménez.
 - [El chat analista](#el-chat-analista)
 - [El bot de Telegram](#el-bot-de-telegram)
 - [Explicaciones redactadas y boletín PDF](#explicaciones-redactadas-y-boletín-pdf)
+- [Capturas](#capturas)
 - [Nuestro logo](#nuestro-logo)
 - [Tecnologías utilizadas](#tecnologías-utilizadas)
 - [Estructura del proyecto](#estructura-del-proyecto)
@@ -447,6 +448,21 @@ sobre el mismo periodo. A 3 semanas, en las dos enfermedades ganó la **regresi�
 | Leptospirosis | 3 semanas | 56,0 % | 0,396 | 0,812 | 0,388 |
 | Leptospirosis | 4 semanas | 56,1 % | 0,398 | 0,807 | 0,376 |
 
+### Curvas ROC y precisión-recall
+
+Una figura por enfermedad con los tres horizontes: arriba la curva ROC y abajo la de precisión
+frente a recall. La línea gris punteada es la validación walk-forward (2022–2024); la negra, la
+prueba fuera de muestra (2025–2026). El punto rojo marca el umbral desde el que KADI avisa
+(15 %) y el cuadrado, la persistencia. Las genera `scripts/curvas.py` desde PostgreSQL.
+
+<p align="center">
+  <img src="docs/figuras/curvas-dengue.png" width="900" alt="Curvas ROC y precisión-recall del modelo de dengue a 2, 3 y 4 semanas, en validación y en prueba.">
+</p>
+
+<p align="center">
+  <img src="docs/figuras/curvas-leptospirosis.png" width="900" alt="Curvas ROC y precisión-recall del modelo de leptospirosis a 2, 3 y 4 semanas, en validación y en prueba.">
+</p>
+
 ### Lectura de los resultados
 
 - Para dengue a 3 semanas, la regresión logística supera a la persistencia en
@@ -791,7 +807,156 @@ desde la landing.
 
 ---
 
+## Capturas
+
+KADI funcionando, con el pronóstico para la semana del 20 al 26 de diciembre de 2026. Las capturas de
+la web son de pantalla completa en 3840 × 2160 (1536 × 864 a escala 2,5); las del bot en el
+teléfono, de un iPhone 15 Pro. Están en `docs/figuras/`, una carpeta por parte de la app.
+
+### Landing
+
+| Inicio | ¿Qué es un brote? |
+|---|---|
+| <img src="docs/figuras/landing/inicio.png" alt="Portada de la landing con las provincias en riesgo alto de la semana" width="100%"> | <img src="docs/figuras/landing/que-es-un-brote.png" alt="Ventana que explica qué es un brote con el dengue de Guayas" width="100%"> |
+| La portada con las provincias en riesgo alto de la semana y una vista del dashboard. | El botón «¿Qué es un brote?» explica la regla del umbral con el dengue de Guayas del último año. |
+
+| Esta semana | Qué hace |
+|---|---|
+| <img src="docs/figuras/landing/esta-semana.png" alt="Mapa de riesgo y las cinco provincias con más riesgo de cada enfermedad" width="100%"> | <img src="docs/figuras/landing/que-hace-1.png" alt="Capacidades del sistema: pronóstico, ranking y por qué ese riesgo" width="100%"> |
+| El mapa de riesgo y las cinco provincias con más riesgo de dengue y de leptospirosis. | Las capacidades de KADI, cada una con datos reales: pronóstico, ranking y por qué ese riesgo. |
+
+| Qué hace (continuación) | Datos |
+|---|---|
+| <img src="docs/figuras/landing/que-hace-2.png" alt="Simulador, chat, alertas en vivo, boletín, historial y avisos por Telegram" width="100%"> | <img src="docs/figuras/landing/datos.png" alt="Las cinco fuentes que entran a KADI y la prioridad que sale" width="100%"> |
+| Simulador, chat con IA local, alertas en vivo, boletín, historial y avisos por Telegram. | Las cinco fuentes que entran y la prioridad de la semana que sale. |
+
+| Fases · Ingesta | Fases · Batch |
+|---|---|
+| <img src="docs/figuras/landing/fases-ingesta.png" alt="Fase de ingesta con Python y Earth Engine" width="100%"> | <img src="docs/figuras/landing/fases-batch.png" alt="Fase batch con HDFS y Parquet" width="100%"> |
+| Python descarga las gacetas, el clima, la lluvia y el agua estancada, y deja todo en `/raw` de HDFS. | Spark limpia y une las fuentes, calcula el canal endémico y guarda las variables en Parquet. |
+
+| Fases · Modelo | Fases · Streaming |
+|---|---|
+| <img src="docs/figuras/landing/fases-modelo.png" alt="Fase de modelo con Spark MLlib y MLflow" width="100%"> | <img src="docs/figuras/landing/fases-streaming.png" alt="Fase de streaming con Kafka y Telegram" width="100%"> |
+| Spark MLlib entrena los candidatos para 2, 3 y 4 semanas y MLflow registra cada corrida. | Kafka lleva cada semana nueva a Spark Structured Streaming, que publica la alerta. |
+
+| Fases · Servicio | Resultados |
+|---|---|
+| <img src="docs/figuras/landing/fases-servicio.png" alt="Fase de servicio con PostgreSQL y Ollama" width="100%"> | <img src="docs/figuras/landing/resultados.png" alt="Seis cifras de resultados del sistema" width="100%"> |
+| La API entrega el riesgo desde PostgreSQL/PostGIS y el modelo de lenguaje local explica cada pronóstico. | Las cifras del sistema: años de datos, provincias, registros, brotes detectados, AUC y mensajes del streaming. |
+
+| Blog |
+|---|
+| <img src="docs/figuras/landing/blog.png" alt="Tarjetas del boletín semanal y del informe final" width="100%"> |
+| El boletín de la semana y el informe final del proyecto, listos para abrir en PDF. |
+
+### Dashboard
+
+| Panorama | Panorama · Mapa y ranking |
+|---|---|
+| <img src="docs/figuras/dashboard/panorama.png" alt="Panorama con los cuatro indicadores y el mapa" width="100%"> | <img src="docs/figuras/dashboard/panorama-mapa.png" alt="Mapa de riesgo de las 24 provincias con el ranking" width="100%"> |
+| La cabecera con la semana, el selector de enfermedad y el boletín; debajo, los cuatro indicadores. | El mapa de las 24 provincias por nivel de riesgo, con el ranking sincronizado. |
+
+| Panorama · Población expuesta | Panorama · Leptospirosis |
+|---|---|
+| <img src="docs/figuras/dashboard/panorama-poblacion.png" alt="Población expuesta por nivel de riesgo y región" width="100%"> | <img src="docs/figuras/dashboard/leptospirosis.png" alt="Panorama con leptospirosis seleccionada" width="100%"> |
+| Cuántas personas viven en provincias con riesgo alto, medio o bajo, en el país y en cada región. | Con **Leptospirosis** en el selector cambia todo el dashboard: indicadores, mapa y ranking. |
+
+| Provincia | Provincia · Casos y lluvia |
+|---|---|
+| <img src="docs/figuras/dashboard/provincia.png" alt="Ficha de Guayas con los anillos de riesgo y la probabilidad en el tiempo" width="100%"> | <img src="docs/figuras/dashboard/provincia-casos.png" alt="Casos de dengue en Guayas frente a la lluvia y el umbral endémico" width="100%"> |
+| La ficha de Guayas: el riesgo a 2, 3 y 4 semanas y lo que dijo el modelo cada semana del último año. | Casos de cada semana frente al umbral endémico y la lluvia; en rojo, las semanas en brote. |
+
+| Provincia · Fuentes | Escenarios |
+|---|---|
+| <img src="docs/figuras/dashboard/provincia-fuentes.png" alt="Radar de fuentes y tabla de lo que vio cada fuente" width="100%"> | <img src="docs/figuras/dashboard/escenarios.png" alt="Simulador con el escenario de inundación aplicado" width="100%"> |
+| Qué tan alta está cada fuente frente a su historia, comparada con otras provincias, y su valor de la semana. | El simulador con el escenario **Inundación** aplicado y el resumen redactado de la provincia. |
+
+| Tendencias | Tendencias · Época del año |
+|---|---|
+| <img src="docs/figuras/dashboard/tendencias.png" alt="Casos semanales de dengue del país frente a la lluvia" width="100%"> | <img src="docs/figuras/dashboard/tendencias-epoca.png" alt="Casos por semana epidemiológica, una línea por año" width="100%"> |
+| Casos semanales del país frente a la lluvia media. | Casos por semana epidemiológica, un año por línea: en qué meses sube el dengue. |
+
+| Tendencias · Semanas en brote | Modelo |
+|---|---|
+| <img src="docs/figuras/dashboard/tendencias-brotes.png" alt="Mapa de calor de semanas en brote por provincia" width="100%"> | <img src="docs/figuras/dashboard/modelo.png" alt="Radar de los modelos candidatos y curva ROC" width="100%"> |
+| Las 24 provincias en las últimas 26 semanas: rojo si hubo brote. | Los candidatos frente a frente y la curva ROC del modelo en uso, con el punto desde el que avisa. |
+
+| Modelo · Aciertos y umbral | Modelo · Comparación |
+|---|---|
+| <img src="docs/figuras/dashboard/modelo-aciertos.png" alt="Matriz de confusión y recall y precisión según el umbral" width="100%"> | <img src="docs/figuras/dashboard/modelo-comparacion.png" alt="Tabla de comparación de los modelos" width="100%"> |
+| Brotes avisados, sin aviso, falsas alarmas y calma acertada; y por qué avisa desde 15 %. | Todas las métricas de cada candidato, con los episodios avisados y las semanas de aviso previo. |
+
+| Alertas | Alertas · Rechazados y bot |
+|---|---|
+| <img src="docs/figuras/dashboard/alertas.png" alt="Pulso de alertas e historial" width="100%"> | <img src="docs/figuras/dashboard/alertas-rechazados.png" alt="Mensajes rechazados por el streaming y tarjeta del bot de Telegram" width="100%"> |
+| El pulso de las últimas 48 alertas del streaming y el historial con su nivel. | Los mensajes que el streaming apartó, con su motivo, y el acceso al bot con su código QR. |
+
+### Chat analista
+
+| Provincias en riesgo alto | Por qué Guayas tiene ese riesgo |
+|---|---|
+| <img src="docs/figuras/chat/riesgo-alto.png" alt="El chat responde qué provincias tienen riesgo alto y el mapa las ilumina" width="100%"> | <img src="docs/figuras/chat/por-que-guayas.png" alt="El chat explica por qué Guayas tiene riesgo alto" width="100%"> |
+| Responde con la probabilidad y los casos de cada provincia, y el mapa ilumina las que nombra. | Explica el riesgo con las cifras de la API: casos de la semana, umbral y brote en curso. |
+
+| Si llueve el doble en Manabí | Pregunta mal escrita |
+|---|---|
+| <img src="docs/figuras/chat/lluvia-manabi.png" alt="El chat simula el doble de lluvia en Manabí" width="100%"> | <img src="docs/figuras/chat/leptospirosis.png" alt="El chat entiende lepto como leptospirosis" width="100%"> |
+| Usa el simulador: con el doble de lluvia el riesgo pasa de 84,9 % a 84,4 % y sigue alto. | «¿como esta la lepto esta semana?», sin tildes y abreviado: responde sobre leptospirosis. |
+
+### Boletín PDF
+
+| Carátula | Dengue |
+|---|---|
+| <img src="docs/figuras/boletin/pagina-1.png" alt="Carátula del boletín epidemiológico semanal" width="100%"> | <img src="docs/figuras/boletin/pagina-2.png" alt="Página de dengue del boletín" width="100%"> |
+| Semana 48 de 2026, con las dos enfermedades en las 24 provincias. | Puntos clave, análisis redactado, mapa, casos de las últimas semanas y qué hacer en cada nivel. |
+
+| Leptospirosis | Las 24 provincias |
+|---|---|
+| <img src="docs/figuras/boletin/pagina-3.png" alt="Página de leptospirosis del boletín" width="100%"> | <img src="docs/figuras/boletin/pagina-4.png" alt="Tabla de las 24 provincias y notas metodológicas" width="100%"> |
+| La misma página para leptospirosis. | Casos, probabilidad y nivel de cada provincia, y las notas metodológicas. |
+
+### Bot de Telegram
+
+En el teléfono:
+
+| /start | /riesgo | /riesgo esmeraldas |
+|---|---|---|
+| <img src="docs/figuras/telegram/movil-inicio.jpg" alt="Bienvenida del bot con sus comandos" width="100%"> | <img src="docs/figuras/telegram/movil-riesgo.jpg" alt="Provincias con más riesgo de dengue y leptospirosis" width="100%"> | <img src="docs/figuras/telegram/movil-riesgo-provincia.jpg" alt="Riesgo de Esmeraldas a 2, 3 y 4 semanas" width="100%"> |
+| La bienvenida con los comandos. | Las provincias con más riesgo de las dos enfermedades. | El riesgo de una provincia a 2, 3 y 4 semanas. |
+
+| /alertas | /explica guayas d | /explica guayas l |
+|---|---|---|
+| <img src="docs/figuras/telegram/movil-alertas.jpg" alt="Provincias en riesgo alto y por qué" width="100%"> | <img src="docs/figuras/telegram/movil-explica-dengue.jpg" alt="Por qué Guayas tiene riesgo alto de dengue" width="100%"> | <img src="docs/figuras/telegram/movil-explica-lepto.jpg" alt="Por qué Guayas tiene riesgo bajo de leptospirosis" width="100%"> |
+| Las provincias en riesgo alto y por qué. | Por qué Guayas tiene riesgo alto de dengue. | Y por qué el de leptospirosis es bajo. |
+
+### Infraestructura
+
+| Spark | Structured Streaming |
+|---|---|
+| <img src="docs/figuras/infraestructura/spark.png" alt="Máster de Spark con sus dos workers y el job de streaming" width="100%"> | <img src="docs/figuras/infraestructura/streaming.png" alt="Consulta de Structured Streaming activa" width="100%"> |
+| El máster con sus dos workers y `kadi-streaming` en ejecución. | La consulta `kadi-alertas` de Structured Streaming, activa. |
+
+| Historial de Spark | HDFS |
+|---|---|
+| <img src="docs/figuras/infraestructura/historial-spark.png" alt="Historial de Spark con los jobs terminados" width="100%"> | <img src="docs/figuras/infraestructura/hdfs.png" alt="Carpeta processed de HDFS" width="100%"> |
+| Los jobs terminados: batch, entrenamiento, servicio y reproducción. | `/processed` en HDFS: casos semanales, canal endémico, variables y predicciones. |
+
+| Kafka | MLflow |
+|---|---|
+| <img src="docs/figuras/infraestructura/kafka.png" alt="Tópicos de Kafka con sus mensajes" width="100%"> | <img src="docs/figuras/infraestructura/mlflow.png" alt="Corridas de entrenamiento registradas en MLflow" width="100%"> |
+| Los cinco tópicos de KADI con sus particiones y mensajes. | Las corridas de entrenamiento del experimento `kadi-brotes`. |
+
+---
+
 ## Nuestro logo
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/kadi-logo-blanco.svg">
+    <img src="docs/brand/kadi-logo-negro.svg" width="360" alt="Logo de KADI: la K tumbada junto a las letras KADI">
+  </picture>
+</p>
 
 El logo de KADI tiene dos partes: el **isotipo** y las letras.
 

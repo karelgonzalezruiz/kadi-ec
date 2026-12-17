@@ -150,7 +150,7 @@ def main() -> None:
         figura.suptitle(f"{nombre}: curvas ROC (arriba) y precisión-recall (abajo) del modelo ganador",
                         fontsize=11, color=NEGRO)
         destino = SALIDA / f"curvas-{enf}.png"
-        figura.savefig(destino, dpi=200)
+        figura.savefig(destino, dpi=384)
         plt.close(figura)
         print(f"[curvas] {destino.relative_to(RAIZ)}")
 
