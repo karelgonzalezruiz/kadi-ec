@@ -625,50 +625,12 @@ resuelve la semana objetivo, consulta PostgreSQL y devuelve el ranking de las 24
 
 ### Landing
 
-| Pantalla de carga | Inicio |
-|---|---|
-| <img src="docs/figuras/landing/carga.png" alt="Logo de KADI en la pantalla de carga" width="100%"> | <img src="docs/figuras/landing/inicio.png" alt="Portada de la landing con las provincias en riesgo alto de la semana" width="100%"> |
-| Al entrar por primera vez, el logo aparece de izquierda a derecha y se desvanece. | La portada con las provincias en riesgo alto de la semana y una vista del dashboard. |
-
-| ¿Qué es un brote? | Esta semana |
-|---|---|
-| <img src="docs/figuras/landing/que-es-un-brote.png" alt="Ventana que explica qué es un brote con el dengue de Guayas" width="100%"> | <img src="docs/figuras/landing/esta-semana.png" alt="Mapa de riesgo y las cinco provincias con más riesgo de cada enfermedad" width="100%"> |
-| El botón «¿Qué es un brote?» explica la regla del umbral con el dengue de Guayas del último año. | El mapa de riesgo y las cinco provincias con más riesgo de dengue y de leptospirosis. |
-
-| Qué hace | Qué hace (continuación) |
-|---|---|
-| <img src="docs/figuras/landing/que-hace-1.png" alt="Capacidades del sistema: pronóstico, ranking y por qué ese riesgo" width="100%"> | <img src="docs/figuras/landing/que-hace-2.png" alt="Simulador, chat, alertas en vivo, boletín, historial y avisos por Telegram" width="100%"> |
-| Las capacidades de KADI, cada una con datos reales: pronóstico, ranking y por qué ese riesgo. | Simulador, chat con IA local, alertas en vivo, boletín, historial y avisos por Telegram. |
-
-| Datos | Menú de Fases |
-|---|---|
-| <img src="docs/figuras/landing/datos.png" alt="Las cinco fuentes que entran a KADI y la prioridad que sale" width="100%"> | <img src="docs/figuras/landing/menu-fases.png" alt="Menú desplegable de la barra con las cinco fases" width="100%"> |
-| Las cinco fuentes que entran y la prioridad de la semana que sale. | El menú de la barra lleva directo a cada una de las cinco fases. |
-
-| Fases · Ingesta | Fases · Batch |
-|---|---|
-| <img src="docs/figuras/landing/fases-ingesta.png" alt="Fase de ingesta con Python y Earth Engine" width="100%"> | <img src="docs/figuras/landing/fases-batch.png" alt="Fase batch con HDFS y Parquet" width="100%"> |
-| Python descarga las gacetas, el clima, la lluvia y el agua estancada, y deja todo en `/raw` de HDFS. | Spark limpia y une las fuentes, calcula el canal endémico y guarda las variables en Parquet. |
-
-| Fases · Modelo | Fases · Streaming |
-|---|---|
-| <img src="docs/figuras/landing/fases-modelo.png" alt="Fase de modelo con Spark MLlib y MLflow" width="100%"> | <img src="docs/figuras/landing/fases-streaming.png" alt="Fase de streaming con Kafka y Telegram" width="100%"> |
-| Spark MLlib entrena los candidatos para 2, 3 y 4 semanas y MLflow registra cada corrida. | Kafka lleva cada semana nueva a Spark Structured Streaming, que publica la alerta. |
-
-| Fases · Servicio | Resultados |
-|---|---|
-| <img src="docs/figuras/landing/fases-servicio.png" alt="Fase de servicio con PostgreSQL y Ollama" width="100%"> | <img src="docs/figuras/landing/resultados.png" alt="Seis cifras de resultados del sistema" width="100%"> |
-| La API entrega el riesgo desde PostgreSQL/PostGIS y el modelo de lenguaje local explica cada pronóstico. | Las cifras del sistema: años de datos, provincias, registros, brotes detectados, AUC y mensajes del streaming. |
-
-| Blog | Cierre |
-|---|---|
-| <img src="docs/figuras/landing/blog.png" alt="Tarjetas del boletín semanal y del informe final" width="100%"> | <img src="docs/figuras/landing/cierre.png" alt="Cierre de la landing con los botones al dashboard y a Telegram" width="100%"> |
-| El boletín de la semana y el informe final del proyecto, con su portada, listos para abrir en PDF. | El cierre invita a abrir el dashboard o a recibir los avisos por Telegram. |
-
-| Pie de página |
-|---|
-| <img src="docs/figuras/landing/pie.png" alt="Pie de página con los enlaces del producto y del proyecto" width="100%"> |
-| Los enlaces al dashboard, el boletín y el bot, los integrantes y el código en GitHub. |
+Presenta el proyecto con datos reales de la API: el mapa y las cinco provincias con más riesgo
+de cada enfermedad ("Esta semana"), las nueve capacidades del sistema, el diagrama de las cinco
+fuentes que entran y la prioridad que sale, las cinco fases con sus tecnologías, las cifras de
+resultados y los documentos (boletín e informe). Si la API no responde en 3 segundos, usa una
+copia guardada (`kadi-web/src/datos/respaldo.json`, generada con
+`node scripts/instantanea.mjs`), así nunca abre vacía.
 
 ### Dashboard
 
@@ -853,20 +815,25 @@ muestran solo el chat, a la misma escala, y las del bot en el teléfono son de u
 
 ### Landing
 
-| Inicio | ¿Qué es un brote? |
+| Pantalla de carga | Inicio |
 |---|---|
-| <img src="docs/figuras/landing/inicio.png" alt="Portada de la landing con las provincias en riesgo alto de la semana" width="100%"> | <img src="docs/figuras/landing/que-es-un-brote.png" alt="Ventana que explica qué es un brote con el dengue de Guayas" width="100%"> |
-| La portada con las provincias en riesgo alto de la semana y una vista del dashboard. | El botón «¿Qué es un brote?» explica la regla del umbral con el dengue de Guayas del último año. |
+| <img src="docs/figuras/landing/carga.png" alt="Logo de KADI en la pantalla de carga" width="100%"> | <img src="docs/figuras/landing/inicio.png" alt="Portada de la landing con las provincias en riesgo alto de la semana" width="100%"> |
+| Al entrar por primera vez, el logo aparece de izquierda a derecha y se desvanece. | La portada con las provincias en riesgo alto de la semana y una vista del dashboard. |
 
-| Esta semana | Qué hace |
+| ¿Qué es un brote? | Esta semana |
 |---|---|
-| <img src="docs/figuras/landing/esta-semana.png" alt="Mapa de riesgo y las cinco provincias con más riesgo de cada enfermedad" width="100%"> | <img src="docs/figuras/landing/que-hace-1.png" alt="Capacidades del sistema: pronóstico, ranking y por qué ese riesgo" width="100%"> |
-| El mapa de riesgo y las cinco provincias con más riesgo de dengue y de leptospirosis. | Las capacidades de KADI, cada una con datos reales: pronóstico, ranking y por qué ese riesgo. |
+| <img src="docs/figuras/landing/que-es-un-brote.png" alt="Ventana que explica qué es un brote con el dengue de Guayas" width="100%"> | <img src="docs/figuras/landing/esta-semana.png" alt="Mapa de riesgo y las cinco provincias con más riesgo de cada enfermedad" width="100%"> |
+| El botón «¿Qué es un brote?» explica la regla del umbral con el dengue de Guayas del último año. | El mapa de riesgo y las cinco provincias con más riesgo de dengue y de leptospirosis. |
 
-| Qué hace (continuación) | Datos |
+| Qué hace | Qué hace (continuación) |
 |---|---|
-| <img src="docs/figuras/landing/que-hace-2.png" alt="Simulador, chat, alertas en vivo, boletín, historial y avisos por Telegram" width="100%"> | <img src="docs/figuras/landing/datos.png" alt="Las cinco fuentes que entran a KADI y la prioridad que sale" width="100%"> |
-| Simulador, chat con IA local, alertas en vivo, boletín, historial y avisos por Telegram. | Las cinco fuentes que entran y la prioridad de la semana que sale. |
+| <img src="docs/figuras/landing/que-hace-1.png" alt="Capacidades del sistema: pronóstico, ranking y por qué ese riesgo" width="100%"> | <img src="docs/figuras/landing/que-hace-2.png" alt="Simulador, chat, alertas en vivo, boletín, historial y avisos por Telegram" width="100%"> |
+| Las capacidades de KADI, cada una con datos reales: pronóstico, ranking y por qué ese riesgo. | Simulador, chat con IA local, alertas en vivo, boletín, historial y avisos por Telegram. |
+
+| Datos | Menú de Fases |
+|---|---|
+| <img src="docs/figuras/landing/datos.png" alt="Las cinco fuentes que entran a KADI y la prioridad que sale" width="100%"> | <img src="docs/figuras/landing/menu-fases.png" alt="Menú desplegable de la barra con las cinco fases" width="100%"> |
+| Las cinco fuentes que entran y la prioridad de la semana que sale. | El menú de la barra lleva directo a cada una de las cinco fases. |
 
 | Fases · Ingesta | Fases · Batch |
 |---|---|
@@ -883,10 +850,15 @@ muestran solo el chat, a la misma escala, y las del bot en el teléfono son de u
 | <img src="docs/figuras/landing/fases-servicio.png" alt="Fase de servicio con PostgreSQL y Ollama" width="100%"> | <img src="docs/figuras/landing/resultados.png" alt="Seis cifras de resultados del sistema" width="100%"> |
 | La API entrega el riesgo desde PostgreSQL/PostGIS y el modelo de lenguaje local explica cada pronóstico. | Las cifras del sistema: años de datos, provincias, registros, brotes detectados, AUC y mensajes del streaming. |
 
-| Blog |
+| Blog | Cierre |
+|---|---|
+| <img src="docs/figuras/landing/blog.png" alt="Tarjetas del boletín semanal y del informe final" width="100%"> | <img src="docs/figuras/landing/cierre.png" alt="Cierre de la landing con los botones al dashboard y a Telegram" width="100%"> |
+| El boletín de la semana y el informe final del proyecto, con su portada, listos para abrir en PDF. | El cierre invita a abrir el dashboard o a recibir los avisos por Telegram. |
+
+| Pie de página |
 |---|
-| <img src="docs/figuras/landing/blog.png" alt="Tarjetas del boletín semanal y del informe final" width="100%"> |
-| El boletín de la semana y el informe final del proyecto, listos para abrir en PDF. |
+| <img src="docs/figuras/landing/pie.png" alt="Pie de página con los enlaces del producto y del proyecto" width="100%"> |
+| Los enlaces al dashboard, el boletín y el bot, los integrantes y el código en GitHub. |
 
 ### Dashboard
 
